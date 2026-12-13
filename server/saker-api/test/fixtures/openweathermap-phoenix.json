@@ -1,0 +1,90 @@
+{
+  "lat": 33.25,
+  "lon": -111.64,
+  "timezone": "America/Phoenix",
+  "timezone_offset": -25200,
+  "current": {
+    "dt": 1784149200,
+    "sunrise": 1784118660,
+    "sunset": 1784169540,
+    "temp": 42.3,
+    "feels_like": 40.9,
+    "pressure": 1009,
+    "humidity": 14,
+    "dew_point": 9.8,
+    "uvi": 10.2,
+    "clouds": 12,
+    "visibility": 10000,
+    "wind_speed": 5,
+    "wind_deg": 250,
+    "wind_gust": 10,
+    "weather": [
+      {
+        "id": 801,
+        "main": "Clouds",
+        "description": "few clouds",
+        "icon": "02d"
+      }
+    ]
+  },
+  "hourly": [
+    {
+      "dt": 1784149200,
+      "temp": 42.3,
+      "feels_like": 40.9,
+      "pressure": 1009,
+      "humidity": 14,
+      "dew_point": 9.8,
+      "uvi": 10.2,
+      "clouds": 12,
+      "visibility": 10000,
+      "wind_speed": 5,
+      "wind_deg": 250,
+      "wind_gust": 10,
+      "weather": [
+        {
+          "id": 801,
+          "main": "Clouds",
+          "description": "few clouds",
+          "icon": "02d"
+        }
+      ],
+      "pop": 0
+    },
+    {
+      "dt": 1784174400,
+      "temp": 31.4,
+      "feels_like": 33,
+      "pressure": 1007,
+      "humidity": 41,
+      "dew_point": 16.9,
+      "uvi": 0,
+      "clouds": 88,
+      "visibility": 8000,
+      "wind_speed": 7.5,
+      "wind_deg": 135,
+      "wind_gust": 20,
+      "weather": [
+        {
+          "id": 211,
+          "main": "Thunderstorm",
+          "description": "thunderstorm",
+          "icon": "11n"
+        }
+      ],
+      "pop": 0.62,
+      "rain": { "1h": 3.1 }
+    }
+  ],
+  "alerts": [
+    {
+      "sender_name": "NWS Phoenix AZ",
+      "event": "Excessive Heat Warning",
+      "start": 1784134800,
+      "end": 1784170800,
+      "description": "Dangerously hot conditions with temperatures up to 115.",
+      "tags": ["Extreme temperature value"]
+    }
+  ],
+  "minutely": [{ "dt": 1784149200, "precipitation": 0 }]
+}

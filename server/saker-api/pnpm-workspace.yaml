@@ -1,0 +1,11 @@
+strictDepBuilds: true
+allowBuilds:
+  'esbuild@0.28.2': true
+# Security floors for transitive dependencies (pnpm audit, 2026-12-05).
+overrides:
+  'fast-uri@<3.1.9': 3.1.9
+  'fast-uri@>=4 <4.2.3': ^4.2.3
+  'ip-address@<10.7.4': ^10.7.4
+  'cross-spawn@<7.1.1': ^7.1.1
+  'brace-expansion@>=5 <5.0.12': ^5.0.12
+  'minimatch@>=11 <11.0.8': ^11.0.8

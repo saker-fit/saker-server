@@ -1,0 +1,48 @@
+title = "Saker website secret scan"
+
+# Start from gitleaks' maintained rule set. Add an allowlist entry here only for a
+# value that is public by design or synthetic, and say which one and why. Keep
+# each entry tied to one rule and the narrowest path or line, so a real secret
+# elsewhere still fails. Triaged December 5, 2026: all 11 findings on the full
+# history were false positives; nothing needed rotating.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "A git commit SHA quoted in the Connect AI acceptance record."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/CONNECT_AI_ACCEPTANCE\.md$''']
+regexTarget = "line"
+regexes = ['''API runtime: `[0-9a-f]{40}`''']
+
+[[allowlists]]
+description = "SAKER_API_INSTANCE_ID in MCP tests: a public instance identifier (UUID), not a credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/mcp/[^/]+\.test\.ts$''']
+regexTarget = "line"
+regexes = ['''SAKER_API_INSTANCE_ID: "[0-9a-f-]{36}"''']
+
+[[allowlists]]
+description = "Synthetic provider keys in the assistant tests."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/web-auth/assistant-[a-z-]+\.test\.tsx?$''']
+regexTarget = "match"
+regexes = ['''sk-test-key-1234567890''', '''AIzaTestKey123''', '''AIzaTestKey1234''']
+
+[[allowlists]]
+description = "Synthetic JWT ({\"sub\":\"user\"}, signature 'signature') in the Saker Pro assistant test."
+targetRules = ["jwt", "generic-api-key"]
+paths = ['''^tests/web-auth/assistant-saker-pro\.test\.tsx$''']
+regexTarget = "match"
+regexes = ['''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJ1c2VyIn0\.c2lnbmF0dXJl''']
+
+[[allowlists]]
+description = "Synthetic instance UUID (the community kit's test document id) named SAKER_API_INSTANCE_ID in the self-hosted test."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/security/selfHosted\.test\.ts$''']
+regexTarget = "line"
+regexes = ['''SAKER_API_INSTANCE_ID: "f64400ef-fe2a-4dbd-bb2a-46f05d417b73"''']

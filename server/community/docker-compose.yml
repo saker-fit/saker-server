@@ -1,0 +1,320 @@
+# Saker Community Server: one self-hosted Saker server for the normal Saker app.
+#
+# Start it with ./start.sh (after ./setup.sh has written .env). Do not edit the
+# image lines by hand: they are the versions pinned in ../self-host/images.lock.json.
+#
+# Only the "caddy" service publishes ports. Everything else is reachable only
+# inside the Docker network.
+name: saker-community
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *restart
+    image: supabase/postgres:17.11.0.003@sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4
+    volumes:
+      - ../self-host/upstream/volumes/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ../self-host/upstream/volumes/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql:ro
+      - ../self-host/upstream/volumes/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ../self-host/upstream/volumes/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ../self-host/upstream/volumes/db/_supabase.sql:/docker-entrypoint-initdb.d/migrations/97-_supabase.sql:ro
+      - ../self-host/upstream/volumes/db/logs.sql:/docker-entrypoint-initdb.d/migrations/99-logs.sql:ro
+      - ../self-host/upstream/volumes/db/pooler.sql:/docker-entrypoint-initdb.d/migrations/99-pooler.sql:ro
+      - pgdata:/var/lib/postgresql/data
+      - dbconfig:/etc/postgresql-custom
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: "5432"
+      POSTGRES_PORT: "5432"
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXP: "3600"
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
+
+  # Applies Saker's database migrations, in order, exactly once each. Sign-in
+  # and file storage start first because they create the parts of the database
+  # that Saker's migrations build on. The gateway waits for this to finish, so
+  # the app never sees a half-built database.
+  migrate:
+    image: supabase/postgres:17.11.0.003@sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4
+    restart: "no"
+    depends_on:
+      auth:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    volumes:
+      - ../../supabase/migrations:/saker/migrations:ro
+      - ./migrate.sh:/saker/migrate.sh:ro
+      - ./seed:/saker/seed:ro
+      - ./community.sql:/saker/community.sql:ro
+      - ./federation.sql:/saker/federation.sql:ro
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      SAKER_ORIGIN: ${SAKER_ORIGIN}
+      SAKER_API_DB_PASSWORD: ${SAKER_API_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      SAKER_FOLLOW_FEDERATION_ENABLED: ${SAKER_FOLLOW_FEDERATION_ENABLED:-true}
+    entrypoint: ["bash", "/saker/migrate.sh"]
+
+  auth:
+    <<: *restart
+    image: supabase/gotrue:v2.196.0@sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: ${SAKER_ORIGIN}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_SITE_URL: ${SAKER_ORIGIN}
+      GOTRUE_URI_ALLOW_LIST: ${SAKER_ORIGIN}/**,fit.saker.app://**,https://saker.fit/**
+      GOTRUE_DISABLE_SIGNUP: ${SAKER_DISABLE_SIGNUP:-false}
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_ISSUER: ${SAKER_ORIGIN}/auth/v1
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_SMS_AUTOCONFIRM: "false"
+      # With no email settings, new accounts are confirmed at once and password
+      # reset by email is unavailable. setup.sh turns this off when SMTP is set.
+      GOTRUE_MAILER_AUTOCONFIRM: ${SAKER_EMAIL_AUTOCONFIRM:-true}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_SENDER:-noreply@example.invalid}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_SENDER_NAME: ${SAKER_OPERATOR_NAME:-Saker Community Server}
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+
+  rest:
+    <<: *restart
+    image: postgrest/postgrest:v14.17@sha256:c9dc201e555f5d8e37e7f39cdd4df0229774996e213bfd7de8d10ac609030f2c
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_MAX_ROWS: "1000"
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_ADMIN_SERVER_PORT: "3001"
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_APP_SETTINGS_JWT_EXP: "3600"
+    command: ["postgrest"]
+
+  storage:
+    <<: *restart
+    # The pinned Supabase Storage image plus Saker's upload-parser security fix.
+    build:
+      context: ../self-host/storage-security
+    image: saker-community-storage:local
+    depends_on:
+      db:
+        condition: service_healthy
+      imgproxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      STORAGE_PUBLIC_URL: ${SAKER_ORIGIN}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: "52428800"
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: saker
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: saker
+      REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: "true"
+      IMGPROXY_URL: http://imgproxy:5001
+      S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
+      S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
+    volumes:
+      - objects:/var/lib/storage
+
+  imgproxy:
+    <<: *restart
+    image: darthsim/imgproxy:v3.31.4@sha256:73c5dda13199745b0d2d00e4149d4a589c5b2e205dbf335ca05eca8276b54712
+    volumes:
+      - objects:/var/lib/storage:ro
+    environment:
+      IMGPROXY_BIND: ":5001"
+      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
+      IMGPROXY_USE_ETAG: "true"
+      IMGPROXY_AUTO_WEBP: "true"
+      IMGPROXY_MAX_SRC_RESOLUTION: "16.8"
+
+  functions:
+    <<: *restart
+    image: supabase/edge-runtime:v1.76.2@sha256:edd22bef4477b900d5c300e287ce9b18bff9b81a0291bee14ee0b7c7b71a2899
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ../../supabase/functions:/home/deno/functions:ro
+      - ./functions-main:/home/deno/main:ro
+      - deno:/root/.cache/deno
+    environment:
+      SUPABASE_URL: http://caddy:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      OFF_USER_AGENT: ${OFF_USER_AGENT:-}
+      # Push notifications (README, "Push notifications"). Set
+      # SAKER_PUSH_GATEWAY_URL to an empty value to stop using the Saker push
+      # gateway.
+      PUSH_GATEWAY_URL: ${SAKER_PUSH_GATEWAY_URL-https://yhjrpgjglzzwgzvffjmv.supabase.co/functions/v1/push-gateway}
+      PUSH_GATEWAY_API_KEY: ${SAKER_PUSH_GATEWAY_API_KEY:-}
+      PUSH_SERVER_ORIGIN: ${SAKER_ORIGIN}
+      VERIFY_JWT: "false"
+    command: ["start", "--main-service", "/home/deno/main"]
+
+  # The Saker API: server discovery for the app, and AI with the operator's
+  # own Anthropic key. It shares Caddy's network so that the public address
+  # reaches Caddy from inside the server too.
+  api:
+    <<: *restart
+    build:
+      context: ../saker-api
+    image: saker-community-api:local
+    network_mode: service:caddy
+    depends_on:
+      caddy:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      SAKER_API_HOST: 127.0.0.1
+      SAKER_API_PORT: "3000"
+      SAKER_INSTANCE_ID: ${SAKER_INSTANCE_ID}
+      SAKER_CANONICAL_ORIGIN: ${SAKER_ORIGIN}
+      SAKER_API_BASE_URI: ${SAKER_ORIGIN}/api/v1
+      SAKER_AUTH_ISSUER: ${SAKER_ORIGIN}/auth/v1
+      SAKER_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
+      SAKER_TRUST_PROXY_CIDRS: none
+      # The assistant reads and changes a person's own data through these
+      # routes, always with that person's own sign-in. Device sync stays off:
+      # no account is on its allowlist.
+      SAKER_SYNC_STORE: supabase_postgrest
+      SAKER_SUPABASE_REST_URL: ${SAKER_ORIGIN}/rest/v1
+      SAKER_SEMANTIC_READS_ENABLED: "true"
+      SAKER_AI_READS_ENABLED: "true"
+      SAKER_PLANNER_WRITES_ENABLED: "true"
+      SAKER_CHANGES_ENABLED: "true"
+      SAKER_PROGRESSION_ENABLED: "true"
+      SAKER_ACCOUNT_SETUP_ENABLED: "true"
+      SAKER_OPERATOR_NAME: ${SAKER_OPERATOR_NAME}
+      SAKER_PRIVACY_NOTICE: ${SAKER_PRIVACY_NOTICE}
+      SAKER_SUPPORT_CONTACT: ${SAKER_SUPPORT_CONTACT}
+      # AI with the operator's own key. The key stays in this container.
+      SAKER_OPERATOR_AI_ENABLED: ${SAKER_OPERATOR_AI_ENABLED:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SAKER_AI_DAILY_BUDGET_USD: ${SAKER_AI_DAILY_BUDGET_USD:-5}
+      # Following people on other Saker servers. This container reaches the
+      # federation functions in this server's own database as a restricted
+      # database role that can run those functions and read no table.
+      SAKER_FOLLOW_FEDERATION_ENABLED: ${SAKER_FOLLOW_FEDERATION_ENABLED:-true}
+      SAKER_SEMANTIC_DATABASE_URL: postgres://saker_semantic:${SAKER_API_DB_PASSWORD}@db:5432/postgres
+      SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE: ${SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE:-false}
+      SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS: ${SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS:-30}
+      SAKER_WEATHER_PROXY_ENABLED: ${SAKER_WEATHER_PROXY_ENABLED:-false}
+      # Tells the app this server also serves the website (start.sh sets it).
+      SAKER_WEBSITE_ENABLED: ${SAKER_WEBSITE_ENABLED:-false}
+      OWM_API_KEY: ${OWM_API_KEY:-}
+      SAKER_LOG_LEVEL: ${SAKER_LOG_LEVEL:-warn}
+
+  # The saker.fit website for this server, built from a copy of the website
+  # repository (SAKER_WEBSITE_DIR). Optional: start.sh turns it on when that
+  # folder is set. It shares Caddy's network like the API, listens on
+  # 127.0.0.1:3100 there, and reaches this server's public address through
+  # Caddy.
+  web:
+    <<: *restart
+    profiles: ["web"]
+    build:
+      context: ${SAKER_WEBSITE_DIR:-../../website}
+      dockerfile: deploy/self-hosted/Dockerfile
+      args:
+        SAKER_ORIGIN: ${SAKER_ORIGIN}
+        SAKER_ANON_KEY: ${ANON_KEY}
+        SAKER_BUILT_IN_AI: ${SAKER_OPERATOR_AI_ENABLED:-false}
+    image: saker-community-web:local
+    network_mode: service:caddy
+    depends_on:
+      caddy:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      HOSTNAME: 127.0.0.1
+      PORT: "3100"
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SAKER_API_ORIGIN: ${SAKER_ORIGIN}
+      SAKER_API_BASE_URI: ${SAKER_ORIGIN}/api/v1
+      SAKER_API_INSTANCE_ID: ${SAKER_INSTANCE_ID}
+      SAKER_PRIMARY_AUTH_ISSUER: ${SAKER_ORIGIN}/auth/v1
+
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    ports:
+      - "${SAKER_HTTP_BIND:-80}:80"
+      - "${SAKER_HTTPS_BIND:-443}:443"
+      - "${SAKER_LOCAL_BIND:-127.0.0.1:8000}:8000"
+    # The server's own name points back at Caddy for the API container, which
+    # shares this network namespace.
+    extra_hosts:
+      - "${SAKER_LOOPBACK_HOST:-${SAKER_DOMAIN}}:127.0.0.1"
+    environment:
+      SAKER_SITE_ADDRESS: ${SAKER_SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pgdata:
+  dbconfig:
+  objects:
+  deno:
+  caddy-data:
+  caddy-config:

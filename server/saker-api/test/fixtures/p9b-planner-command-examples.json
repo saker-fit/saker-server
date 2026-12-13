@@ -1,0 +1,321 @@
+[
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000105",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001120",
+    "command": "move_planned_workouts",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "ids": ["01994561-1223-7444-8555-000000001120"],
+      "target_date": "2026-03-09",
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001120",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000106",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001120",
+    "command": "swap_planned_workouts",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id_a": "01994561-1223-7444-8555-000000001120",
+      "id_b": "01994561-1223-7444-8555-000000001121",
+      "permanent": false,
+      "date_a": "2026-03-09",
+      "date_b": "2026-03-10",
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001120",
+          "base_version": 1,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000107",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001120",
+    "command": "swap_planned_workouts",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id_a": "01994561-1223-7444-8555-000000001120",
+      "id_b": "01994561-1223-7444-8555-000000001121",
+      "permanent": true,
+      "date_a": null,
+      "date_b": null,
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001120",
+          "base_version": 1,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000108",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001121",
+    "command": "set_planned_workout_skipped",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id": "01994561-1223-7444-8555-000000001121",
+      "skipped": true,
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000109",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001121",
+    "command": "set_planned_workout_skipped",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id": "01994561-1223-7444-8555-000000001121",
+      "skipped": false,
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000110",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001121",
+    "command": "complete_planned_workout",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "requested_id": "01994561-1223-7444-8555-000000001120",
+      "completed_workout_id": null,
+      "health_activity_id": null,
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000111",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001121",
+    "command": "clear_planned_workout_completion",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id": "01994561-1223-7444-8555-000000001121",
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000112",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_recovery",
+    "entity_id": "01994561-1223-7444-8555-000000001122",
+    "command": "set_planned_recovery_completed",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id": "01994561-1223-7444-8555-000000001122",
+      "completed": false,
+      "expected_effects": [
+        {
+          "entity_type": "planned_recovery",
+          "entity_id": "01994561-1223-7444-8555-000000001122",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000113",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_recovery",
+    "entity_id": "01994561-1223-7444-8555-000000001122",
+    "command": "log_recovery_session",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "session": null,
+      "planned_recovery_session_id": "01994561-1223-7444-8555-000000001122",
+      "expected_effects": [
+        {
+          "entity_type": "planned_recovery",
+          "entity_id": "01994561-1223-7444-8555-000000001122",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000115",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "recovery_session",
+    "entity_id": "01994561-1223-7444-8555-000000000114",
+    "command": "log_recovery_session",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "session": {
+        "id": "01994561-1223-7444-8555-000000000114",
+        "recovery_type": "stretch",
+        "started_at": "2026-09-21T12:00:00.123456Z",
+        "ended_at": "2026-09-21T12:00:00.123458Z",
+        "source": "manual_unscheduled",
+        "notes": "precise",
+        "temperature_celsius": null
+      },
+      "planned_recovery_session_id": null,
+      "expected_effects": [
+        {
+          "entity_type": "recovery_session",
+          "entity_id": "01994561-1223-7444-8555-000000000114",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000116",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "recovery_session",
+    "entity_id": "01994561-1223-7444-8555-000000000114",
+    "command": "update_recovery_session",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id": "01994561-1223-7444-8555-000000000114",
+      "started_at": "2026-09-21T12:00:00.123456Z",
+      "ended_at": "2026-09-21T12:02:00.123456Z",
+      "notes": null,
+      "temperature_celsius": 20.5,
+      "expected_effects": [
+        {
+          "entity_type": "recovery_session",
+          "entity_id": "01994561-1223-7444-8555-000000000114",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000117",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "recovery_session",
+    "entity_id": "01994561-1223-7444-8555-000000000114",
+    "command": "delete_recovery_session",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "id": "01994561-1223-7444-8555-000000000114",
+      "expected_effects": [
+        {
+          "entity_type": "recovery_session",
+          "entity_id": "01994561-1223-7444-8555-000000000114",
+          "base_version": 0,
+          "change_type": "delete"
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000118",
+    "device_id": "01a0c1f2-149b-78f1-a0cc-ba2f0a6e8c29",
+    "entity_type": "planned_workout",
+    "entity_id": "01994561-1223-7444-8555-000000001121",
+    "command": "delete_planned_workouts",
+    "base_version": 1,
+    "payload_version": 1,
+    "created_at": "2026-09-21T12:00:00.123456Z",
+    "payload": {
+      "ids": ["01994561-1223-7444-8555-000000001121"],
+      "expected_effects": [
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001121",
+          "base_version": 1,
+          "change_type": "delete"
+        },
+        {
+          "entity_type": "planned_workout",
+          "entity_id": "01994561-1223-7444-8555-000000001120",
+          "base_version": 1,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,493 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #3c83f6;
+  --color-background-light: #f5f7f8;
+  --color-background-dark: #0f172a;
+  --color-surface-dark: #1e293b;
+  --color-border-dark: #334155;
+
+  --color-builder-bg: #09090b;
+  --color-builder-surface: #111113;
+  --color-builder-surface-hover: #18181b;
+  --color-builder-border: #27272a;
+  --color-builder-border-subtle: #1e1e22;
+  --color-builder-accent: #3b82f6;
+  --color-builder-accent-hover: #2563eb;
+  --color-builder-muted: #71717a;
+  --color-builder-text: #fafafa;
+  --color-builder-text-secondary: #a1a1aa;
+
+  /* Chart series, in fixed order. Checked for colour-blind separation and
+     contrast on the dark surface; do not reorder or add hues by eye. */
+  --color-viz-1: #3987e5;
+  --color-viz-2: #d95926;
+  --color-viz-3: #199e70;
+  --color-viz-surface: #0f1115;
+
+  /*
+   * The site renders in the system font. The font-display, font-headline and
+   * font-builder classes in the markup are hooks with no theme value behind
+   * them. To adopt a typeface, load it with next/font and define
+   * --font-display, --font-headline and --font-builder here.
+   */
+
+  --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.saker-hero-grid {
+  background-image: linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg,rgba(255,255,255,0.8) 1px,transparent 1px);
+  background-size: 72px 72px;
+}
+.saker-badge-checkerboard {
+  background-image: linear-gradient(45deg, rgba(20,20,20,0.9) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,20,20,0.9) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(12,12,12,0.9) 75%), linear-gradient(-45deg, transparent 75%, rgba(12,12,12,0.9) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+.saker-product-dots {
+  background-image: radial-gradient(circle at 1px 1px,rgba(255,255,255,0.9) 1px,transparent 0);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #0f172a;
+  color: white;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.font-builder select option {
+  background-color: #111113;
+  color: #fafafa;
+}
+
+.builder-command-bar {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.builder-command-zone {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.builder-command-zone-left {
+  justify-content: flex-start;
+}
+
+.builder-command-zone-status {
+  justify-content: center;
+}
+
+.builder-command-zone-right {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.builder-action-group {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.builder-action-group-label {
+  flex: 0 0 auto;
+  padding: 0 4px 0 2px;
+  color: #71717a;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.builder-command-zone-right .builder-action-group:not(:first-child) {
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.builder-plan-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  max-width: none;
+  padding: 0 12px;
+  overflow: hidden;
+  color: #e4e4e7;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.builder-plan-action:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.builder-plan-action:focus-visible {
+  outline: 2px solid rgba(147, 197, 253, 0.9);
+  outline-offset: 2px;
+}
+
+.builder-plan-action:disabled {
+  color: #71717a;
+  background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.builder-plan-action svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.builder-plan-action span {
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.builder-action-badge {
+  display: inline-flex;
+  min-width: 1.35rem;
+  height: 1.2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.builder-plan-action-status-danger svg {
+  color: #ef4444;
+}
+
+.builder-plan-action-status-danger .builder-action-badge {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.35);
+}
+
+.builder-plan-action-status-success svg {
+  color: #10b981;
+}
+
+.builder-plan-action-status-success .builder-action-badge {
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.26);
+}
+
+.builder-plan-action-primary {
+  color: #ffffff;
+  background: #3b82f6;
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
+.builder-plan-action-primary:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.builder-plan-action-send {
+  color: #ffffff;
+  background: #3b82f6;
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
+.builder-plan-action-send:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.builder-plan-action-completed-active {
+  color: #ecfdf5;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.builder-plan-action-status {
+  min-width: 40px;
+  cursor: default;
+}
+
+.saker-product-panel {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.saker-product-dialog {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: #0b0f14;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+.saker-product-field {
+  min-height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  color: #ffffff;
+}
+
+.saker-product-field:focus {
+  border-color: rgba(96, 165, 250, 0.7);
+  outline: 0;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.24);
+}
+
+/* The Builder toolbar stays on one row by giving up words before it wraps.
+   BuilderHeader measures the toolbar and sets data-compact to the least
+   compact stage that fits (label widths depend on the system font):
+   1 hides group labels; 2 also secondary actions' labels; 3 every label but
+   Export and Send to Device; 4 icons only. Before that script runs, container
+   queries make a first guess from widths measured on Windows (all labels
+   1712px, then 1468, 1122, 802, 613px). */
+.builder-command-bar[data-compact="1"] .builder-action-group-label,
+.builder-command-bar[data-compact="2"] .builder-action-group-label,
+.builder-command-bar[data-compact="3"] .builder-action-group-label,
+.builder-command-bar[data-compact="4"] .builder-action-group-label,
+.builder-command-bar[data-compact="2"] .builder-plan-action-secondary > span:not(.builder-action-badge),
+.builder-command-bar[data-compact="3"] .builder-plan-action:not(.builder-plan-action-primary):not(.builder-plan-action-send) > span:not(.builder-action-badge),
+.builder-command-bar[data-compact="4"] .builder-plan-action > span:not(.builder-action-badge) {
+  display: none;
+}
+
+.builder-command-bar[data-compact="4"] .builder-action-group {
+  gap: 6px;
+}
+
+.builder-command-bar[data-compact="4"] .builder-plan-action {
+  min-width: 40px;
+  padding: 0 10px;
+}
+
+@container (max-width: 1760px) {
+  .builder-command-bar:not([data-compact]) .builder-action-group-label {
+    display: none;
+  }
+}
+
+@container (max-width: 1520px) {
+  .builder-command-bar:not([data-compact]) .builder-plan-action-secondary > span:not(.builder-action-badge) {
+    display: none;
+  }
+}
+
+@container (max-width: 1160px) {
+  .builder-command-bar:not([data-compact]) .builder-plan-action:not(.builder-plan-action-primary):not(.builder-plan-action-send) > span:not(.builder-action-badge) {
+    display: none;
+  }
+}
+
+@container (max-width: 840px) {
+  .builder-command-bar:not([data-compact]) .builder-action-group {
+    gap: 6px;
+  }
+
+  .builder-command-bar:not([data-compact]) .builder-plan-action {
+    min-width: 40px;
+    padding: 0 10px;
+  }
+
+  .builder-command-bar:not([data-compact]) .builder-plan-action > span:not(.builder-action-badge) {
+    display: none;
+  }
+}
+
+/* Below the icon-only width the zones wrap onto a second row. */
+@container (max-width: 660px) {
+  .builder-command-zone,
+  .builder-command-zone-left,
+  .builder-command-zone-status,
+  .builder-command-zone-right {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .builder-command-zone-right {
+    margin-left: 0;
+  }
+
+  .builder-action-group {
+    flex-wrap: wrap;
+  }
+
+  .builder-command-zone-right .builder-action-group:not(:first-child) {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* Phones: the toolbar sits above the planner and never scrolls away, so it
+   must stay short. Every action is an icon at its natural size (each keeps
+   its accessible name and title) and the groups pack into as few rows as fit,
+   instead of stretching each button across the screen. */
+@media (max-width: 720px) {
+  .builder-command-bar,
+  .builder-command-zone {
+    gap: 6px;
+  }
+
+  .builder-action-group {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 3px;
+  }
+
+  .builder-command-zone-right .builder-action-group:not(:first-child) {
+    margin-left: 0;
+    padding-left: 3px;
+    border-left: 1px solid rgba(255, 255, 255, 0.055);
+  }
+
+  .builder-command-bar .builder-action-group-label,
+  .builder-command-bar .builder-plan-action > span:not(.builder-action-badge) {
+    display: none;
+  }
+
+  .builder-command-bar .builder-plan-action {
+    flex: 0 0 auto;
+    min-width: 40px;
+    padding: 0 9px;
+  }
+}
+
+/* Vertical only: the phase toolbar is centred with auto margins, and a
+   horizontal shift here would move it off-centre (and off-screen on iPad). */
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes editor-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editor-enter {
+  animation: editor-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Touch screens: every Builder header action keeps a 44px target. Labels
+   follow the same width stages as with a mouse, so the toolbar stays on one
+   row; each icon-only action keeps its accessible name. */
+@media (pointer: coarse) {
+  .builder-command-bar .builder-plan-action,
+  .builder-command-bar[data-compact] .builder-plan-action {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

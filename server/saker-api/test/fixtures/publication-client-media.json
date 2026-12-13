@@ -1,0 +1,11 @@
+{
+  "provenance": "Synthetic 2x1 RGB source with test metadata, transformed by installed Flutter engine",
+  "manifest": {
+    "mime_type": "image/png",
+    "width": 2,
+    "height": 1,
+    "byte_length": 100,
+    "sha256": "cc7dd765193561e8207d2fd88b52d591a8c7e81cd5b7255e99549ea76b606487"
+  },
+  "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAA3NCSVQICAjb4U/gAAAAAXNSR0IArs4c6QAAAA9JREFUCJlj3KJhw8DAAAAF/gEanEf2OQAAAABJRU5ErkJggg=="
+}

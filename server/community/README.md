@@ -1,0 +1,321 @@
+# Saker Community Server
+
+Run your own Saker server and use it from the normal Saker app. Your account
+and all your tracking data live on your machine instead of Saker Cloud.
+
+Status: **beta (version in `VERSION`).** It has been run on test machines
+and phones behind a tunnel. See
+[What is not done](#what-is-not-done).
+
+## Choose how phones reach it
+
+Phones only talk to a server over HTTPS, and HTTPS needs a name, so a bare
+home address such as `192.168.1.50` will not work. Pick one:
+
+| Way | Who can reach it | What you need | Setup |
+| --- | --- | --- | --- |
+| **Tailscale (recommended for one person or a family)** | Only your own devices, at home or away | A free Tailscale account; the Tailscale app on each phone | `./setup.sh --tailscale` |
+| Your own domain | Anyone with the address | A domain pointing at the machine, ports 80 and 443 open | `./setup.sh` |
+| Cloudflare Tunnel or your own reverse proxy | Anyone with the address | A domain on Cloudflare, or a proxy that serves HTTPS | `./setup.sh --behind-proxy` |
+
+A Tailscale server is private, so people on other servers cannot follow
+anyone on it, and it does not follow out either: following across servers is
+off for it.
+
+## What you need
+
+- A Linux machine with Docker and the Docker Compose plugin: 4 GB memory,
+  2 cores and 40 GB of disk or more.
+- One of the ways above for phones to reach it.
+- This repository on that machine.
+- Optional: an email (SMTP) account, for password reset emails.
+- Optional: an Anthropic API key, for AI.
+
+## Install
+
+```bash
+cd server/community
+./setup.sh     # asks for your domain and a few settings, writes .env
+./start.sh     # starts everything and waits until it answers
+```
+
+`start.sh` gets the HTTPS certificate by itself and renews it. The first start
+takes a few minutes: it downloads the parts, builds the Saker API and sets up
+the database.
+
+The normal Saker app from the App Store or Google Play has the server option
+(from version 1.0.6 build 95). Saker Cloud stays its default.
+
+Then, in the Saker app, on the sign-in screen:
+
+1. Tap **Use my own server**.
+2. Enter your domain, for example `fit.example.com`, and tap **Check server**.
+3. Check the name and address shown, then tap **Use this server**.
+4. Close Saker and open it again.
+5. Tap **Sign Up** and create your account. It exists only on your server.
+
+To go back, tap **Server: … · Change** on the sign-in screen and choose
+**Switch back to Saker Cloud**.
+
+## AI with your own key
+
+Answer the AI question in `setup.sh`, or later set these in `.env` and run
+`./start.sh`:
+
+```
+SAKER_OPERATOR_AI_ENABLED="true"
+ANTHROPIC_API_KEY="sk-ant-..."
+SAKER_AI_DAILY_BUDGET_USD="5"
+```
+
+Everyone with an account on your server then gets Saker's built-in AI with no
+subscription. The key stays on the server. The app never sees it. You pay
+Anthropic for the usage.
+
+`SAKER_AI_DAILY_BUDGET_USD` stops AI for the day once the server has spent
+that much. The count is kept in memory and starts again when the server
+restarts, so also set a spend limit in your Anthropic account.
+
+## Saker Pro without operator AI
+
+If you do not set an Anthropic key, people on your server can still buy
+Saker Pro in the app, with no Saker Cloud account. The phone keeps a random
+store id for the account, the purchase is checked by Saker Cloud with the
+store, and the built-in AI then runs on Saker Cloud for that id. Saker Cloud
+learns only that id, never the account's name, email or data, except what the
+person sends in AI chats. With your own key set, everyone already has the AI
+and nothing is sold.
+
+## The website
+
+Your server can also serve the saker.fit website at its own address, so people
+sign in on the web with their app account. Put a copy of the Saker website
+repository on the server and answer the website question in `setup.sh`, or
+set this in `.env` and run `./start.sh`:
+
+```
+SAKER_WEBSITE_DIR="/path/to/saker_website"
+```
+
+It has the logged-in product (dashboard, Builder, calendar, activities,
+strength, body, trends, performance, progression, imports and export,
+settings and the assistant), sign-in and account deletion. Saker Cloud's
+marketing, Saker Pro sales, admin area, Arena and Connect AI are left out, and
+its policy pages are replaced by an "About this server" page with your name,
+privacy notice and contact. Details: `deploy/self-hosted/README.md` in the
+website repository. The first build takes a few minutes.
+
+## Everyday tasks
+
+| Task | Command |
+| --- | --- |
+| Update to the newest release | `./update.sh` (backs up first) |
+| Back up now | `./backup.sh` |
+| Back up every night | `./backup.sh --schedule` |
+| Restore a backup | `./restore.sh backups/saker-<time>` |
+| See this server's version | `cat VERSION` |
+| See what is running | `docker compose ps` |
+| Read the logs | `docker compose logs --tail 100` |
+| Stop | `docker compose stop` |
+| Stop new sign-ups | set `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh` |
+
+Never delete `.env` or change the values under "Secrets and identity" in it.
+They are this server's keys. New ones lock every account out.
+
+## Backups
+
+`./backup.sh` saves everything into one folder, `backups/saker-<time>/`: the
+database, its roles, every uploaded picture, this server's `.env` and the kit
+version, with checksums. `./backup.sh --schedule` adds a nightly backup at
+03:15 (through cron). Only the newest 14 are kept; set `SAKER_BACKUP_KEEP` in
+`.env` to change that.
+
+A backup holds everyone's data and this server's keys. Copy it somewhere off
+the machine that only you can read. A backup that stays on the same disk does
+not survive that disk failing.
+
+## Restoring
+
+```bash
+./restore.sh backups/saker-20261209-031500
+```
+
+This replaces everything on the server with the backup. It first saves the
+server as it is now, checks the backup's checksums, refuses a backup made by a
+newer version of the kit, and refuses one made with different keys. To move to
+a new machine, copy the repository and the backup there and run
+`./restore.sh --use-backup-env backups/saker-...`, which also takes the old
+server's `.env`, then point the address at the new machine.
+
+## Versions and updates
+
+The kit's version is in `VERSION`. Releases are the git tags
+`community-server-v<version>`. `./update.sh` backs up, switches to the newest
+release and runs `./start.sh`, which applies new database changes once each;
+`./update.sh 0.9.1` picks a release. Going back to an older release is
+refused. If an update does not start, it prints the two commands that return
+to the previous version and its backup.
+
+## Push notifications
+
+People on your server can turn on push notifications for comments, likes and
+follows in the app (**Settings > Push notifications**). It works without any
+setup:
+
+- **iPhone and Android from Google Play** get pushes through the Saker push
+  gateway on Saker Cloud, because only Saker can send to Saker's signed app.
+  Your server stores a sealed handle instead of the phone's push token, and
+  each push it asks for carries no content: the phone shows "New activity on
+  your Saker server", and the app loads the rest from your server. To
+  deliver it, Saker Cloud opens the handle and sees the phone's push token,
+  your server's address, the time and how many notifications there were;
+  never the account, the person or what happened.
+- Android builds installed outside Google Play have no push.
+
+To stop using the Saker push gateway, set an empty value in `.env` and run
+`./start.sh`; iPhones and Play-build phones then get no pushes:
+
+```
+SAKER_PUSH_GATEWAY_URL=""
+```
+
+The database sets up its own wake-up secret on start (`community.sql`).
+Pushes that cannot go out are dropped after an hour and cleaned up after
+seven days.
+
+## What works and what differs from Saker Cloud
+
+- **Expected to work the same** (it is the same database and app code as
+  Saker Cloud, but it has not been checked screen by screen yet): accounts, workouts, routines, the exercise library,
+  planner, nutrition and food logging, weight, water, fasting, recovery,
+  health imports, photos, and the social feed between people on your server.
+- **AI:** included for everyone when you set a key. Without a key, people can
+  still enter their own key in the app's AI settings.
+- **Race list and medals:** the US race list and the medals already drawn
+  for it are included. New medal art is not drawn on a self-hosted server.
+- **Weather:** the app uses Saker Cloud's weather by default. People can
+  choose another source in **Settings > Weather settings**: Apple Weather,
+  Open-Meteo (free, no key), OpenWeatherMap with their own key, a custom
+  weather server, or none.
+- **Saker Pro:** sold from the app when you have not set an AI key (see
+  above).
+- **Website:** optional, see "The website".
+- **Push notifications:** see "Push notifications".
+- **Not available:** Saker Cloud's leaderboards, and connecting an outside AI
+  app (Connect AI).
+- **Separate accounts:** an account on your server is not a Saker Cloud
+  account. Nothing moves between them yet.
+
+## Try it on one machine first
+
+```bash
+./setup.sh --local    # serves http://127.0.0.1:8000, no domain or certificate
+./start.sh
+```
+
+Only a debug build of the app can connect to this address (from the Android
+emulator use `http://10.0.2.2:8000`). Release builds accept HTTPS only.
+
+## Private, with Tailscale
+
+1. Install Tailscale on the server machine and sign in (`sudo tailscale up`).
+2. In the Tailscale admin console, under **DNS**, turn on **MagicDNS** and
+   **HTTPS Certificates**.
+3. Run:
+
+   ```bash
+   ./setup.sh --tailscale        # uses this machine's name, for example saker.tail1234.ts.net
+   sudo tailscale serve --bg 8000
+   ./start.sh
+   ```
+
+4. Install the Tailscale app on each phone and sign in to the same account.
+   In Saker, tap **Use my own server** and enter the name `setup.sh` printed.
+
+Nothing is opened to the internet. When a phone is away from Tailscale it
+keeps working with the data it has: workouts, food, the planner, weight and
+the rest are saved on the phone and sent to the server once it can reach it
+again. The feed, comments and AI need the server.
+
+## Behind a tunnel or your own reverse proxy
+
+If something else already serves HTTPS for your domain (a Cloudflare Tunnel,
+a home reverse proxy), point it at `http://127.0.0.1:8000` and run:
+
+```bash
+./setup.sh --behind-proxy
+./start.sh
+```
+
+Saker then asks for no certificate and opens no public ports. The tunnel or
+proxy must be running before `./start.sh`.
+
+## How it is put together
+
+One Docker Compose project. Only the gateway is reachable from outside.
+
+| Part | What it does |
+| --- | --- |
+| `caddy` | Gateway. HTTPS certificate, and routing to the parts below |
+| `db` | PostgreSQL, with Saker's migrations from `supabase/migrations` |
+| `auth` | Sign-in (Supabase Auth) |
+| `rest` | Data access (PostgREST), under the database's row-level security |
+| `storage`, `imgproxy` | Photos and files |
+| `functions` | Account deletion, food search and push notifications |
+| `api` | Saker API: tells the app about this server, and runs AI |
+| `web` | The website (only with `SAKER_WEBSITE_DIR`) |
+| `migrate` | Runs once per start: applies new migrations and the exercise library |
+
+Versions are the ones pinned in `../self-host/images.lock.json`.
+
+## Following people on other servers
+
+Servers set up with a domain can follow each other's people. In the app a
+person follows `name@other.server`; that person's posts then arrive here.
+
+- The other server calls this one back before it believes a follow, so a
+  server cannot pretend to be someone else's.
+- The followed person's own privacy settings, follow approval, removal and
+  blocks apply to followers from other servers exactly as to local ones.
+- Posts are only ever fetched. No server can write into another.
+- Tapping a post from another server opens it in full, with its comments,
+  read live from that server with the follower's own permissions. Likes and
+  comments on it are delivered to that server, which applies them through its
+  normal rules. Pictures load from the
+  other server through links that expire after one hour.
+- The rules live in the migration
+  `supabase/migrations/20261208100000_follow_federation.sql` and start
+  switched off. This kit switches them on in `federation.sql`, which records
+  your server's address and gives the Saker API its own restricted
+  database sign-in.
+- Servers talk to each other through the Saker API
+  (`/api/v1/follow-federation/...`), never straight to the database, so no
+  federation function can be run by an anonymous caller of the Data API.
+- Saker Cloud uses the same migration. Its people are written as
+  `name@saker.fit`. Pictures on Saker Cloud posts are not shown on other
+  servers, because that would need Saker Cloud's signing secret stored in
+  its database.
+- People on Saker Cloud can follow people on your server too. The app
+  offers it to Saker Cloud accounts while Saker Cloud's own
+  `/.well-known/saker` lists `follow_federation_v1`, so it is switched on
+  or off on Saker Cloud's server, not in the app.
+- Only Saker servers take part. A server is followed, or believed, only
+  after its `/.well-known/saker` names its own address and offers
+  `follow_federation_v1`; Mastodon and other ActivityPub servers have no
+  such document and are refused.
+
+Set `SAKER_FOLLOW_FEDERATION_ENABLED=false` in `.env` to turn this off.
+
+Clubs do not take part. A club, its members, posts, challenges and goal live
+only on the server where the club was made; people on other servers cannot
+find, join or read it, and club leaderboards never include them. Clubs arrive
+with the migration `supabase/migrations/20261212140000_clubs.sql` on the next
+update. Reports of club names and posts are stored on this server, like other
+reports.
+
+## What is not done
+
+- A run on a public domain with a real certificate, and a run with Tailscale
+  on a phone.
+- Whoever runs the server can read everything stored on it. Only run one for
+  people who are comfortable with that.

@@ -1,0 +1,6 @@
+.env
+backups/
+.caddyfile.sha256
+database-restore.log
+roles-restore.log
+.env.before-restore-*

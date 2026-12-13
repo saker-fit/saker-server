@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "package": "@fastify/busboy",
+  "base_version": "3.1.1",
+  "upstream_version": "3.2.1",
+  "base_image": "supabase/storage-api:v1.74.0@sha256:f1546fac6d1c7e345428ac904bfaa7be7cecd50a1f549fe1cf38c628a7b15c85",
+  "tarball": "https://registry.npmjs.org/@fastify/busboy/-/busboy-3.2.1.tgz",
+  "tarball_integrity": "sha512-tgK4O+57iz5ycYNGXE5ZWj1ES03lD2XnnBYWSbU/3wYZRMQzCUq7Ycds/RdyBZQeL5MU4fxBt6lzbIWf/Bickw==",
+  "files": [
+    {
+      "path": "HeaderParser.js",
+      "target": "deps/dicer/lib/HeaderParser.js",
+      "sha256": "f154686078f52b6a860bb0cfbb8362fff016d13d41f756189a83a46092610d7f",
+      "base_sha256": "9bd87ff20dc5d41a89c82a795bcc0d8fbe1f93b9743ac332209e5ac46dae5294",
+      "upstream_sha256": "94ec832b04ff483a9ebbcd4621d153f29c330a468cde447998dfdc4fc0eb6f06"
+    },
+    {
+      "path": "sbmh.js",
+      "target": "deps/streamsearch/sbmh.js",
+      "sha256": "4814ee90c2a24475095994fb72b7dfb385c0d0eff44ae3027695a2ed6cc844e6",
+      "base_sha256": "008a3b73b66d6e2eccc6f1c19e2369e3ba26db72422ff3ce79e43576979c8130",
+      "upstream_sha256": "4814ee90c2a24475095994fb72b7dfb385c0d0eff44ae3027695a2ed6cc844e6"
+    },
+    {
+      "path": "LICENSE",
+      "target": "LICENSE",
+      "sha256": "07544f419a6479527aeb8b012e95ff51f2f9a374e901d1af9668ebd0583003ec"
+    }
+  ],
+  "advisories": [
+    "GHSA-x8mw-p69m-v3mx",
+    "GHSA-xjh9-v7x6-24jw"
+  ],
+  "transform": "Minimal backport from verified 3.2.1: three null-prototype header dictionaries and Uint16Array skip table on exact 3.1.1 source; retain package version."
+}

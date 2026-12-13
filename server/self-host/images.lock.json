@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "checked_on": "2026-10-05",
+  "upstream_ref": "self-hosted/v0.8.2",
+  "upstream_commit": "564eab8ad7840b13324f68b1bfac074ef8d51c21",
+  "platform": "linux/amd64",
+  "status": "candidate_requires_integration_and_review",
+  "images": {
+    "api-gw": "envoyproxy/envoy:v1.39.1@sha256:57e14a549d7bd43c8d3f6d03e8cfa653e037d4b38e133acd9b54f38c524401b4",
+    "auth": "supabase/gotrue:v2.196.0@sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232",
+    "rest": "postgrest/postgrest:v14.17@sha256:c9dc201e555f5d8e37e7f39cdd4df0229774996e213bfd7de8d10ac609030f2c",
+    "storage": "supabase/storage-api:v1.74.0@sha256:f1546fac6d1c7e345428ac904bfaa7be7cecd50a1f549fe1cf38c628a7b15c85",
+    "imgproxy": "darthsim/imgproxy:v3.31.4@sha256:73c5dda13199745b0d2d00e4149d4a589c5b2e205dbf335ca05eca8276b54712",
+    "functions": "supabase/edge-runtime:v1.76.2@sha256:edd22bef4477b900d5c300e287ce9b18bff9b81a0291bee14ee0b7c7b71a2899",
+    "db": "supabase/postgres:17.11.0.003@sha256:7374d196da7e301512cc5329e18040e0f7bb856287b323777cdadecccbc6c7e4"
+  },
+  "edge_imports": {
+    "jsr:@supabase/supabase-js@2": "jsr:@supabase/supabase-js@2.117.2",
+    "jsr:@supabase/functions-js/edge-runtime.d.ts": "jsr:@supabase/functions-js@2.117.2/edge-runtime.d.ts"
+  },
+  "open_gates": [
+    "edge_transitive_dependency_lock_and_offline_bundle",
+    "image_SBOM_security_review",
+    "package_redistribution_license_review",
+    "SH02_real_SDK_and_full_app_composition",
+    "TLS_SMTP_and_physical_device_evidence"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "incremental": false,
+    "noEmit": true
+  },
+  "include": ["lib/mcp/**/*.ts", "lib/connect-ai/**/*.ts", "tests/mcp/**/*.ts"],
+  "exclude": ["node_modules", "vendor", "lib/connect-ai/first-party.ts"]
+}

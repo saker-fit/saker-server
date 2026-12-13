@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-03-06T00:33:55.785Z",
+  "catalogSha256": "bc8bfd12b07a93728d9f7ba9ad82a76c306f3dae406a34faf82ba3e3d6f23207",
+  "hevyTitleCount": 429,
+  "catalogExerciseCount": 513,
+  "bucketCounts": {
+    "unique_direct_match": 429,
+    "ambiguous_exact_match": 0,
+    "catalog_gap": 0
+  },
+  "ambiguousReasonCounts": {
+    "normalized_key_collision": 0,
+    "multiple_proof_candidates": 0,
+    "multiple_candidates_after_equipment_filter": 0
+  },
+  "normalizedCollisionCount": 0,
+  "currentMapRegressionCount": 0
+}

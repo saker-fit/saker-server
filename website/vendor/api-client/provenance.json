@@ -1,0 +1,15 @@
+{
+  "repository": "saker-fit/saker-server",
+  "commit": "2cecb98cbbd76f92f402ff1fdc329c53556a9a3b",
+  "files": {
+    "vendor/api-client/client/README.md": "6bb21722c20bcda175f7b2f638dae75fa6a6af5793fd6b1009476d0530c7a911",
+    "vendor/api-client/client/package.json": "793ee8e7f9d53ee22c095eadcddc29703cb4c1d0b1b1e62679e80e3ae47a3e7d",
+    "vendor/api-client/client/src/assistant-tools.ts": "e31af8ffc80bcb5a1c01516a8e47fa44b829bb65564086cbaa9bb43f5ab7f011",
+    "vendor/api-client/client/src/changes.ts": "313399d915b7efcc417f18c5b51e4385bae5bd09dab4e2f0988d4cc1b996f1b6",
+    "vendor/api-client/client/src/contracts.ts": "f4d0594c1345d8cc6b12e0677e081e0076c80ac25106e2aaa0588c256e68387b",
+    "vendor/api-client/client/src/index.ts": "dba011a8e423a0a6839f8eb7eb9e347003f3c6323214b61b558624dc5088b36a",
+    "vendor/api-client/client/src/planner.ts": "455525b5534c3d8e3e106c85153c7db51cd295cc30c2f20dff922d1244069088",
+    "vendor/api-client/client/tsconfig.json": "096139342b04017603919d6f0f9432bf21fcc3fbf4508105dd6c8a44248a6581",
+    "vendor/api-client/tsconfig.json": "42b245d39544e6af591c2a2dcebca45677b06312dfbcd15f7988f5d8e11e9066"
+  }
+}

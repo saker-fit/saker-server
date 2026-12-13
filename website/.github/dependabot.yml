@@ -1,0 +1,29 @@
+version: 2
+
+# Weekly grouped version updates. The cooldown waits 14 days after a release
+# before proposing it, so a compromised release has time to be noticed and
+# pulled. Security updates are not delayed by the cooldown.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      website:
+        patterns:
+          - '*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns:
+          - '*'

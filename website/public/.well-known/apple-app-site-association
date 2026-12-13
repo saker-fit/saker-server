@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "STAMVBUJRB.com.sakerpro.sakerPro",
+        "paths": ["/event/*", "/connect-ai/review/*"],
+        "components": [
+          { "/": "/event/*" },
+          { "/": "/connect-ai/review/*" }
+        ]
+      }
+    ]
+  }
+}

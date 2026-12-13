@@ -1,0 +1,56 @@
+# Saker Community Server gateway. Caddy gets and renews the HTTPS certificate
+# by itself when SAKER_SITE_ADDRESS is a public domain name.
+{
+	admin off
+}
+
+(saker_routes) {
+	# Sign-in links can carry one-time tokens in the address, so requests are not logged.
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+	handle_path /storage/v1/* {
+		reverse_proxy storage:5000 {
+			header_up X-Forwarded-Prefix /storage/v1
+		}
+	}
+	handle_path /functions/v1/* {
+		reverse_proxy functions:9000
+	}
+	# The API also answers every other /.well-known/ path (with 404), so the
+	# website never advertises Saker Cloud's assistant sign-in here.
+	@saker_api path /.well-known/* /api/v1 /api/v1/* /v1/ai/* /healthz /readyz
+	handle @saker_api {
+		reverse_proxy 127.0.0.1:3000
+	}
+	# Everything else is the website, when this server runs it (SAKER_WEBSITE_DIR).
+	# It runs behind this gateway, so it is told plain http and takes its
+	# public address from its own settings.
+	handle {
+		reverse_proxy 127.0.0.1:3100 {
+			header_up X-Forwarded-Proto http
+		}
+	}
+	handle_errors 502 {
+		respond "Saker Community Server" 404
+	}
+}
+
+# Public address: https://your.domain (or http://127.0.0.1 for a local trial).
+{$SAKER_SITE_ADDRESS} {
+	import saker_routes
+}
+
+# Plain listener for the server's own containers and for local trials. It is
+# published on 127.0.0.1 only.
+:8000 {
+	import saker_routes
+}

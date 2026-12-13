@@ -1,0 +1,22 @@
+{
+  "name": "@saker/api-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Official typed Saker API v1 application client",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

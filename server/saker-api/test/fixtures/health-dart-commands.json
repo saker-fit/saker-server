@@ -1,0 +1,193 @@
+[
+  {
+    "operation_id": "01a18384-1079-76d8-9511-a80955a3c115",
+    "device_id": "01a18384-0f6e-7db9-812f-ca8395d8e127",
+    "entity_type": "health_summary",
+    "entity_id": "01a18384-1078-7c2a-91d4-cf54aeaeb490",
+    "command": "save_health_summary",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-12T15:00:00.000Z",
+    "payload": {
+      "snapshot": {
+        "summary_date": "2026-03-08",
+        "steps": 1200,
+        "resting_hr": 0,
+        "sleep_seconds": 27000,
+        "hrv_rmssd": 0.0,
+        "active_calories": 0,
+        "total_calories": 0,
+        "source": "health_connect"
+      },
+      "observed_fields": [
+        "active_calories",
+        "hrv_rmssd",
+        "resting_hr",
+        "sleep_seconds",
+        "steps",
+        "total_calories"
+      ]
+    }
+  },
+  {
+    "operation_id": "01a18384-1083-7ff2-a7fa-14d3630d3f19",
+    "device_id": "01a18384-0f6e-7db9-812f-ca8395d8e127",
+    "entity_type": "health_summary",
+    "entity_id": "01a18384-1078-7c2a-91d4-cf54aeaeb490",
+    "command": "save_health_summary",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-12T15:00:00.000Z",
+    "payload": {
+      "snapshot": {
+        "summary_date": "2026-03-08",
+        "steps": 1600,
+        "resting_hr": 0,
+        "sleep_seconds": 27000,
+        "hrv_rmssd": 0.0,
+        "active_calories": 0,
+        "total_calories": 0,
+        "source": "health_connect"
+      },
+      "observed_fields": ["steps"]
+    }
+  },
+  {
+    "operation_id": "01a18384-1087-7184-b865-5fef1fcf412f",
+    "device_id": "01a18384-0f6e-7db9-812f-ca8395d8e127",
+    "entity_type": "health_summary",
+    "entity_id": "01a18384-1078-7c2a-91d4-cf54aeaeb490",
+    "command": "delete_health_summary",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-12T15:00:00.000Z",
+    "payload": {
+      "snapshot": {
+        "summary_date": "2026-03-08",
+        "steps": 1600,
+        "resting_hr": 0,
+        "sleep_seconds": 27000,
+        "hrv_rmssd": 0.0,
+        "active_calories": 0,
+        "total_calories": 0,
+        "source": "health_connect"
+      },
+      "observed_fields": [
+        "active_calories",
+        "hrv_rmssd",
+        "resting_hr",
+        "sleep_seconds",
+        "steps",
+        "total_calories"
+      ]
+    }
+  },
+  {
+    "operation_id": "01a18384-10f5-78f3-b615-b759e1107835",
+    "device_id": "01a18384-10ce-7bcf-aeb6-710e1340ec80",
+    "entity_type": "health_activity",
+    "entity_id": "01a18384-10ec-78d4-a191-fc3cb4a4511b",
+    "command": "save_health_activity",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-12T15:00:00.000Z",
+    "payload": {
+      "snapshot": {
+        "external_id": "overlapping-device-id",
+        "stored_external_id": "overlapping-device-id",
+        "legacy_external_id": "health_connect_running_2026-03-08T01:59:59.123456-05:00",
+        "activity_type": "running",
+        "name": "Synthetic run",
+        "start_time": "2026-03-08T06:59:59.123456Z",
+        "duration_seconds": 3600,
+        "distance_m": 1234.5,
+        "calories": 321,
+        "avg_hr": 123,
+        "max_hr": null,
+        "source": "health_connect",
+        "fit_file_hash": null,
+        "logged_at": "2026-03-08T08:00:00.654321Z",
+        "aliases": [
+          {
+            "alias": "overlapping-device-id",
+            "kind": "external"
+          }
+        ],
+        "summary_json": null,
+        "hr_zone_data_json": null
+      }
+    }
+  },
+  {
+    "operation_id": "01a18384-1102-737f-8174-64b225f471c7",
+    "device_id": "01a18384-10ce-7bcf-aeb6-710e1340ec80",
+    "entity_type": "health_activity",
+    "entity_id": "01a18384-10ec-78d4-a191-fc3cb4a4511b",
+    "command": "save_health_activity",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-12T15:00:00.000Z",
+    "payload": {
+      "snapshot": {
+        "external_id": "overlapping-device-id",
+        "stored_external_id": "overlapping-device-id",
+        "legacy_external_id": "health_connect_running_2026-03-08T01:59:59.123456-05:00",
+        "activity_type": "running",
+        "name": "Synthetic run",
+        "start_time": "2026-03-08T06:59:59.123456Z",
+        "duration_seconds": 3600,
+        "distance_m": 1234.5,
+        "calories": 321,
+        "avg_hr": 140,
+        "max_hr": null,
+        "source": "health_connect",
+        "fit_file_hash": null,
+        "logged_at": "2026-03-08T08:00:00.654321Z",
+        "aliases": [
+          {
+            "alias": "overlapping-device-id",
+            "kind": "external"
+          }
+        ],
+        "summary_json": null,
+        "hr_zone_data_json": null
+      }
+    }
+  },
+  {
+    "operation_id": "01a18384-1108-7a94-831c-75e47dd46022",
+    "device_id": "01a18384-10ce-7bcf-aeb6-710e1340ec80",
+    "entity_type": "health_activity",
+    "entity_id": "01a18384-10ec-78d4-a191-fc3cb4a4511b",
+    "command": "delete_health_activity",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-12T15:00:00.000Z",
+    "payload": {
+      "snapshot": {
+        "external_id": "overlapping-device-id",
+        "stored_external_id": "overlapping-device-id",
+        "legacy_external_id": "health_connect_running_2026-03-08T01:59:59.123456-05:00",
+        "activity_type": "running",
+        "name": "Synthetic run",
+        "start_time": "2026-03-08T06:59:59.123456Z",
+        "duration_seconds": 3600,
+        "distance_m": 1234.5,
+        "calories": 321,
+        "avg_hr": 140,
+        "max_hr": null,
+        "source": "health_connect",
+        "fit_file_hash": null,
+        "logged_at": "2026-03-08T08:00:00.654321Z",
+        "aliases": [
+          {
+            "alias": "overlapping-device-id",
+            "kind": "external"
+          }
+        ],
+        "summary_json": null,
+        "hr_zone_data_json": null
+      }
+    }
+  }
+]

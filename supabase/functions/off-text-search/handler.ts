@@ -1,0 +1,255 @@
+// Open Food Facts text search proxy for the app. Signed-in callers only.
+
+import { withCors } from '../_shared/cors.ts';
+import { BodyTooLargeError, readBodyText } from '../_shared/body.ts';
+
+export const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search';
+const OFF_FIELDS =
+  'code,product_name,brands,nutriscore_grade,nova_group,' +
+  'nutriments,serving_size,image_front_small_url,categories_tags';
+const OFF_TIMEOUT_MS = 8000;
+const DEFAULT_USER_AGENT = 'SakerApp/1.0 (dev@saker.fit)';
+
+/** Longer queries are cut to this many characters before leaving Saker. */
+export const MAX_QUERY_CHARS = 100;
+/** Searches per account per minute, per function instance. */
+export const SEARCHES_PER_MINUTE = 30;
+const WINDOW_MS = 60 * 1000;
+const MAX_TRACKED_ACCOUNTS = 5000;
+/**
+ * BE3-09: a token Supabase Auth refused is not sent to Auth again for this
+ * long (per function instance), so junk tokens cost one Auth call each, not
+ * one per request. Only hashes are kept.
+ */
+export const REFUSED_TOKEN_TTL_MS = 5 * 60 * 1000;
+const MAX_REFUSED_TOKENS = 5000;
+
+type OffSearchProduct = Record<string, unknown>;
+
+export type FetchLike = (
+  input: string,
+  init: RequestInit & { signal?: AbortSignal },
+) => Promise<Response>;
+
+export interface OffTextSearchDeps {
+  /**
+   * Account id for a valid Supabase access token, null when Auth refuses the
+   * token. Throws when Auth could not be asked (the token is not remembered).
+   */
+  authenticate(accessToken: string): Promise<string | null>;
+  fetch?: FetchLike;
+  userAgent?: string;
+  now?: () => number;
+}
+
+/**
+ * Fixed-window counter per account. In memory, so each instance limits on
+ * its own; it stops a single client from looping the endpoint, not a
+ * distributed flood (the gateway and Open Food Facts limit that).
+ */
+export class AccountRateLimiter {
+  #windows = new Map<string, { start: number; count: number }>();
+  readonly limit: number;
+  readonly now: () => number;
+
+  constructor(limit: number, now: () => number = Date.now) {
+    this.limit = limit;
+    this.now = now;
+  }
+
+  take(account: string): boolean {
+    const t = this.now();
+    const current = this.#windows.get(account);
+    if (!current || t - current.start >= WINDOW_MS) {
+      if (!current && this.#windows.size >= MAX_TRACKED_ACCOUNTS) {
+        for (const [key, value] of this.#windows) {
+          if (t - value.start >= WINDOW_MS) this.#windows.delete(key);
+        }
+        if (this.#windows.size >= MAX_TRACKED_ACCOUNTS) {
+          this.#windows.delete(this.#windows.keys().next().value!);
+        }
+      }
+      this.#windows.set(account, { start: t, count: 1 });
+      return true;
+    }
+    if (current.count >= this.limit) return false;
+    current.count += 1;
+    return true;
+  }
+}
+
+/** Hashes of tokens Auth refused, with when; bounded and expiring. */
+export class RefusedTokenCache {
+  #refused = new Map<string, number>();
+  readonly now: () => number;
+
+  constructor(now: () => number = Date.now) {
+    this.now = now;
+  }
+
+  has(hash: string): boolean {
+    const at = this.#refused.get(hash);
+    if (at === undefined) return false;
+    if (this.now() - at < REFUSED_TOKEN_TTL_MS) return true;
+    this.#refused.delete(hash);
+    return false;
+  }
+
+  add(hash: string) {
+    if (this.#refused.size >= MAX_REFUSED_TOKENS) {
+      const t = this.now();
+      for (const [key, at] of this.#refused) {
+        if (t - at >= REFUSED_TOKEN_TTL_MS) this.#refused.delete(key);
+      }
+      if (this.#refused.size >= MAX_REFUSED_TOKENS) {
+        this.#refused.delete(this.#refused.keys().next().value!);
+      }
+    }
+    this.#refused.set(hash, this.now());
+  }
+}
+
+async function tokenHash(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function normalizeProducts(rawProducts: unknown): OffSearchProduct[] {
+  if (!Array.isArray(rawProducts)) return [];
+
+  return rawProducts
+    .filter(
+      (value): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null,
+    )
+    .map((product) => ({
+      code: product.code,
+      product_name: product.product_name,
+      brands: product.brands,
+      nutriscore_grade: product.nutriscore_grade,
+      nova_group: product.nova_group,
+      nutriments:
+        typeof product.nutriments === 'object' && product.nutriments !== null
+          ? product.nutriments
+          : {},
+      serving_size: product.serving_size,
+      image_front_small_url: product.image_front_small_url,
+      categories_tags: Array.isArray(product.categories_tags)
+        ? product.categories_tags
+        : [],
+    }));
+}
+
+/** Trimmed, lower-cased and cut to MAX_QUERY_CHARS code points. */
+export function normalizeQuery(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return [...value.trim().toLowerCase()].slice(0, MAX_QUERY_CHARS).join('').trim();
+}
+
+function bearerToken(req: Request): string | null {
+  const authorization = req.headers.get('Authorization')?.trim() ?? '';
+  if (!authorization.toLowerCase().startsWith('bearer ')) return null;
+  const token = authorization.slice(7).trim();
+  return token.length > 0 && token.length <= 8192 ? token : null;
+}
+
+export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
+  const fetchImpl: FetchLike = deps.fetch ?? ((input, init) => fetch(input, init));
+  const limiter = new AccountRateLimiter(SEARCHES_PER_MINUTE, deps.now);
+  const refused = new RefusedTokenCache(deps.now);
+
+  function jsonResponse(status: number, body: Record<string, unknown>): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  return withCors(async (req: Request): Promise<Response> => {
+    if (req.method !== 'POST') {
+      return jsonResponse(405, { error: 'method_not_allowed' });
+    }
+
+    const token = bearerToken(req);
+    let account: string | null = null;
+    if (token) {
+      const hash = await tokenHash(token);
+      if (!refused.has(hash)) {
+        try {
+          account = await deps.authenticate(token);
+          if (!account) refused.add(hash);
+        } catch (_) {
+          // Auth could not be asked (outage, Auth rate limit, not configured):
+          // remember nothing, and answer 503 so the app does not treat a
+          // valid session as signed out (BE4-02).
+          return jsonResponse(503, { error: 'auth_unavailable' });
+        }
+      }
+    }
+    if (!account) {
+      return jsonResponse(401, { error: 'unauthorized' });
+    }
+    if (!limiter.take(account)) {
+      return jsonResponse(429, { error: 'rate_limited' });
+    }
+
+    let payload: { query?: unknown };
+    try {
+      payload = JSON.parse(await readBodyText(req, 16 * 1024));
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return jsonResponse(413, { error: 'too_large' });
+      }
+      return jsonResponse(400, { error: 'invalid_json' });
+    }
+
+    const query = normalizeQuery(payload?.query);
+    if (query.length < 2) {
+      return jsonResponse(400, { error: 'query_too_short' });
+    }
+
+    const params = new URLSearchParams({
+      q: query,
+      fields: OFF_FIELDS,
+      page_size: '24',
+      page: '1',
+    });
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), OFF_TIMEOUT_MS);
+
+    try {
+      const response = await fetchImpl(`${OFF_SEARCH_URL}?${params.toString()}`, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': deps.userAgent || DEFAULT_USER_AGENT,
+        },
+        redirect: 'error',
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        const status = response.status === 429 ? 429 : 502;
+        return jsonResponse(status, {
+          error: response.status === 429 ? 'rate_limited' : 'off_unavailable',
+          status: response.status,
+        });
+      }
+
+      const data = await response.json();
+      const rawProducts = Array.isArray(data?.products)
+        ? data.products
+        : Array.isArray(data?.hits)
+        ? data.hits
+        : [];
+
+      return jsonResponse(200, { products: normalizeProducts(rawProducts) });
+    } catch (_) {
+      // Upstream exception text (host names, TLS details) stays here.
+      return jsonResponse(502, { error: 'off_unavailable' });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+}

@@ -1,0 +1,11 @@
+# Only used by deploy/self-hosted/Dockerfile.
+.git
+.next
+node_modules
+.env
+.env.*
+.auth
+.vercel
+test-results
+playwright-report
+coverage

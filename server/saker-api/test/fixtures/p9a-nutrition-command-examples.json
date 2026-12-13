@@ -1,0 +1,598 @@
+[
+  {
+    "entity_type": "recipe",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "create_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "recipe": {
+        "name": "Lunch",
+        "description": "Retained description",
+        "instructions": null,
+        "prep_time_minutes": null,
+        "cook_time_minutes": null,
+        "servings": 1.0,
+        "ingredients": [
+          {
+            "food_name": "Beans",
+            "calories": 120.0,
+            "protein_g": 8.0,
+            "carbs_g": 20.0,
+            "fat_g": 1.0,
+            "quantity": 1.0,
+            "quantity_unit": "serving",
+            "recipe_id": "11111111-2222-4333-8555-000000000064",
+            "sort_order": 0,
+            "barcode": null,
+            "brand": null,
+            "serving_size_g": null,
+            "nutriscore_grade": null,
+            "nova_group": null,
+            "id": "01994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "recipe",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "recipe",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "update_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "recipe": {
+        "name": "Dinner",
+        "description": "Retained description",
+        "instructions": null,
+        "prep_time_minutes": null,
+        "cook_time_minutes": null,
+        "servings": 1.0,
+        "ingredients": [
+          {
+            "food_name": "Beans",
+            "calories": 120.0,
+            "protein_g": 8.0,
+            "carbs_g": 20.0,
+            "fat_g": 1.0,
+            "quantity": 1.0,
+            "quantity_unit": "serving",
+            "recipe_id": "11111111-2222-4333-8555-000000000064",
+            "sort_order": 0,
+            "barcode": null,
+            "brand": null,
+            "serving_size_g": null,
+            "nutriscore_grade": null,
+            "nova_group": null,
+            "id": "01994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "recipe",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "recipe",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "create_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "recipe": {
+        "name": "Lunch",
+        "description": "Retained description",
+        "instructions": null,
+        "prep_time_minutes": null,
+        "cook_time_minutes": null,
+        "servings": 1.0,
+        "ingredients": [
+          {
+            "food_name": "Beans",
+            "calories": 120.0,
+            "protein_g": 8.0,
+            "carbs_g": 20.0,
+            "fat_g": 1.0,
+            "quantity": 1.0,
+            "quantity_unit": "serving",
+            "recipe_id": "11111111-2222-4333-8555-000000000064",
+            "sort_order": 0,
+            "barcode": null,
+            "brand": null,
+            "serving_size_g": null,
+            "nutriscore_grade": null,
+            "nova_group": null,
+            "id": "01994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "recipe",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "library_favorite",
+    "entity_id": "11111111-2222-4333-8555-000000000067",
+    "command": "set_library_favorite",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "favorite": {
+        "item_type": "recipe",
+        "recipe_id": "11111111-2222-4333-8555-000000000064",
+        "custom_food_id": null,
+        "barcode": null,
+        "id": "11111111-2222-4333-8555-000000000067"
+      },
+      "is_favorite": true,
+      "expected_effects": [
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "11111111-2222-4333-8555-000000000067",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "recipe",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "delete_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "id": "11111111-2222-4333-8555-000000000064",
+      "favorites": [
+        {
+          "id": "11111111-2222-4333-8555-000000000067",
+          "base_version": 0
+        }
+      ],
+      "expected_effects": [
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "11111111-2222-4333-8555-000000000067",
+          "base_version": 0,
+          "change_type": "delete"
+        },
+        {
+          "entity_type": "recipe",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "delete"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "food_log",
+    "entity_id": "11111111-2222-4333-8555-000000000067",
+    "command": "log_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "apply_fasting": true,
+      "food": {
+        "food_name": "Private",
+        "calories": 100.0,
+        "protein_g": 5.0,
+        "carbs_g": 10.0,
+        "fat_g": 4.0,
+        "quantity": 1.0,
+        "quantity_unit": "serving",
+        "log_source": "custom",
+        "serving_basis": "serving",
+        "logged_at": "2026-09-20T12:00:00.000Z",
+        "image_front_small_url": null,
+        "is_verified": null,
+        "id": "11111111-2222-4333-8555-000000000067",
+        "custom_food_id": "11111111-2222-4333-8555-000000000064"
+      },
+      "end_fast": null,
+      "expected_effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "11111111-2222-4333-8555-000000000067",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "custom_food",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "delete_custom_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "id": "11111111-2222-4333-8555-000000000064",
+      "clear_food_references": [
+        {
+          "id": "11111111-2222-4333-8555-000000000067",
+          "base_version": 0
+        }
+      ],
+      "favorites": [
+        {
+          "id": "11111111-2222-4333-8555-000000000068",
+          "base_version": 0
+        }
+      ],
+      "expected_effects": [
+        {
+          "entity_type": "custom_food",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "delete"
+        },
+        {
+          "entity_type": "food_log",
+          "entity_id": "11111111-2222-4333-8555-000000000067",
+          "base_version": 0,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "11111111-2222-4333-8555-000000000068",
+          "base_version": 0,
+          "change_type": "delete"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "nutrition_goal",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "save_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "plan": {
+        "title": "First",
+        "mode": "manual",
+        "goal_direction": "maintain",
+        "goal_pace": "moderate",
+        "same_every_day": true,
+        "start_date": "2026-09-01",
+        "checkin_interval_days": 7,
+        "checkin_time_local": "09:00:00",
+        "timezone": "America/New_York",
+        "is_active": true,
+        "end_date": null,
+        "last_applied_tdee_kcal": null,
+        "last_tdee_applied_at": null,
+        "last_checkin_at": null,
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "targets": [
+        {
+          "plan_id": "11111111-2222-4333-8555-000000000064",
+          "day_index": 0,
+          "calorie_target": 2200,
+          "protein_g": 150.0,
+          "carbs_g": 250.0,
+          "fat_g": 65.0,
+          "tdee_offset_kcal": null,
+          "protein_multiplier_bw": null,
+          "carb_percentage": null,
+          "id": "01994561-1223-7444-8555-000000000065"
+        }
+      ],
+      "deactivated": [],
+      "preferences": {
+        "follow_builder_plan": false,
+        "effective_tdee_kcal": null,
+        "effective_tdee_week_start": null,
+        "effective_tdee_decision": null,
+        "id": "11111111-2222-4333-8555-000000000066"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "11111111-2222-4333-8555-000000000066",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "nutrition_goal",
+    "entity_id": "11111111-2222-4333-8555-000000000068",
+    "command": "save_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "plan": {
+        "title": "Second",
+        "mode": "manual",
+        "goal_direction": "maintain",
+        "goal_pace": "moderate",
+        "same_every_day": true,
+        "start_date": "2026-09-01",
+        "checkin_interval_days": 7,
+        "checkin_time_local": "09:00:00",
+        "timezone": "America/New_York",
+        "is_active": true,
+        "end_date": null,
+        "last_applied_tdee_kcal": null,
+        "last_tdee_applied_at": null,
+        "last_checkin_at": null,
+        "id": "11111111-2222-4333-8555-000000000068"
+      },
+      "targets": [
+        {
+          "plan_id": "11111111-2222-4333-8555-000000000068",
+          "day_index": 0,
+          "calorie_target": 2200,
+          "protein_g": 150.0,
+          "carbs_g": 250.0,
+          "fat_g": 65.0,
+          "tdee_offset_kcal": null,
+          "protein_multiplier_bw": null,
+          "carb_percentage": null,
+          "id": "01994561-1223-7444-8555-000000000069"
+        }
+      ],
+      "deactivated": [
+        {
+          "title": "First",
+          "mode": "manual",
+          "goal_direction": "maintain",
+          "goal_pace": "moderate",
+          "same_every_day": true,
+          "start_date": "2026-09-01",
+          "checkin_interval_days": 7,
+          "checkin_time_local": "09:00:00",
+          "timezone": "America/New_York",
+          "is_active": false,
+          "end_date": null,
+          "last_applied_tdee_kcal": null,
+          "last_tdee_applied_at": null,
+          "last_checkin_at": null,
+          "id": "11111111-2222-4333-8555-000000000064"
+        }
+      ],
+      "preferences": {
+        "follow_builder_plan": false,
+        "effective_tdee_kcal": null,
+        "effective_tdee_week_start": null,
+        "effective_tdee_decision": null,
+        "id": "11111111-2222-4333-8555-000000000066"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "11111111-2222-4333-8555-000000000068",
+          "base_version": 0,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "11111111-2222-4333-8555-000000000066",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "nutrition_goal",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "record_nutrition_checkin",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "checkin": {
+        "plan_id": "11111111-2222-4333-8555-000000000064",
+        "week_start": "2026-09-07",
+        "week_end": "2026-09-13",
+        "adherence_pct": 90.0,
+        "calorie_adjustment_kcal": 100,
+        "applied": true,
+        "summary": "Applied",
+        "avg_intake_kcal": null,
+        "prev_tdee_kcal": null,
+        "new_tdee_kcal": null,
+        "id": "11111111-2222-4333-8555-000000000069"
+      },
+      "plan": {
+        "title": "Coached",
+        "mode": "coached",
+        "goal_direction": "maintain",
+        "goal_pace": "moderate",
+        "same_every_day": true,
+        "start_date": "2026-09-01",
+        "checkin_interval_days": 7,
+        "checkin_time_local": "09:00:00",
+        "timezone": "America/New_York",
+        "is_active": true,
+        "last_applied_tdee_kcal": 2300,
+        "end_date": null,
+        "last_tdee_applied_at": null,
+        "last_checkin_at": "2026-09-20T12:00:00.000Z",
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "targets": [
+        {
+          "plan_id": "11111111-2222-4333-8555-000000000064",
+          "day_index": 0,
+          "calorie_target": 2300,
+          "protein_g": 150.0,
+          "carbs_g": 250.0,
+          "fat_g": 65.0,
+          "tdee_offset_kcal": null,
+          "protein_multiplier_bw": null,
+          "carb_percentage": null,
+          "id": "01994561-1223-7444-8555-000000000065"
+        }
+      ],
+      "expected_effects": [
+        {
+          "entity_type": "nutrition_checkin",
+          "entity_id": "11111111-2222-4333-8555-000000000069",
+          "base_version": 0,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "nutrition_preferences",
+    "entity_id": "11111111-2222-4333-8555-000000000066",
+    "command": "decide_effective_tdee",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "preferences": {
+        "follow_builder_plan": false,
+        "effective_tdee_kcal": 2400.0,
+        "effective_tdee_week_start": "2026-09-14",
+        "effective_tdee_decision": "accept",
+        "id": "11111111-2222-4333-8555-000000000066"
+      },
+      "plan": {
+        "title": "Coached",
+        "mode": "coached",
+        "goal_direction": "maintain",
+        "goal_pace": "moderate",
+        "same_every_day": true,
+        "start_date": "2026-09-01",
+        "checkin_interval_days": 7,
+        "checkin_time_local": "09:00:00",
+        "timezone": "America/New_York",
+        "is_active": true,
+        "last_applied_tdee_kcal": 2300,
+        "last_checkin_at": "2026-09-20T12:00:00.000Z",
+        "end_date": null,
+        "last_tdee_applied_at": null,
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        },
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "11111111-2222-4333-8555-000000000066",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "nutrition_goal",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "delete_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "id": "11111111-2222-4333-8555-000000000064",
+      "checkins": ["11111111-2222-4333-8555-000000000069"],
+      "expected_effects": [
+        {
+          "entity_type": "nutrition_checkin",
+          "entity_id": "11111111-2222-4333-8555-000000000069",
+          "base_version": 0,
+          "change_type": "delete"
+        },
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "delete"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "tdee_day_decision",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "set_tdee_day_decision",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "decision": {
+        "excluded_date": "2026-09-19",
+        "decision": "exclude",
+        "reason": "Incomplete intake",
+        "id": "11111111-2222-4333-8555-000000000064"
+      },
+      "expected_effects": [
+        {
+          "entity_type": "tdee_day_decision",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "upsert"
+        }
+      ]
+    }
+  },
+  {
+    "entity_type": "tdee_day_decision",
+    "entity_id": "11111111-2222-4333-8555-000000000064",
+    "command": "clear_tdee_day_decision",
+    "base_version": 0,
+    "payload_version": 1,
+    "payload": {
+      "id": "11111111-2222-4333-8555-000000000064",
+      "excluded_date": "2026-09-19",
+      "expected_effects": [
+        {
+          "entity_type": "tdee_day_decision",
+          "entity_id": "11111111-2222-4333-8555-000000000064",
+          "base_version": 0,
+          "change_type": "delete"
+        }
+      ]
+    }
+  }
+]

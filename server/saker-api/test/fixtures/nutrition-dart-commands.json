@@ -1,0 +1,1258 @@
+[
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000065",
+    "device_id": "01a182ad-adad-7593-9434-d69c926b568e",
+    "entity_type": "fasting_session",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "start_fast",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "start_time": "2026-10-28T04:00:00.123456Z",
+        "goal_hours": 16.0
+      },
+      "effects": [
+        {
+          "entity_type": "fasting_session",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000068",
+    "device_id": "01a182ad-adad-7593-9434-d69c926b568e",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000067",
+    "command": "log_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "food": {
+          "food_name": "Original meal",
+          "calories": 200.0,
+          "protein_g": 20.0,
+          "carbs_g": 10.0,
+          "fat_g": 4.0,
+          "quantity": 1.0,
+          "quantity_unit": "serving",
+          "log_source": "manual",
+          "serving_basis": "serving",
+          "logged_at": "2026-10-28T11:00:00.123456Z",
+          "custom_food_id": null,
+          "image_front_small_url": "https://example.test/private.jpg",
+          "is_verified": false,
+          "id": "02994561-1223-7444-8555-000000000067"
+        },
+        "apply_fasting": true,
+        "end_fast": {
+          "end_time": "2026-10-28T11:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000067",
+          "base_version": 0
+        },
+        {
+          "entity_type": "fasting_session",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000065",
+    "device_id": "01a182ad-adef-7333-8f01-9119c83fd654",
+    "entity_type": "custom_food",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "create_custom_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "custom_food": {
+          "food_name": "Custom",
+          "calories": 100.0,
+          "protein_g": 2.0,
+          "carbs_g": 3.0,
+          "fat_g": 1.0,
+          "fiber_g": null,
+          "sugar_g": null,
+          "added_sugar_g": null,
+          "fat_saturated_g": null,
+          "fat_trans_monoenoic_g": null,
+          "cholesterol_g": null,
+          "sodium_g": null,
+          "potassium_g": null,
+          "calcium_g": null,
+          "iron_g": null,
+          "vitamin_d_g": null,
+          "magnesium_g": null,
+          "vitamin_b12_g": null,
+          "barcode": null,
+          "brand": null,
+          "serving_size_g": null,
+          "serving_description": null,
+          "nutriscore_grade": null,
+          "nova_group": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "custom_food",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000068",
+    "device_id": "01a182ad-adef-7333-8f01-9119c83fd654",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000067",
+    "command": "log_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "food": {
+          "food_name": "Original meal",
+          "calories": 200.0,
+          "protein_g": 20.0,
+          "carbs_g": 10.0,
+          "fat_g": 4.0,
+          "quantity": 1.0,
+          "quantity_unit": "serving",
+          "log_source": "manual",
+          "serving_basis": "serving",
+          "logged_at": "2026-10-28T11:00:00.123456Z",
+          "custom_food_id": "02994561-1223-7444-8555-000000000064",
+          "image_front_small_url": "https://example.test/private.jpg",
+          "is_verified": false,
+          "id": "02994561-1223-7444-8555-000000000067"
+        },
+        "apply_fasting": true,
+        "end_fast": null
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000067",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000069",
+    "device_id": "01a182ad-adef-7333-8f01-9119c83fd654",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000067",
+    "command": "update_food_log",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "food": {
+          "food_name": "First edit",
+          "calories": 200.0,
+          "protein_g": 20.0,
+          "carbs_g": 10.0,
+          "fat_g": 4.0,
+          "quantity": 1.0,
+          "quantity_unit": "serving",
+          "log_source": "manual",
+          "serving_basis": "serving",
+          "logged_at": "2026-10-28T11:00:00.123456Z",
+          "custom_food_id": "02994561-1223-7444-8555-000000000064",
+          "image_front_small_url": "https://example.test/private.jpg",
+          "is_verified": false,
+          "id": "02994561-1223-7444-8555-000000000067"
+        },
+        "apply_fasting": true
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000067",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006a",
+    "device_id": "01a182ad-adef-7333-8f01-9119c83fd654",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000067",
+    "command": "update_food_log",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "food": {
+          "food_name": "Later edit",
+          "calories": 200.0,
+          "protein_g": 20.0,
+          "carbs_g": 10.0,
+          "fat_g": 4.0,
+          "quantity": 1.0,
+          "quantity_unit": "serving",
+          "log_source": "manual",
+          "serving_basis": "serving",
+          "logged_at": "2026-10-28T11:00:00.123456Z",
+          "custom_food_id": "02994561-1223-7444-8555-000000000064",
+          "image_front_small_url": "https://example.test/private.jpg",
+          "is_verified": false,
+          "id": "02994561-1223-7444-8555-000000000067"
+        },
+        "apply_fasting": true
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000067",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000067",
+    "device_id": "01a182ad-ae13-78a5-a8a8-f74144901540",
+    "entity_type": "recipe",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "create_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "recipe": {
+          "name": "Private recipe",
+          "description": null,
+          "instructions": "Private instructions",
+          "prep_time_minutes": null,
+          "cook_time_minutes": null,
+          "servings": 2.0,
+          "ingredients": [
+            {
+              "food_name": "First",
+              "calories": 100.0,
+              "protein_g": 2.0,
+              "carbs_g": 3.0,
+              "fat_g": 4.0,
+              "quantity": 1.0,
+              "quantity_unit": "serving",
+              "brand": "Source brand",
+              "recipe_id": "02994561-1223-7444-8555-000000000064",
+              "sort_order": 0,
+              "barcode": null,
+              "serving_size_g": null,
+              "nutriscore_grade": null,
+              "nova_group": null,
+              "id": "01994561-1223-7444-8555-000000000065"
+            },
+            {
+              "food_name": "Second",
+              "calories": 200.0,
+              "protein_g": 2.0,
+              "carbs_g": 3.0,
+              "fat_g": 4.0,
+              "quantity": 1.0,
+              "quantity_unit": "serving",
+              "recipe_id": "02994561-1223-7444-8555-000000000064",
+              "sort_order": 1,
+              "barcode": null,
+              "brand": null,
+              "serving_size_g": null,
+              "nutriscore_grade": null,
+              "nova_group": null,
+              "id": "01994561-1223-7444-8555-000000000066"
+            }
+          ],
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "recipe",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000068",
+    "device_id": "01a182ad-ae13-78a5-a8a8-f74144901540",
+    "entity_type": "recipe",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "update_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "recipe": {
+          "name": "Private recipe",
+          "description": null,
+          "instructions": "Private instructions",
+          "prep_time_minutes": null,
+          "cook_time_minutes": null,
+          "servings": 2.0,
+          "ingredients": [
+            {
+              "food_name": "Second",
+              "calories": 200.0,
+              "protein_g": 2.0,
+              "carbs_g": 3.0,
+              "fat_g": 4.0,
+              "quantity": 1.0,
+              "quantity_unit": "serving",
+              "recipe_id": "02994561-1223-7444-8555-000000000064",
+              "sort_order": 0,
+              "barcode": null,
+              "brand": null,
+              "serving_size_g": null,
+              "nutriscore_grade": null,
+              "nova_group": null,
+              "id": "01994561-1223-7444-8555-000000000066"
+            },
+            {
+              "food_name": "First",
+              "calories": 100.0,
+              "protein_g": 2.0,
+              "carbs_g": 3.0,
+              "fat_g": 4.0,
+              "quantity": 1.0,
+              "quantity_unit": "serving",
+              "brand": "Source brand",
+              "recipe_id": "02994561-1223-7444-8555-000000000064",
+              "sort_order": 1,
+              "barcode": null,
+              "serving_size_g": null,
+              "nutriscore_grade": null,
+              "nova_group": null,
+              "id": "01994561-1223-7444-8555-000000000065"
+            }
+          ],
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "recipe",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006a",
+    "device_id": "01a182ad-ae13-78a5-a8a8-f74144901540",
+    "entity_type": "library_favorite",
+    "entity_id": "02994561-1223-7444-8555-000000000069",
+    "command": "set_library_favorite",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "favorite": {
+          "item_type": "recipe",
+          "recipe_id": "02994561-1223-7444-8555-000000000064",
+          "custom_food_id": null,
+          "barcode": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000069"
+        },
+        "is_favorite": true
+      },
+      "effects": [
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "02994561-1223-7444-8555-000000000069",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006b",
+    "device_id": "01a182ad-ae13-78a5-a8a8-f74144901540",
+    "entity_type": "recipe",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "delete_recipe",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "favorites": ["02994561-1223-7444-8555-000000000069"]
+      },
+      "effects": [
+        {
+          "entity_type": "recipe",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "02994561-1223-7444-8555-000000000069",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000067",
+    "device_id": "01a182ad-ae61-7368-b721-498b2af754e4",
+    "entity_type": "nutrition_goal",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "save_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "plan": {
+          "mode": "manual",
+          "goal_direction": "maintain",
+          "goal_pace": "moderate",
+          "same_every_day": true,
+          "start_date": "2026-03-08",
+          "checkin_interval_days": 7,
+          "checkin_time_local": "09:15:12.123456",
+          "timezone": "America/New_York",
+          "is_active": true,
+          "title": null,
+          "end_date": null,
+          "last_applied_tdee_kcal": null,
+          "last_tdee_applied_at": null,
+          "last_checkin_at": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        },
+        "targets": [
+          {
+            "plan_id": "02994561-1223-7444-8555-000000000064",
+            "day_index": 0,
+            "calorie_target": 2200,
+            "protein_g": 150.0,
+            "carbs_g": 250.0,
+            "fat_g": 65.0,
+            "tdee_offset_kcal": null,
+            "protein_multiplier_bw": null,
+            "carb_percentage": null,
+            "created_at": "2026-10-28T12:00:00.123456Z",
+            "updated_at": "2026-10-28T12:00:00.123456Z",
+            "id": "01994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "deactivated": [],
+        "preferences": {
+          "follow_builder_plan": false,
+          "effective_tdee_kcal": null,
+          "effective_tdee_week_start": null,
+          "effective_tdee_decision": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000066"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "02994561-1223-7444-8555-000000000066",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006a",
+    "device_id": "01a182ad-ae61-7368-b721-498b2af754e4",
+    "entity_type": "nutrition_goal",
+    "entity_id": "02994561-1223-7444-8555-000000000068",
+    "command": "save_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "plan": {
+          "title": "Second",
+          "mode": "manual",
+          "goal_direction": "maintain",
+          "goal_pace": "moderate",
+          "same_every_day": true,
+          "start_date": "2026-03-08",
+          "checkin_interval_days": 7,
+          "checkin_time_local": "09:15:12.123456",
+          "timezone": "America/New_York",
+          "is_active": true,
+          "end_date": null,
+          "last_applied_tdee_kcal": null,
+          "last_tdee_applied_at": null,
+          "last_checkin_at": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000068"
+        },
+        "targets": [
+          {
+            "plan_id": "02994561-1223-7444-8555-000000000068",
+            "day_index": 0,
+            "calorie_target": 2200,
+            "protein_g": 150.0,
+            "carbs_g": 250.0,
+            "fat_g": 65.0,
+            "tdee_offset_kcal": null,
+            "protein_multiplier_bw": null,
+            "carb_percentage": null,
+            "created_at": "2026-10-28T12:00:00.123456Z",
+            "updated_at": "2026-10-28T12:00:00.123456Z",
+            "id": "01994561-1223-7444-8555-000000000069"
+          }
+        ],
+        "deactivated": ["02994561-1223-7444-8555-000000000064"],
+        "preferences": {
+          "follow_builder_plan": false,
+          "effective_tdee_kcal": null,
+          "effective_tdee_week_start": null,
+          "effective_tdee_decision": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000066"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "02994561-1223-7444-8555-000000000068",
+          "base_version": 0
+        },
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "02994561-1223-7444-8555-000000000066",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000065",
+    "device_id": "01a182ad-ae82-74cf-b6be-547594f2bf3e",
+    "entity_type": "fasting_session",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "start_fast",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "start_time": "2026-10-28T04:00:00.123456Z",
+        "goal_hours": 16.0
+      },
+      "effects": [
+        {
+          "entity_type": "fasting_session",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000066",
+    "device_id": "01a182ad-ae82-74cf-b6be-547594f2bf3e",
+    "entity_type": "fasting_session",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "end_fast",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "start_time": "2026-10-28T04:00:00.123456Z",
+        "end_time": "2026-10-28T11:00:00.123456Z",
+        "goal_hours": 16.0
+      },
+      "effects": [
+        {
+          "entity_type": "fasting_session",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000067",
+    "device_id": "01a182ad-ae82-74cf-b6be-547594f2bf3e",
+    "entity_type": "fasting_session",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "update_fasting_session",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "start_time": "2026-10-28T04:00:00.123456Z",
+        "end_time": "2026-10-28T12:00:00.123456Z",
+        "goal_hours": 18.0
+      },
+      "effects": [
+        {
+          "entity_type": "fasting_session",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000068",
+    "device_id": "01a182ad-ae82-74cf-b6be-547594f2bf3e",
+    "entity_type": "fasting_session",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "delete_fasting_session",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064"
+      },
+      "effects": [
+        {
+          "entity_type": "fasting_session",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000065",
+    "device_id": "01a182ad-ae99-74d8-9175-c8501db85f64",
+    "entity_type": "custom_food",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "create_custom_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "custom_food": {
+          "food_name": "Private",
+          "calories": 100.0,
+          "protein_g": 2.0,
+          "carbs_g": 3.0,
+          "fat_g": 4.0,
+          "fiber_g": null,
+          "sugar_g": null,
+          "added_sugar_g": null,
+          "fat_saturated_g": null,
+          "fat_trans_monoenoic_g": null,
+          "cholesterol_g": null,
+          "sodium_g": null,
+          "potassium_g": null,
+          "calcium_g": null,
+          "iron_g": null,
+          "vitamin_d_g": null,
+          "magnesium_g": null,
+          "vitamin_b12_g": null,
+          "barcode": null,
+          "brand": null,
+          "serving_size_g": null,
+          "serving_description": null,
+          "nutriscore_grade": null,
+          "nova_group": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "custom_food",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000068",
+    "device_id": "01a182ad-ae99-74d8-9175-c8501db85f64",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000067",
+    "command": "log_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "food": {
+          "food_name": "Original meal",
+          "calories": 200.0,
+          "protein_g": 20.0,
+          "carbs_g": 10.0,
+          "fat_g": 4.0,
+          "quantity": 1.0,
+          "quantity_unit": "serving",
+          "log_source": "manual",
+          "serving_basis": "serving",
+          "logged_at": "2026-10-28T11:00:00.123456Z",
+          "custom_food_id": "02994561-1223-7444-8555-000000000064",
+          "image_front_small_url": "https://example.test/private.jpg",
+          "is_verified": false,
+          "id": "02994561-1223-7444-8555-000000000067"
+        },
+        "apply_fasting": true,
+        "end_fast": null
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000067",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006a",
+    "device_id": "01a182ad-ae99-74d8-9175-c8501db85f64",
+    "entity_type": "library_favorite",
+    "entity_id": "02994561-1223-7444-8555-000000000069",
+    "command": "set_library_favorite",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "favorite": {
+          "item_type": "custom_food",
+          "recipe_id": null,
+          "custom_food_id": "02994561-1223-7444-8555-000000000064",
+          "barcode": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000069"
+        },
+        "is_favorite": true
+      },
+      "effects": [
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "02994561-1223-7444-8555-000000000069",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006b",
+    "device_id": "01a182ad-ae99-74d8-9175-c8501db85f64",
+    "entity_type": "custom_food",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "delete_custom_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "clear_food_references": ["02994561-1223-7444-8555-000000000067"],
+        "favorites": ["02994561-1223-7444-8555-000000000069"]
+      },
+      "effects": [
+        {
+          "entity_type": "custom_food",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000067",
+          "base_version": 0
+        },
+        {
+          "entity_type": "library_favorite",
+          "entity_id": "02994561-1223-7444-8555-000000000069",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000067",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "nutrition_goal",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "save_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "plan": {
+          "mode": "manual",
+          "goal_direction": "maintain",
+          "goal_pace": "moderate",
+          "same_every_day": true,
+          "start_date": "2026-10-01",
+          "checkin_interval_days": 7,
+          "checkin_time_local": "09:00:00",
+          "timezone": "America/New_York",
+          "is_active": true,
+          "title": null,
+          "end_date": null,
+          "last_applied_tdee_kcal": null,
+          "last_tdee_applied_at": null,
+          "last_checkin_at": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        },
+        "targets": [
+          {
+            "plan_id": "02994561-1223-7444-8555-000000000064",
+            "day_index": 0,
+            "calorie_target": 2500,
+            "protein_g": 180.0,
+            "carbs_g": 250.0,
+            "fat_g": 65.0,
+            "tdee_offset_kcal": null,
+            "protein_multiplier_bw": null,
+            "carb_percentage": null,
+            "created_at": "2026-10-28T12:00:00.123456Z",
+            "updated_at": "2026-10-28T12:00:00.123456Z",
+            "id": "01994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "deactivated": [],
+        "preferences": {
+          "follow_builder_plan": false,
+          "effective_tdee_kcal": null,
+          "effective_tdee_week_start": null,
+          "effective_tdee_decision": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000066"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "02994561-1223-7444-8555-000000000066",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006a",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "nutrition_goal",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "record_nutrition_checkin",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "plan": {
+          "mode": "manual",
+          "goal_direction": "maintain",
+          "goal_pace": "moderate",
+          "same_every_day": true,
+          "start_date": "2026-10-01",
+          "checkin_interval_days": 7,
+          "checkin_time_local": "09:00:00",
+          "timezone": "America/New_York",
+          "is_active": true,
+          "last_applied_tdee_kcal": 2300,
+          "last_tdee_applied_at": "2026-10-28T12:00:00.123456Z",
+          "title": null,
+          "end_date": null,
+          "last_checkin_at": "2026-10-28T12:00:00.123456Z",
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000064"
+        },
+        "checkin": {
+          "plan_id": "02994561-1223-7444-8555-000000000064",
+          "week_start": "2026-10-19",
+          "week_end": "2026-10-25",
+          "adherence_pct": 90.0,
+          "avg_intake_kcal": 2200.0,
+          "prev_tdee_kcal": 2200.0,
+          "new_tdee_kcal": 2300.0,
+          "calorie_adjustment_kcal": 100,
+          "applied": true,
+          "summary": "Private check-in",
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000069"
+        },
+        "targets": [
+          {
+            "plan_id": "02994561-1223-7444-8555-000000000064",
+            "day_index": 0,
+            "calorie_target": 2300,
+            "protein_g": 180.0,
+            "carbs_g": 250.0,
+            "fat_g": 65.0,
+            "tdee_offset_kcal": null,
+            "protein_multiplier_bw": null,
+            "carb_percentage": null,
+            "created_at": "2026-10-28T12:00:00.123456Z",
+            "updated_at": "2026-10-28T12:00:00.123456Z",
+            "id": "01994561-1223-7444-8555-000000000065"
+          }
+        ]
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "nutrition_checkin",
+          "entity_id": "02994561-1223-7444-8555-000000000069",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006b",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "nutrition_goal",
+    "entity_id": "02994561-1223-7444-8555-000000000064",
+    "command": "delete_nutrition_goal",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-000000000064",
+        "checkins": ["02994561-1223-7444-8555-000000000069"]
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_goal",
+          "entity_id": "02994561-1223-7444-8555-000000000064",
+          "base_version": 0
+        },
+        {
+          "entity_type": "nutrition_checkin",
+          "entity_id": "02994561-1223-7444-8555-000000000069",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006c",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "nutrition_preferences",
+    "entity_id": "02994561-1223-7444-8555-000000000066",
+    "command": "set_nutrition_preferences",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "preferences": {
+          "follow_builder_plan": true,
+          "effective_tdee_kcal": null,
+          "effective_tdee_week_start": null,
+          "effective_tdee_decision": null,
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000066"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "02994561-1223-7444-8555-000000000066",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006d",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "nutrition_preferences",
+    "entity_id": "02994561-1223-7444-8555-000000000066",
+    "command": "decide_effective_tdee",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "preferences": {
+          "follow_builder_plan": true,
+          "effective_tdee_kcal": 2300.0,
+          "effective_tdee_week_start": "2026-10-19",
+          "effective_tdee_decision": "accept",
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-000000000066"
+        },
+        "plan": null
+      },
+      "effects": [
+        {
+          "entity_type": "nutrition_preferences",
+          "entity_id": "02994561-1223-7444-8555-000000000066",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-00000000006f",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "tdee_day_decision",
+    "entity_id": "02994561-1223-7444-8555-00000000006e",
+    "command": "set_tdee_day_decision",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "decision": {
+          "excluded_date": "2026-03-08",
+          "decision": "include",
+          "reason": "Local calendar day",
+          "created_at": "2026-10-28T12:00:00.123456Z",
+          "updated_at": "2026-10-28T12:00:00.123456Z",
+          "id": "02994561-1223-7444-8555-00000000006e"
+        }
+      },
+      "effects": [
+        {
+          "entity_type": "tdee_day_decision",
+          "entity_id": "02994561-1223-7444-8555-00000000006e",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000070",
+    "device_id": "01a182ad-aeb0-787f-8eb7-b23f67b36fec",
+    "entity_type": "tdee_day_decision",
+    "entity_id": "02994561-1223-7444-8555-00000000006e",
+    "command": "clear_tdee_day_decision",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "id": "02994561-1223-7444-8555-00000000006e",
+        "excluded_date": "2026-03-08"
+      },
+      "effects": [
+        {
+          "entity_type": "tdee_day_decision",
+          "entity_id": "02994561-1223-7444-8555-00000000006e",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000066",
+    "device_id": "01a182ad-aed7-751a-8aec-fe62a4662be0",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000065",
+    "command": "ingest_device_foods",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "foods": [
+          {
+            "food_name": "Original meal",
+            "calories": 200.0,
+            "protein_g": 20.0,
+            "carbs_g": 10.0,
+            "fat_g": 4.0,
+            "quantity": 1.0,
+            "quantity_unit": "serving",
+            "log_source": "health_connect",
+            "serving_basis": "serving",
+            "logged_at": "2026-10-28T11:00:00.123456Z",
+            "custom_food_id": null,
+            "image_front_small_url": "https://example.test/private.jpg",
+            "is_verified": false,
+            "id": "02994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "end_fast": null,
+        "apply_fasting": true,
+        "device_identities": [
+          {
+            "provider": "health_connect",
+            "origin": "example.synthetic",
+            "record_id": "native-meal",
+            "provenance": {
+              "source_name": "Original native source",
+              "recording_method": "automatic"
+            },
+            "food_id": "02994561-1223-7444-8555-000000000065"
+          }
+        ]
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000065",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000068",
+    "device_id": "01a182ad-aed7-751a-8aec-fe62a4662be0",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000065",
+    "command": "ingest_device_foods",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "foods": [
+          {
+            "food_name": "Original meal",
+            "calories": 200.0,
+            "protein_g": 20.0,
+            "carbs_g": 10.0,
+            "fat_g": 4.0,
+            "quantity": 1.0,
+            "quantity_unit": "serving",
+            "log_source": "health_connect",
+            "serving_basis": "serving",
+            "logged_at": "2026-10-28T11:00:00.123456Z",
+            "custom_food_id": null,
+            "image_front_small_url": "https://example.test/private.jpg",
+            "is_verified": false,
+            "id": "02994561-1223-7444-8555-000000000065"
+          }
+        ],
+        "end_fast": null,
+        "apply_fasting": true,
+        "device_identities": [
+          {
+            "provider": "health_connect",
+            "origin": "example.synthetic",
+            "record_id": "native-meal",
+            "provenance": {
+              "source_name": "Later source",
+              "recording_method": "manual"
+            },
+            "food_id": "02994561-1223-7444-8555-000000000065"
+          }
+        ]
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000065",
+          "base_version": 0
+        }
+      ]
+    }
+  },
+  {
+    "operation_id": "01994561-1223-7444-8555-000000000066",
+    "device_id": "01a182ad-aeef-7541-bed7-2695f29d474f",
+    "entity_type": "food_log",
+    "entity_id": "02994561-1223-7444-8555-000000000065",
+    "command": "log_food",
+    "base_version": 0,
+    "payload_version": 1,
+    "created_at": "2026-10-28T12:00:00.123456Z",
+    "payload": {
+      "intent": {
+        "food": {
+          "food_name": "Original meal",
+          "calories": 200.0,
+          "protein_g": 20.0,
+          "carbs_g": 10.0,
+          "fat_g": 4.0,
+          "quantity": 1.0,
+          "quantity_unit": "serving",
+          "log_source": "manual",
+          "serving_basis": "serving",
+          "logged_at": "2026-10-28T11:00:00.123456Z",
+          "custom_food_id": null,
+          "image_front_small_url": "https://example.test/private.jpg",
+          "is_verified": false,
+          "id": "02994561-1223-7444-8555-000000000065"
+        },
+        "apply_fasting": true,
+        "end_fast": null
+      },
+      "effects": [
+        {
+          "entity_type": "food_log",
+          "entity_id": "02994561-1223-7444-8555-000000000065",
+          "base_version": 0
+        }
+      ]
+    }
+  }
+]

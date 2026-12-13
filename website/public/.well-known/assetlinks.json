@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sakerpro.saker_pro",
+      "sha256_cert_fingerprints": ["C1:CF:21:E1:A3:67:D2:E0:B7:7F:53:7C:6B:5A:79:40:88:86:FB:B6:AD:FB:B3:0D:24:FB:8C:EC:D9:29:3B:DB"]
+    }
+  }
+]
