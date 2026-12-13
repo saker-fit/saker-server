@@ -69,6 +69,7 @@ services:
       SAKER_API_DB_PASSWORD: ${SAKER_API_DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       SAKER_FOLLOW_FEDERATION_ENABLED: ${SAKER_FOLLOW_FEDERATION_ENABLED:-true}
+      SAKER_CLUB_FEDERATION_ENABLED: ${SAKER_CLUB_FEDERATION_ENABLED:-true}
     entrypoint: ["bash", "/saker/migrate.sh"]
 
   auth:
@@ -253,6 +254,8 @@ services:
       # federation functions in this server's own database as a restricted
       # database role that can run those functions and read no table.
       SAKER_FOLLOW_FEDERATION_ENABLED: ${SAKER_FOLLOW_FEDERATION_ENABLED:-true}
+      # Clubs across servers; also off whenever following across servers is.
+      SAKER_CLUB_FEDERATION_ENABLED: ${SAKER_CLUB_FEDERATION_ENABLED:-true}
       SAKER_SEMANTIC_DATABASE_URL: postgres://saker_semantic:${SAKER_API_DB_PASSWORD}@db:5432/postgres
       SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE: ${SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE:-false}
       SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS: ${SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS:-30}

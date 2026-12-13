@@ -11,10 +11,21 @@ import {
 } from './local-private-sync-runtime.js';
 import {
   federationOperations,
+  isRecord,
   type FederationOperation,
   type FollowFederationDatabase,
   type UnverifiedWork,
 } from './follow-federation.js';
+import {
+  boundClubAnswer,
+  clubFederationCapability,
+  clubOperations,
+  clubServerOrigin,
+  clubViewerOperations,
+  type ClubFederationWorker,
+  type ClubOperation,
+  type ClubViewerOperation,
+} from './club-federation.js';
 import { publicationCapabilities } from './publication-capabilities.js';
 import { registerSemanticRoutes, type SemanticStore } from './semantic.js';
 import { progressionCapability } from '../client/src/contracts.js';
@@ -130,6 +141,10 @@ export interface BuildAppOptions {
     token: string,
     postId: string,
   ) => Promise<Record<string, unknown> | undefined>;
+  /** Clubs across servers (club-federation.ts); needs followFederationGateway. */
+  readonly clubFederationWorker?: ClubFederationWorker;
+  /** This server's public address, for clubs across servers. */
+  readonly clubFederationOrigin?: string;
   /** ADR-0009: present only when SAKER_BILLING_ENABLED=true; otherwise the webhook is 404. */
   readonly billing?: BillingRuntime;
   /** ADR-0009: present only when SAKER_HOSTED_AI_ENABLED=true; otherwise /v1/ai/* is 404. */
@@ -169,6 +184,11 @@ export async function buildApp(
     // A self-hosted server whose operator pays for AI with their own key.
     ...(options.hostedAi?.everyoneEntitled === true ? ['operator_ai_v1'] : []),
     ...(options.followFederation === true ? ['follow_federation_v1'] : []),
+    ...(options.clubFederationWorker !== undefined &&
+    options.followFederationGateway !== undefined &&
+    options.clubFederationOrigin !== undefined
+      ? [clubFederationCapability]
+      : []),
     // The website runs at this server's own address (community kit).
     ...(options.config.websiteEnabled === true ? ['website_v1'] : []),
     ...(options.config.progressionEnabled === true &&
@@ -464,6 +484,332 @@ export async function buildApp(
         },
       );
     }
+  }
+
+  // Clubs across servers. Other servers may ask for this server's clubs open to them, send a
+  // join request (which counts only once this server has called theirs back), and, with the
+  // token of a confirmed membership, check it or forward their member's requests. Every rule is
+  // in the database function behind each address. People on this server reach clubs elsewhere
+  // through the viewer routes, which forward with the membership's token.
+  const clubWorker = options.clubFederationWorker;
+  const clubGateway = options.followFederationGateway;
+  const clubOrigin = options.clubFederationOrigin;
+  if (
+    clubWorker !== undefined &&
+    clubGateway !== undefined &&
+    clubOrigin !== undefined
+  ) {
+    const string = (maxLength: number) => ({ type: 'string', maxLength });
+    const uuid = {
+      type: 'string',
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    };
+    const token = string(128);
+    const object = { type: 'object' };
+    const bodies: Record<ClubOperation, Record<string, unknown>> = {
+      'request-join': {
+        p_member: string(64),
+        p_member_id: uuid,
+        p_member_origin: string(300),
+        p_display_name: string(200),
+        p_club_id: uuid,
+        p_invite_code: string(32),
+        p_share_activity: { type: 'boolean' },
+        p_token: token,
+      },
+      confirm: {
+        p_member: string(64),
+        p_member_id: uuid,
+        p_club_id: uuid,
+        p_club_origin: string(300),
+        p_token: token,
+      },
+      sync: { p_token: token, p_display_name: string(200), p_totals: object },
+      leave: { p_token: token },
+      call: {
+        p_token: token,
+        p_op: { type: 'string', enum: [...clubViewerOperations] },
+        p_args: object,
+        p_totals: object,
+      },
+      directory: { p_origin: string(300), p_query: string(100) },
+      lookup: {
+        p_origin: string(300),
+        p_club_id: uuid,
+        p_invite_code: string(32),
+      },
+    };
+    const optional: Partial<Record<ClubOperation, string[]>> = {
+      lookup: ['p_club_id', 'p_invite_code'],
+    };
+    const windows = new Map<string, { count: number; startedAt: number }>();
+    const allowed = (key: string, max: number): boolean => {
+      const now = Date.now();
+      const window = windows.get(key);
+      if (window === undefined || now - window.startedAt >= 60_000) {
+        if (windows.size > 50_000) windows.clear();
+        windows.set(key, { count: 1, startedAt: now });
+        return true;
+      }
+      window.count += 1;
+      return window.count <= max;
+    };
+    const text = (value: unknown): string =>
+      typeof value === 'string' ? value : '';
+    for (const operation of Object.keys(bodies) as ClubOperation[]) {
+      const properties = bodies[operation];
+      const skip = optional[operation] ?? [];
+      app.post<{ Body: Record<string, unknown> }>(
+        `/api/v1/club-federation/${operation}`,
+        {
+          config: { rateLimit: { max: 3000, timeWindow: '1 minute' } },
+          bodyLimit: 16_384,
+          preValidation: requireJsonContentType,
+          schema: {
+            body: {
+              type: 'object',
+              additionalProperties: false,
+              required: Object.keys(properties).filter(
+                (name) => !skip.includes(name),
+              ),
+              properties,
+            },
+          },
+        },
+        async (request, reply) => {
+          const body = request.body;
+          const within =
+            operation === 'request-join'
+              ? allowed(`club-from:${text(body.p_member_origin)}`, 30) &&
+                allowed('club-requests', 300)
+              : operation === 'directory' || operation === 'lookup'
+                ? allowed(`club-list:${text(body.p_origin)}`, 60) &&
+                  allowed('club-lists', 600)
+                : allowed(`club-${operation}:${text(body.p_token)}`, 120);
+          if (!within) return reply.code(429).send({ error: 'slow_down' });
+          try {
+            const result = await clubGateway.call(clubOperations[operation], {
+              ...(operation === 'lookup'
+                ? { p_club_id: null, p_invite_code: null }
+                : {}),
+              ...body,
+            });
+            if (operation === 'request-join')
+              clubWorker.checkNow({
+                token: text(body.p_token),
+                origin: text(body.p_member_origin),
+                member: text(body.p_member),
+                member_id: text(body.p_member_id),
+                club_id: text(body.p_club_id),
+              });
+            return { result };
+          } catch {
+            return reply.code(400).send({ error: 'refused' });
+          }
+        },
+      );
+    }
+
+    // For people on this server, about clubs on other servers.
+    const viewerConfig = {
+      sakerAuthenticated: true,
+      rateLimit: { max: 120, timeWindow: '1 minute' },
+    };
+    app.post<{
+      Body: {
+        membership_id: string;
+        op: ClubViewerOperation;
+        args?: Record<string, unknown>;
+      };
+    }>(
+      '/api/v1/club-federation-viewer/call',
+      {
+        config: viewerConfig,
+        bodyLimit: 16_384,
+        preValidation: requireJsonContentType,
+        schema: {
+          body: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['membership_id', 'op'],
+            properties: {
+              membership_id: uuid,
+              op: { type: 'string', enum: [...clubViewerOperations] },
+              args: object,
+            },
+          },
+        },
+      },
+      async (request, reply) => {
+        const principal = await authenticate(request, options.authVerifier);
+        requireFirstParty(principal);
+        const { membership_id: membershipId, op } = request.body;
+        const args = request.body.args ?? {};
+        let route: unknown;
+        let totals: unknown = null;
+        try {
+          route = await clubGateway.call('club_viewer_route', {
+            p_user: principal.subject,
+            p_membership_id: membershipId,
+          });
+          if (op === 'club' && typeof args.period_start === 'string') {
+            const starts = Array.isArray(args.day_starts)
+              ? args.day_starts.filter(
+                  (value): value is string =>
+                    typeof value === 'string' &&
+                    /^[0-9T:.+\-Z]{10,40}$/.test(value),
+                )
+              : [];
+            if (
+              /^[0-9]{4}-[0-9]{2}-01$/.test(args.period_start) &&
+              starts.length >= 29 &&
+              starts.length <= 32
+            )
+              totals = await clubGateway.call('club_viewer_totals', {
+                p_user: principal.subject,
+                p_membership_id: membershipId,
+                p_period_start: args.period_start,
+                // A Postgres array literal; every entry was checked above.
+                p_day_starts: `{${starts.map((value) => `"${value}"`).join(',')}}`,
+              });
+          }
+        } catch {
+          return reply.code(503).send({ error: 'unavailable' });
+        }
+        if (
+          !isRecord(route) ||
+          typeof route.token !== 'string' ||
+          typeof route.origin !== 'string'
+        )
+          return reply.code(404).send({ error: 'not_found' });
+        const origin = route.origin;
+        const answer = await clubWorker.ask(origin, 'call', {
+          p_token: route.token,
+          p_op: op,
+          p_args: args,
+          p_totals: isRecord(totals) ? totals : {},
+        });
+        if (!isRecord(answer))
+          return reply.code(502).send({ error: 'other_server_unavailable' });
+        const bounded = boundClubAnswer(answer, origin) as Record<
+          string,
+          unknown
+        >;
+        if (bounded.ok === true && isRecord(bounded.result)) {
+          await clubGateway
+            .call('club_viewer_after', {
+              p_user: principal.subject,
+              p_membership_id: membershipId,
+              p_answer: bounded.result,
+            })
+            .catch(() => undefined);
+          return { ok: true, result: bounded.result, server: route.server };
+        }
+        return {
+          ok: false,
+          reason:
+            typeof bounded.reason === 'string' &&
+            /^[a-z_]{1,48}$/.test(bounded.reason)
+              ? bounded.reason
+              : 'club_refused',
+        };
+      },
+    );
+
+    app.post<{
+      Body: {
+        server: string;
+        query?: string;
+        club_id?: string;
+        invite_code?: string;
+      };
+    }>(
+      '/api/v1/club-federation-viewer/find',
+      {
+        config: {
+          ...viewerConfig,
+          rateLimit: { max: 30, timeWindow: '1 minute' },
+        },
+        bodyLimit: 4_096,
+        preValidation: requireJsonContentType,
+        schema: {
+          body: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['server'],
+            properties: {
+              server: string(300),
+              query: string(100),
+              club_id: uuid,
+              invite_code: string(32),
+            },
+          },
+        },
+      },
+      async (request, reply) => {
+        const principal = await authenticate(request, options.authVerifier);
+        requireFirstParty(principal);
+        const origin = clubServerOrigin(request.body.server, clubOrigin);
+        if (origin === undefined)
+          return reply.code(400).send({ error: 'server_invalid' });
+        const single =
+          request.body.club_id !== undefined ||
+          request.body.invite_code !== undefined;
+        const answer = single
+          ? await clubWorker.ask(origin, 'lookup', {
+              p_origin: clubOrigin,
+              ...(request.body.club_id === undefined
+                ? {}
+                : { p_club_id: request.body.club_id }),
+              ...(request.body.invite_code === undefined
+                ? {}
+                : { p_invite_code: request.body.invite_code }),
+            })
+          : await clubWorker.ask(origin, 'directory', {
+              p_origin: clubOrigin,
+              p_query: request.body.query ?? '',
+            });
+        if (!isRecord(answer))
+          return reply.code(502).send({ error: 'other_server_unavailable' });
+        const bounded = boundClubAnswer(answer, origin) as Record<
+          string,
+          unknown
+        >;
+        const clubs = (
+          single
+            ? isRecord(bounded.club)
+              ? [bounded.club]
+              : []
+            : Array.isArray(bounded.clubs)
+              ? bounded.clubs
+              : []
+        ).filter(isRecord);
+        return {
+          server: origin.replace(/^https?:\/\//, ''),
+          clubs: clubs
+            .slice(0, 30)
+            .map((club) => ({
+              id: typeof club.id === 'string' ? club.id : null,
+              name: typeof club.name === 'string' ? club.name.slice(0, 48) : '',
+              description:
+                typeof club.description === 'string'
+                  ? club.description.slice(0, 500)
+                  : '',
+              visibility: club.visibility === 'private' ? 'private' : 'public',
+              member_count:
+                typeof club.member_count === 'number'
+                  ? Math.max(
+                      0,
+                      Math.min(100_000, Math.trunc(club.member_count)),
+                    )
+                  : 0,
+            }))
+            .filter(
+              (club) => club.id !== null && /^[0-9a-f-]{36}$/.test(club.id),
+            ),
+        };
+      },
+    );
   }
 
   app.get('/api/v1/instance', { schema: instanceSchema }, () =>

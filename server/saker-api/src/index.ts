@@ -6,6 +6,10 @@ import {
   type FollowFederationWorker,
   type UnverifiedWork,
 } from './follow-federation.js';
+import {
+  createClubFederationWorker,
+  type ClubFederationWorker,
+} from './club-federation.js';
 import { createLocalPrivateSyncAdmission } from './local-private-sync-runtime.js';
 import { createLocalPublicationStore } from './local-publication-runtime.js';
 import { PostgrestRpcClient } from './postgrest-rpc.js';
@@ -100,6 +104,11 @@ if (foodCatalogSettings.enabled) {
 // is not the restricted one leave the API up without follow_federation_v1.
 let followFederationDatabase: FollowFederationDatabase | undefined;
 let followFederation: FollowFederationWorker | undefined;
+// Clubs across servers ride on the same settings and database role. On unless
+// SAKER_CLUB_FEDERATION_ENABLED=false; the database's own switch
+// (saker_fed.settings clubs_enabled) also turns it off.
+let clubFederation: ClubFederationWorker | undefined;
+let clubFederationOrigin: string | undefined;
 try {
   const followFederationSettings = loadFollowFederationSettings(process.env);
   if (followFederationSettings !== undefined) {
@@ -110,6 +119,16 @@ try {
       database: followFederationDatabase,
       log: (message) => process.stderr.write(`${message}\n`),
     });
+    const clubFlag = process.env.SAKER_CLUB_FEDERATION_ENABLED;
+    if (clubFlag !== undefined && clubFlag !== 'true' && clubFlag !== 'false')
+      throw new Error('SAKER_CLUB_FEDERATION_ENABLED must be true or false.');
+    if (clubFlag !== 'false') {
+      clubFederation = createClubFederationWorker(followFederationSettings, {
+        database: followFederationDatabase,
+        log: (message) => process.stderr.write(`${message}\n`),
+      });
+      clubFederationOrigin = followFederationSettings.origin;
+    }
   }
 } catch (error) {
   process.stderr.write(
@@ -251,6 +270,9 @@ const app = await buildApp({
         },
         followFederationFetchPost:
           followFederation.fetchPost.bind(followFederation),
+        ...(clubFederation === undefined || clubFederationOrigin === undefined
+          ? {}
+          : { clubFederationWorker: clubFederation, clubFederationOrigin }),
       }),
   ...(progressionStore === undefined ? {} : { progressionStore }),
   logger: {
@@ -321,11 +343,13 @@ app.addHook('onClose', async () => {
 
 app.addHook('onClose', async () => {
   followFederation?.stop();
+  clubFederation?.stop();
   await followFederationDatabase?.close();
 });
 
 await app.listen({ host: config.host, port: config.port });
 followFederation?.start();
+clubFederation?.start();
 
 function normalizedLogLevel(value: string | undefined): string {
   const normalized = value?.trim();

@@ -115,6 +115,23 @@ const federationFunctions = {
   worker_verified: 'none',
   worker_outbox: 'rows',
   worker_outbox_result: 'none',
+  // Clubs across servers (club-federation.ts, 20261213120000_club_federation.sql).
+  club_confirm: 'value',
+  club_viewer_route: 'value',
+  club_viewer_totals: 'value',
+  club_viewer_after: 'none',
+  club_worker_memberships: 'rows',
+  club_worker_membership_result: 'none',
+  club_worker_departures: 'rows',
+  club_worker_departure_result: 'none',
+  club_directory: 'value',
+  club_lookup: 'value',
+  club_request_join: 'value',
+  club_worker_unverified: 'rows',
+  club_worker_verified: 'none',
+  club_sync: 'value',
+  club_leave: 'none',
+  club_call: 'value',
 } as const;
 export type FederationFunction = keyof typeof federationFunctions;
 
@@ -344,7 +361,7 @@ export interface UnverifiedWork {
   readonly target: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

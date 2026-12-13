@@ -28,7 +28,7 @@ done
 
 psql -v ON_ERROR_STOP=1 -q -f /saker/seed/seed.sql >/dev/null
 psql -v ON_ERROR_STOP=1 -q -v origin="$SAKER_ORIGIN" -f /saker/community.sql >/dev/null
-psql -v ON_ERROR_STOP=1 -q -v origin="$SAKER_ORIGIN" -v api_db_password="$SAKER_API_DB_PASSWORD" -v jwt_secret="$JWT_SECRET" -v enabled="${SAKER_FOLLOW_FEDERATION_ENABLED:-true}" -f /saker/federation.sql >/dev/null
+psql -v ON_ERROR_STOP=1 -q -v origin="$SAKER_ORIGIN" -v api_db_password="$SAKER_API_DB_PASSWORD" -v jwt_secret="$JWT_SECRET" -v enabled="${SAKER_FOLLOW_FEDERATION_ENABLED:-true}" -v clubs_enabled="${SAKER_CLUB_FEDERATION_ENABLED:-true}" -f /saker/federation.sql >/dev/null
 # PostgREST re-reads the schema when the database tells it to.
 psql -q -c "notify pgrst, 'reload schema'" >/dev/null
 echo "Database ready. ${applied} new migration(s) applied."

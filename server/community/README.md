@@ -306,12 +306,37 @@ person follows `name@other.server`; that person's posts then arrive here.
 
 Set `SAKER_FOLLOW_FEDERATION_ENABLED=false` in `.env` to turn this off.
 
-Clubs do not take part. A club, its members, posts, challenges and goal live
-only on the server where the club was made; people on other servers cannot
-find, join or read it, and club leaderboards never include them. Clubs arrive
-with the migration `supabase/migrations/20261212140000_clubs.sql` on the next
-update. Reports of club names and posts are stored on this server, like other
-reports.
+### Clubs across servers
+
+People here can join clubs on other Saker servers (including Saker Cloud),
+and people elsewhere can join clubs here. It works like following:
+
+- A club stays on the server where it was made, and that server stays in
+  charge of it. Someone from another server joins through their own server,
+  which the club's server calls back to check before adding them. They
+  appear in the club as `name@server` and follow the club's normal rules,
+  moderators, blocks and reports.
+- Reads and posts are passed through live by the member's own server with a
+  secret token for that membership; no server can write into another's
+  tables.
+- Workouts never leave the member's server. If they choose to count their
+  activity, only this month's totals are sent, and the club's server caps
+  numbers no person could reach. Each club owner can leave totals from other
+  servers out of leaderboards and the club goal (they count by default).
+- People from other servers can't be moderators or owners.
+- Each club owner chooses who can join: people on all Saker servers (the
+  default), people here and on Saker Cloud only, or people here only.
+  Narrowing it removes members who no longer fit.
+- Find clubs on another server from Clubs, Discover, "Find clubs on another
+  server", with the server's address and a name or invite code. Only public
+  clubs that are open to your server are listed.
+- The rules are in `supabase/migrations/20261213120000_club_federation.sql`.
+  Servers advertise `club_federation_v1` in `/.well-known/saker`.
+
+Set `SAKER_CLUB_FEDERATION_ENABLED=false` in `.env` to turn clubs across
+servers off while keeping follows. Turning follows off turns clubs across
+servers off too. Push alerts for posts in clubs on other servers are not
+sent yet.
 
 ## What is not done
 
