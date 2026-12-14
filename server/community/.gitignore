@@ -4,3 +4,4 @@ backups/
 database-restore.log
 roles-restore.log
 .env.before-restore-*
+.env.tmp.*

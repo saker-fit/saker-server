@@ -14,18 +14,27 @@ home address such as `192.168.1.50` will not work. Pick one:
 
 | Way | Who can reach it | What you need | Setup |
 | --- | --- | --- | --- |
-| **Tailscale (recommended for one person or a family)** | Only your own devices, at home or away | A free Tailscale account; the Tailscale app on each phone | `./setup.sh --tailscale` |
+| **Quick tunnel (to try it)** | Anyone with the address | Nothing extra. The address changes when the tunnel or computer restarts | `./setup.sh --quick-tunnel` |
+| **Tailscale Funnel (recommended to keep it, free)** | Anyone with the address | A free Tailscale account on the server; nothing on the phones | `./setup.sh --tailscale-funnel` |
+| Private Tailscale | Only your own devices, at home or away | A free Tailscale account; the Tailscale app on each phone | `./setup.sh --tailscale` |
 | Your own domain | Anyone with the address | A domain pointing at the machine, ports 80 and 443 open | `./setup.sh` |
-| Cloudflare Tunnel or your own reverse proxy | Anyone with the address | A domain on Cloudflare, or a proxy that serves HTTPS | `./setup.sh --behind-proxy` |
+| Your own domain through a Cloudflare Tunnel (no open ports) | Anyone with the address | A domain on Cloudflare (free plan) | `./setup.sh --cloudflare-tunnel` |
+| Your own reverse proxy | Anyone with the address | A proxy that already serves HTTPS for your domain | `./setup.sh --behind-proxy` |
 
-A Tailscale server is private, so people on other servers cannot follow
-anyone on it, and it does not follow out either: following across servers is
-off for it.
+A private Tailscale server can't be reached by other servers, and a quick
+tunnel's address keeps changing, so following across servers is off for
+both. Tailscale Funnel, your own domain and a tunnel to your domain keep it.
+
+An AI coding agent can do the whole set-up: point it at `AGENTS.md` in the
+root of the public repository.
 
 ## What you need
 
-- A Linux machine with Docker and the Docker Compose plugin: 4 GB memory,
-  2 cores and 40 GB of disk or more.
+- A computer with Docker: 4 GB memory free, 2 cores and 40 GB of disk or more.
+  - **Linux:** Docker Engine with the Docker Compose plugin, git and openssl.
+  - **Windows:** Docker Desktop (WSL 2 engine) and Git for Windows. Run the
+    scripts in **Git Bash**.
+  - **macOS:** Docker Desktop. Run the scripts in Terminal.
 - One of the ways above for phones to reach it.
 - This repository on that machine.
 - Optional: an email (SMTP) account, for password reset emails.
@@ -118,6 +127,10 @@ website repository. The first build takes a few minutes.
 | Read the logs | `docker compose logs --tail 100` |
 | Stop | `docker compose stop` |
 | Stop new sign-ups | set `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh` |
+
+A second copy of the kit on the same computer, in another folder, gets its
+own Docker project name (`COMPOSE_PROJECT_NAME` in `.env`), data and local
+ports from `setup.sh`, so the two never mix.
 
 Never delete `.env` or change the values under "Secrets and identity" in it.
 They are this server's keys. New ones lock every account out.
@@ -216,6 +229,51 @@ seven days.
 Only a debug build of the app can connect to this address (from the Android
 emulator use `http://10.0.2.2:8000`). Release builds accept HTTPS only.
 
+## Quick try with a Cloudflare quick tunnel
+
+```bash
+./setup.sh --quick-tunnel
+./start.sh
+```
+
+`start.sh` starts a Cloudflare quick tunnel (the `tunnel` service), which
+gives the server a free public HTTPS address such as
+`words-words-words.trycloudflare.com`, writes it into `.env` and prints it.
+Nothing is opened on your router and no account is needed. Enter that address
+in the app.
+
+Cloudflare gives a new address every time the tunnel starts: after the
+computer or Docker restarts, run `./start.sh` again. It prints the new
+address; on each phone tap **Server: ... · Change** on the sign-in screen,
+enter it and sign in again. Accounts and data on the server are kept, and
+the server moves its picture rules and profile pictures to the new address;
+pictures in posts made before the change no longer show. Following across
+servers is off. Cloudflare offers quick tunnels for testing
+only; for a server you keep, move to Tailscale Funnel or a domain.
+
+## Public, with Tailscale Funnel
+
+A fixed public address on Tailscale's `ts.net` domain, with no domain to buy
+and no open ports. Phones need nothing extra.
+
+1. Install Tailscale on the server machine and sign in (`sudo tailscale up` on
+   Linux; the Tailscale app on Windows and macOS).
+2. In the Tailscale admin console, under **DNS**, turn on **MagicDNS** and
+   **HTTPS Certificates**.
+3. Run:
+
+   ```bash
+   ./setup.sh --tailscale-funnel
+   sudo tailscale funnel --bg 8000   # without sudo on Windows and macOS
+   ./start.sh
+   ```
+
+   The first `tailscale funnel` prints a link to allow Funnel for this
+   machine. Open it, allow it, and run the command again.
+4. In Saker, tap **Use my own server** and enter the name `setup.sh` printed.
+
+Following across servers works, because the address is public and fixed.
+
 ## Private, with Tailscale
 
 1. Install Tailscale on the server machine and sign in (`sudo tailscale up`).
@@ -236,6 +294,28 @@ Nothing is opened to the internet. When a phone is away from Tailscale it
 keeps working with the data it has: workouts, food, the planner, weight and
 the rest are saved on the phone and sent to the server once it can reach it
 again. The feed, comments and AI need the server.
+
+## Your own domain with no open ports (Cloudflare Tunnel)
+
+For a home connection where ports 80 and 443 can't be opened. Your domain's
+DNS must be on Cloudflare (the free plan is enough).
+
+1. In the Cloudflare dashboard open **Tunnels** (in the main dashboard,
+   or under Zero Trust > Networks) and create a tunnel (Cloudflared). Choose **Docker** and copy the token (the
+   long string after `--token`). You don't run Cloudflare's command: the kit
+   runs the tunnel.
+2. Add a public hostname to the tunnel (also called a published
+   application route): your domain, for example
+   `fit.example.com`, with service `HTTP` and URL `caddy:8000`.
+3. Run:
+
+   ```bash
+   ./setup.sh --cloudflare-tunnel   # asks for the domain and the token
+   ./start.sh
+   ```
+
+The token is kept in `.env` (`SAKER_CLOUDFLARE_TUNNEL_TOKEN`) and the
+`cloudflare-tunnel` service runs it. Following across servers works.
 
 ## Behind a tunnel or your own reverse proxy
 
@@ -340,7 +420,7 @@ sent yet.
 
 ## What is not done
 
-- A run on a public domain with a real certificate, and a run with Tailscale
-  on a phone.
+- A run on a public domain with a real certificate, and runs with Tailscale
+  and Tailscale Funnel on a phone.
 - Whoever runs the server can read everything stored on it. Only run one for
   people who are comfortable with that.

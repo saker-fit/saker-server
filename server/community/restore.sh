@@ -12,6 +12,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # Git Bash on Windows would rewrite container paths such as /var/lib/storage.
 export MSYS_NO_PATHCONV=1
+# macOS has shasum instead of sha256sum.
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 
 use_backup_env=false
 if [[ "${1:-}" == "--use-backup-env" ]]; then use_backup_env=true; shift; fi

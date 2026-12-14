@@ -14,6 +14,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # Git Bash on Windows would rewrite container paths such as /var/lib/storage.
 export MSYS_NO_PATHCONV=1
+# macOS has shasum instead of sha256sum.
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 [[ -e .env ]] || { echo "Run ./setup.sh first." >&2; exit 1; }
 here="$(pwd)"
 
@@ -64,8 +66,8 @@ echo "$(date -u +%FT%TZ) Saved backups/saker-$stamp"
 
 keep="$(grep -E '^SAKER_BACKUP_KEEP=' .env | cut -d= -f2- | tr -d '"' || true)"
 [[ "$keep" =~ ^[1-9][0-9]*$ ]] || keep=14
-mapfile -t old < <(find backups -maxdepth 1 -type d -name 'saker-*' -printf '%f\n' | sort -r | tail -n +"$((keep + 1))")
-for name in "${old[@]}"; do
+find backups -maxdepth 1 -type d -name 'saker-*' | sed 's|.*/||' | sort -r | tail -n +"$((keep + 1))" |
+while IFS= read -r name; do
   # restore.sh names the backup it is about to read; never prune that one.
   [[ -n "${SAKER_BACKUP_PROTECT:-}" && "$name" == "$(basename "$SAKER_BACKUP_PROTECT")" ]] && continue
   rm -rf "backups/$name"

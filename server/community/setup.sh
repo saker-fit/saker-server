@@ -7,6 +7,16 @@
 #   ./setup.sh --tailscale      private: only your own devices reach it, through
 #                               Tailscale, with HTTPS from Tailscale. No domain to
 #                               buy and nothing open to the internet.
+#   ./setup.sh --tailscale-funnel   like --tailscale, but the address is public
+#                               (Tailscale Funnel), so phones need no Tailscale
+#                               app. Free, and the address never changes.
+#   ./setup.sh --quick-tunnel   try it on your own computer in minutes: a free
+#                               Cloudflare quick tunnel gives it a public HTTPS
+#                               address. No account, no domain, no open ports.
+#                               The address changes whenever the tunnel restarts.
+#   ./setup.sh --cloudflare-tunnel   your own domain on Cloudflare, with no open
+#                               ports: paste the token of a Cloudflare Tunnel
+#                               and the kit runs the tunnel for you.
 #   ./setup.sh --behind-proxy   a tunnel or reverse proxy already serves HTTPS
 #                               for the domain and forwards to 127.0.0.1:8000
 #
@@ -17,11 +27,23 @@ cd "$(dirname "$0")"
 umask 077
 
 local_trial=false
-[[ "${1:-}" == "--local" ]] && local_trial=true
 behind_proxy=false
-[[ "${1:-}" == "--behind-proxy" ]] && behind_proxy=true
 tailscale_mode=false
-[[ "${1:-}" == "--tailscale" ]] && tailscale_mode=true && behind_proxy=true
+tailscale_funnel=false
+quick_tunnel=false
+cloudflare_tunnel=false
+case "${1:-}" in
+  "") ;;
+  --local) local_trial=true ;;
+  --behind-proxy) behind_proxy=true ;;
+  --tailscale) tailscale_mode=true; behind_proxy=true ;;
+  --tailscale-funnel) tailscale_mode=true; tailscale_funnel=true; behind_proxy=true ;;
+  --quick-tunnel) quick_tunnel=true; behind_proxy=true ;;
+  --cloudflare-tunnel) cloudflare_tunnel=true; behind_proxy=true ;;
+  *)
+    echo "Usage: ./setup.sh [--local | --tailscale | --tailscale-funnel | --quick-tunnel | --cloudflare-tunnel | --behind-proxy]" >&2
+    exit 2 ;;
+esac
 
 if [[ -e .env ]]; then
   echo "This server is already set up (.env exists)." >&2
@@ -66,6 +88,18 @@ if $local_trial; then
   SAKER_HTTPS_BIND=127.0.0.1:8443
   # Other servers are only reached over HTTPS, so a local trial stands alone.
   SAKER_FOLLOW_FEDERATION_ENABLED=false
+elif $quick_tunnel; then
+  # start.sh starts the tunnel first and writes the address it was given into
+  # SAKER_DOMAIN and SAKER_ORIGIN. Until then this placeholder stands in.
+  SAKER_DOMAIN=quick-tunnel.invalid
+  SAKER_ORIGIN=https://quick-tunnel.invalid
+  SAKER_SITE_ADDRESS=http://localhost:80
+  SAKER_HTTP_BIND=127.0.0.1:8080
+  SAKER_HTTPS_BIND=127.0.0.1:8443
+  SAKER_LOOPBACK_HOST=saker-loopback.invalid
+  # The address changes, and other servers remember a server by its address,
+  # so a quick-tunnel server stands alone.
+  SAKER_FOLLOW_FEDERATION_ENABLED=false
 else
   if $tailscale_mode; then
     command -v tailscale >/dev/null || {
@@ -73,24 +107,41 @@ else
       exit 1
     }
     # This machine's name on your tailnet, for example saker.tail1234.ts.net.
-    SAKER_DOMAIN="$(tailscale status --self --json 2>/dev/null | sed -n 's/^ *"DNSName": *"\([^"]*\)\.",*$/\1/p' | head -1)"
+    SAKER_DOMAIN="$(tailscale status --self --json 2>/dev/null | tr -d '\r' | sed -n 's/^ *"DNSName": *"\([^"]*\)\.",*$/\1/p' | head -1)"
     if [[ -z "$SAKER_DOMAIN" ]]; then
       echo "Tailscale is not signed in on this machine. Run: sudo tailscale up" >&2
       exit 1
     fi
-    echo "This server's private address will be https://$SAKER_DOMAIN"
-    # Other servers cannot reach a private one, so it cannot take part in
-    # following across servers.
-    SAKER_FOLLOW_FEDERATION_ENABLED=false
-  else
+    if $tailscale_funnel; then
+      echo "This server's public address will be https://$SAKER_DOMAIN"
+    else
+      echo "This server's private address will be https://$SAKER_DOMAIN"
+      # Other servers cannot reach a private one, so it cannot take part in
+      # following across servers.
+      SAKER_FOLLOW_FEDERATION_ENABLED=false
+    fi
+  elif $cloudflare_tunnel; then
+    echo "Your domain reaches this server through a Cloudflare Tunnel. In the Cloudflare dashboard"
+    echo "(Tunnels) create a tunnel, choose Docker, and copy its token."
+    echo "Add a public hostname that sends your domain to the service http://caddy:8000"
+  elif ! $behind_proxy; then
     echo "Saker needs a domain name that already points at this server, with ports 80 and 443 open."
     echo "The HTTPS certificate is then obtained and renewed automatically."
   fi
   ask SAKER_DOMAIN "Domain name (for example fit.example.com)"
-  SAKER_DOMAIN="${SAKER_DOMAIN,,}"
+  SAKER_DOMAIN="$(printf '%s' "$SAKER_DOMAIN" | tr 'A-Z' 'a-z')"
   if [[ ! "$SAKER_DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; then
     echo "\"$SAKER_DOMAIN\" is not a domain name. An IP address will not work: phones need HTTPS, and HTTPS needs a name." >&2
     exit 1
+  fi
+  if $cloudflare_tunnel; then
+    ask_secret SAKER_CLOUDFLARE_TUNNEL_TOKEN "Cloudflare Tunnel token"
+    SAKER_CLOUDFLARE_TUNNEL_TOKEN="${SAKER_CLOUDFLARE_TUNNEL_TOKEN#*--token }"
+    SAKER_CLOUDFLARE_TUNNEL_TOKEN="${SAKER_CLOUDFLARE_TUNNEL_TOKEN// /}"
+    if [[ ! "$SAKER_CLOUDFLARE_TUNNEL_TOKEN" =~ ^[A-Za-z0-9+/=_-]{40,4096}$ ]]; then
+      echo "That does not look like a Cloudflare Tunnel token (a long string starting with eyJ)." >&2
+      exit 1
+    fi
   fi
   SAKER_ORIGIN="https://$SAKER_DOMAIN"
   SAKER_SITE_ADDRESS="$SAKER_DOMAIN"
@@ -169,6 +220,37 @@ for name in SAKER_WEBSITE_DIR SAKER_OPERATOR_NAME SAKER_SUPPORT_CONTACT SAKER_PR
   one_line "$name" "${!name}"
 done
 
+# A second copy of the kit on the same computer gets its own Docker project
+# name (and so its own containers, data and images) and its own local ports,
+# so it never takes over the first one.
+COMPOSE_PROJECT_NAME=saker-community
+here="$(pwd -P)"
+project_in_use() { # project_in_use NAME: true when another folder runs a project called NAME
+  local dirs
+  dirs="$(docker ps -a --filter "label=com.docker.compose.project=$1" \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u)"
+  [[ -n "$dirs" && "$dirs" != "$here" ]]
+}
+copy=1
+while project_in_use "$COMPOSE_PROJECT_NAME"; do
+  copy=$((copy + 1))
+  COMPOSE_PROJECT_NAME="saker-community-$copy"
+done
+SAKER_LOCAL_BIND=127.0.0.1:8000
+if (( copy > 1 )); then
+  offset=$(( (copy - 1) * 10 ))
+  SAKER_LOCAL_BIND="127.0.0.1:$((8000 + offset))"
+  if [[ "$SAKER_HTTP_BIND" == 127.0.0.1:* ]]; then
+    SAKER_HTTP_BIND="127.0.0.1:$((8080 + offset))"
+    SAKER_HTTPS_BIND="127.0.0.1:$((8443 + offset))"
+  else
+    echo "Note: another Saker server already runs on this computer. Only one of them can use ports 80 and 443." >&2
+  fi
+  if $local_trial; then SAKER_ORIGIN="http://$SAKER_LOCAL_BIND"; fi
+  echo "Another Saker server already runs on this computer, so this one is \"$COMPOSE_PROJECT_NAME\" on $SAKER_LOCAL_BIND."
+fi
+local_port="${SAKER_LOCAL_BIND##*:}"
+
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 random() { openssl rand -hex "$1"; }
 make_key() { # make_key ROLE  -> a ten-year signed key for that database role
@@ -197,15 +279,23 @@ cat > .env <<ENV
 # secrets and its permanent identity. Run ./start.sh after any change.
 
 # --- Address ---
+# Docker's name for this server. Each copy of the kit on a computer has its own.
+COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME"
+SAKER_LOCAL_BIND="$SAKER_LOCAL_BIND"
 SAKER_DOMAIN="$SAKER_DOMAIN"
 SAKER_ORIGIN="$SAKER_ORIGIN"
 SAKER_SITE_ADDRESS="$SAKER_SITE_ADDRESS"
 SAKER_LOOPBACK_HOST="${SAKER_LOOPBACK_HOST:-$SAKER_DOMAIN}"
 SAKER_API_DB_PASSWORD="$(random 32)"
 SAKER_FOLLOW_FEDERATION_ENABLED="${SAKER_FOLLOW_FEDERATION_ENABLED:-true}"
-SAKER_CLUB_FEDERATION_ENABLED="${SAKER_CLUB_FEDERATION_ENABLED:-$SAKER_FOLLOW_FEDERATION_ENABLED}"
+SAKER_CLUB_FEDERATION_ENABLED="${SAKER_CLUB_FEDERATION_ENABLED:-${SAKER_FOLLOW_FEDERATION_ENABLED:-true}}"
 SAKER_HTTP_BIND="$SAKER_HTTP_BIND"
 SAKER_HTTPS_BIND="$SAKER_HTTPS_BIND"
+# true: start.sh runs a Cloudflare quick tunnel and keeps the address above in
+# step with it.
+SAKER_QUICK_TUNNEL="$quick_tunnel"
+# Set: start.sh runs a Cloudflare Tunnel with this token for your own domain.
+SAKER_CLOUDFLARE_TUNNEL_TOKEN="${SAKER_CLOUDFLARE_TUNNEL_TOKEN:-}"
 
 # --- Shown in the app before someone signs in ---
 SAKER_OPERATOR_NAME="$SAKER_OPERATOR_NAME"
@@ -247,12 +337,25 @@ ENV
 chmod 600 .env
 
 echo
-if $tailscale_mode; then
+if $tailscale_funnel; then
   echo "Saved .env. Next:"
   echo "  1. In the Tailscale admin console, under DNS, turn on MagicDNS and HTTPS certificates."
-  echo "  2. sudo tailscale serve --bg 8000"
+  echo "  2. sudo tailscale funnel --bg $local_port   (the first time it prints a link to allow Funnel)"
+  echo "  3. ./start.sh"
+  echo "Phones need nothing extra: the address is public."
+elif $tailscale_mode; then
+  echo "Saved .env. Next:"
+  echo "  1. In the Tailscale admin console, under DNS, turn on MagicDNS and HTTPS certificates."
+  echo "  2. sudo tailscale serve --bg $local_port"
   echo "  3. ./start.sh"
   echo "Phones need the Tailscale app, signed in to the same tailnet, to reach this server."
+elif $quick_tunnel; then
+  echo "Saved .env. Next: ./start.sh"
+  echo "It starts a Cloudflare quick tunnel and prints this server's address."
+elif $cloudflare_tunnel; then
+  echo "Saved .env. Next: ./start.sh"
+  echo "It starts your Cloudflare Tunnel too. Check the tunnel's public hostname is"
+  echo "$SAKER_DOMAIN -> http://caddy:8000"
 else
   echo "Saved .env. Next: ./start.sh"
 fi

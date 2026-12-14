@@ -45,7 +45,7 @@ fi
 previous="$(git rev-parse HEAD)"
 echo "Backing up before the update..."
 ./backup.sh
-backup="$(find backups -maxdepth 1 -type d -name 'saker-*' -printf '%f\n' | sort | tail -1)"
+backup="$(find backups -maxdepth 1 -type d -name 'saker-*' | sed 's|.*/||' | sort | tail -1)"
 
 echo "Updating from $current to $target_version..."
 git -c advice.detachedHead=false checkout --quiet "$tag"

@@ -3,6 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [[ -e .env ]] || { echo "Run ./setup.sh first." >&2; exit 1; }
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
+env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d '"\r' || true; }
+set_env_value() { # set_env_value NAME VALUE: replaces the line NAME="..." in .env
+  local tmp=".env.tmp.$$"
+  ( umask 077
+    awk -v name="$1" -v value="$2" 'BEGIN { done = 0 }
+      index($0, name "=") == 1 { print name "=\"" value "\""; done = 1; next }
+      { print }
+      END { if (!done) print name "=\"" value "\"" }' .env > "$tmp" )
+  mv "$tmp" .env
+}
 
 # A server set up before the Saker API had its own database sign-in gets the
 # password for it here, so an update needs no new setup.
@@ -10,20 +21,54 @@ if ! grep -q '^SAKER_API_DB_PASSWORD=' .env; then
   printf 'SAKER_API_DB_PASSWORD="%s"\n' "$(openssl rand -hex 32)" >> .env
 fi
 
+profiles=()
 # The website runs when SAKER_WEBSITE_DIR names a copy of the website repository.
-website_dir="$(grep -E '^SAKER_WEBSITE_DIR=' .env | cut -d= -f2- | tr -d '"' || true)"
+website_dir="$(env_value SAKER_WEBSITE_DIR)"
 if [[ -n "$website_dir" ]]; then
   if [[ ! -f "$website_dir/deploy/self-hosted/Dockerfile" ]]; then
     echo "SAKER_WEBSITE_DIR is \"$website_dir\", which is not a copy of the Saker website repository." >&2
     exit 1
   fi
-  export COMPOSE_PROFILES=web
+  profiles+=(web)
   export SAKER_WEBSITE_ENABLED=true
 else
   export SAKER_WEBSITE_ENABLED=false
 fi
 
-docker compose up -d --build --remove-orphans
+# With a Cloudflare quick tunnel the address is only known once the tunnel is
+# up, and it changes whenever the tunnel restarts. Start the tunnel first,
+# read its address, and write it into .env before the rest starts.
+if [[ "$(env_value SAKER_QUICK_TUNNEL)" == "true" ]]; then
+  profiles+=(quick-tunnel)
+  echo "Starting the quick tunnel..."
+  COMPOSE_PROFILES=quick-tunnel docker compose up -d tunnel
+  tunnel_host=""
+  for _ in $(seq 1 45); do
+    tunnel_host="$(docker compose exec -T caddy wget -q -O - http://tunnel:20241/quicktunnel 2>/dev/null \
+      | sed -n 's/.*"hostname":"\([a-z0-9.-]*\.trycloudflare\.com\)".*/\1/p' || true)"
+    [[ -n "$tunnel_host" ]] && break
+    sleep 2
+  done
+  if [[ -z "$tunnel_host" ]]; then
+    echo "The quick tunnel did not get an address. Check that this computer can reach the internet," >&2
+    echo "then run ./start.sh again. Details: docker compose logs tunnel" >&2
+    exit 1
+  fi
+  old_host="$(env_value SAKER_DOMAIN)"
+  if [[ "$old_host" != "$tunnel_host" ]]; then
+    set_env_value SAKER_DOMAIN "$tunnel_host"
+    set_env_value SAKER_ORIGIN "https://$tunnel_host"
+    if [[ "$old_host" != "quick-tunnel.invalid" ]]; then
+      address_changed="$old_host"
+    fi
+  fi
+fi
+if [[ -n "$(env_value SAKER_CLOUDFLARE_TUNNEL_TOKEN)" ]]; then
+  profiles+=(cloudflare-tunnel)
+fi
+export COMPOSE_PROFILES="$(IFS=,; echo "${profiles[*]:-}")"
+
+docker compose up -d --build --remove-orphans --quiet-pull
 
 # Caddy reads its Caddyfile only when it starts. When the file changed since
 # the last start, restart Caddy, then the containers that share its network
@@ -36,13 +81,23 @@ if [[ "$(cat .caddyfile.sha256 2>/dev/null || true)" != "$caddy_hash" ]]; then
   printf '%s\n' "$caddy_hash" > .caddyfile.sha256
 fi
 
-origin="$(grep -E '^SAKER_ORIGIN=' .env | cut -d= -f2- | tr -d '"')"
+origin="$(env_value SAKER_ORIGIN)"
 echo "Waiting for the server to answer..."
 for _ in $(seq 1 90); do
   if docker compose exec -T caddy wget -q -O /dev/null http://127.0.0.1:8000/.well-known/saker 2>/dev/null; then
     echo
     echo "Saker Community Server $(cat VERSION) is running."
     echo "In the Saker app choose \"Use my own server\" and enter: ${origin#https://}"
+    if [[ -n "${address_changed:-}" ]]; then
+      echo
+      echo "The quick tunnel's address changed (it was $address_changed)."
+      echo "On each phone: on the sign-in screen tap Server: ... Change, enter the new address,"
+      echo "and sign in again. Accounts and data on this server are kept."
+    fi
+    if [[ "$(env_value SAKER_QUICK_TUNNEL)" == "true" ]]; then
+      echo "This address lasts until the tunnel or this computer restarts. Then run ./start.sh"
+      echo "again for the new one. For an address that never changes, see the README (Tailscale Funnel)."
+    fi
     if [[ -n "$website_dir" ]]; then
       echo "The website is at ${origin} (it can take a minute longer the first time)."
     fi

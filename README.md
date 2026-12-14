@@ -16,77 +16,66 @@ What you get:
   server has a public address.
 - Backups, restore and updates from the command line.
 
-## Start
+## Try it on your own computer
 
-Set-up, the three ways for phones to reach the server (Tailscale for a
-private one, your own domain, or a tunnel), backups and updates are in
-[server/community/README.md](server/community/README.md).
+You need Docker Desktop (Windows or macOS) or Docker on Linux, and git. On
+Windows, run these in **Git Bash** (it comes with Git for Windows).
 
 ```bash
-git clone https://github.com/saker-fit/saker-server.git saker-server
+git clone https://github.com/saker-fit/saker-server.git
 cd saker-server/server/community
-./setup.sh --tailscale     # or ./setup.sh, or ./setup.sh --behind-proxy
-./start.sh
+./setup.sh --quick-tunnel     # press Enter for the defaults
+./start.sh                    # the first start takes 10 to 20 minutes
 ```
 
-For the website, answer `../../website` when `setup.sh` asks for the website
-folder.
+`start.sh` ends by printing an address like
+`words-words-words.trycloudflare.com`. In the Saker app tap **Use my own
+server**, enter that address, tap **Check server**, then **Use this server**,
+close and reopen Saker, and sign up.
 
-## Set it up with an AI agent
+The quick tunnel is free and needs no account, no domain and no open ports,
+but its address changes whenever the tunnel or the computer restarts (run
+`./start.sh` again for the new one; data is kept). For an address that never
+changes, use Tailscale Funnel (free) or your own domain: see below.
 
-Give one of these prompts to an AI coding agent (Claude Code, Codex or
-similar) running on the Linux machine that will be the server. You need a
-Linux machine (or Windows with WSL2) with 4 GB of memory, 2 cores and 40 GB
-of disk. The agent will ask you for anything only you can do, such as signing
-in to Tailscale or changing DNS.
+## Let your AI assistant set it up
 
-### Without a domain (free, private, Tailscale)
-
-Only your own devices with Tailscale can reach the server. People on other
-servers can't follow anyone on it.
+Open an AI coding agent (Claude Code, Codex or similar) on the computer that
+will run the server and tell it:
 
 ```text
-Set up a Saker Community Server on this Linux machine, private through Tailscale.
-1. Install Docker Engine and the Docker Compose plugin if they are missing, and git.
-2. Clone https://github.com/saker-fit/saker-server.git and read
-   server/community/README.md before running anything. Follow it.
-3. Install Tailscale and run `sudo tailscale up`; tell me to sign in. Then tell me to
-   turn on MagicDNS and HTTPS Certificates in the Tailscale admin console (DNS page)
-   and wait until I confirm.
-4. In server/community run `./setup.sh --tailscale`, then `sudo tailscale serve --bg 8000`,
-   then `./start.sh`. Ask me before answering the optional questions (email, AI key, website).
-5. Run `./backup.sh --schedule` for nightly backups, and remind me to copy backups off
-   this machine.
-6. Tell me the exact address (like name.tailXXXX.ts.net) to enter in the Saker app under
-   "Use my own server", and that each phone needs the Tailscale app signed in to my account.
-Never print or share the values in .env.
+Set up a Saker Community Server on this computer by following
+https://github.com/saker-fit/saker-server/blob/main/AGENTS.md
+(clone the repository, then read AGENTS.md in it). Ask me before installing
+anything or answering the optional questions, and never show me the .env file.
 ```
 
-### With your own domain
+[AGENTS.md](AGENTS.md) walks the agent through choosing how phones reach the
+server, checking Docker, setting up, checking it works and connecting the
+app, and what to do when something fails.
 
-Anyone with the address can reach the server, and following people on other
-servers works. You need a domain (about $10 a year) and either ports 80 and
-443 open to this machine, or a Cloudflare Tunnel.
+## All the ways to run it
 
-```text
-Set up a Saker Community Server on this Linux machine at my domain: <fit.example.com>.
-1. Install Docker Engine and the Docker Compose plugin if they are missing, and git.
-2. Clone https://github.com/saker-fit/saker-server.git and read
-   server/community/README.md before running anything. Follow it.
-3. Ask me which way the internet reaches this machine:
-   a) Direct: tell me to point an A/AAAA record for the domain at this machine's public
-      address and forward ports 80 and 443 on my router to it. Check DNS resolves, then in
-      server/community run `./setup.sh` and `./start.sh` (it gets the HTTPS certificate).
-   b) Cloudflare Tunnel (no open ports; the domain must be on Cloudflare): install
-      cloudflared, help me create a tunnel that sends the domain to http://127.0.0.1:8000,
-      start it as a service, then run `./setup.sh --behind-proxy` and `./start.sh`.
-   Ask me before answering the optional questions (email, AI key, website).
-4. Run `./backup.sh --schedule` for nightly backups, and remind me to copy backups off
-   this machine.
-5. Open https://<domain>/ to confirm it answers, then tell me to enter the domain in the
-   Saker app under "Use my own server".
-Never print or share the values in .env.
-```
+| Way | Who can reach it | Needs | Setup |
+| --- | --- | --- | --- |
+| Quick tunnel | Anyone with the address | Nothing extra; address changes on restart | `./setup.sh --quick-tunnel` |
+| Tailscale Funnel | Anyone with the address | A free Tailscale account | `./setup.sh --tailscale-funnel` |
+| Private Tailscale | Only your own devices | Tailscale on the server and every phone | `./setup.sh --tailscale` |
+| Your own domain | Anyone with the address | A domain, ports 80 and 443 open; HTTPS is automatic | `./setup.sh` |
+| Your own domain, no open ports | Anyone with the address | A domain on Cloudflare (free plan) and a Cloudflare Tunnel token | `./setup.sh --cloudflare-tunnel` |
+| Your own reverse proxy | Anyone with the address | A proxy that serves HTTPS for your domain | `./setup.sh --behind-proxy` |
+
+No domain? Use the quick tunnel to try it and Tailscale Funnel to keep it.
+Have a domain? Use it directly if you can open ports 80 and 443, or through a
+Cloudflare Tunnel if you can't.
+
+Following people on other servers works with a fixed public address
+(Tailscale Funnel, your own domain or a tunnel), not with the quick tunnel or
+private Tailscale. The full manual, with backups, restore, updates and the
+website, is [server/community/README.md](server/community/README.md).
+
+A server for keeps wants a machine that stays on: 4 GB of memory, 2 cores and
+40 GB of disk.
 
 ## What is in this repository
 

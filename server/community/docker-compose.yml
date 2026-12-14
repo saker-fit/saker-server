@@ -140,7 +140,7 @@ services:
     # The pinned Supabase Storage image plus Saker's upload-parser security fix.
     build:
       context: ../self-host/storage-security
-    image: saker-community-storage:local
+    image: ${COMPOSE_PROJECT_NAME:-saker-community}-storage:local
     depends_on:
       db:
         condition: service_healthy
@@ -216,7 +216,7 @@ services:
     <<: *restart
     build:
       context: ../saker-api
-    image: saker-community-api:local
+    image: ${COMPOSE_PROJECT_NAME:-saker-community}-api:local
     network_mode: service:caddy
     depends_on:
       caddy:
@@ -280,7 +280,7 @@ services:
         SAKER_ORIGIN: ${SAKER_ORIGIN}
         SAKER_ANON_KEY: ${ANON_KEY}
         SAKER_BUILT_IN_AI: ${SAKER_OPERATOR_AI_ENABLED:-false}
-    image: saker-community-web:local
+    image: ${COMPOSE_PROJECT_NAME:-saker-community}-web:local
     network_mode: service:caddy
     depends_on:
       caddy:
@@ -313,6 +313,35 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+
+  # A Cloudflare quick tunnel: a free public HTTPS address on trycloudflare.com
+  # for trying the server on your own computer, with no account and no open
+  # ports. Only with SAKER_QUICK_TUNNEL=true (start.sh turns it on). Cloudflare
+  # gives a new address each time this container starts; start.sh reads it from
+  # the tunnel's metrics port (inside the Docker network only) and writes it
+  # into .env.
+  tunnel:
+    <<: *restart
+    profiles: ["quick-tunnel"]
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    depends_on:
+      caddy:
+        condition: service_started
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:20241", "--url", "http://caddy:8000"]
+
+  # A Cloudflare Tunnel you made for your own domain (SAKER_CLOUDFLARE_TUNNEL_TOKEN).
+  # In Cloudflare its public hostname points at http://caddy:8000. No ports
+  # are opened on this computer. start.sh turns it on when the token is set.
+  cloudflare-tunnel:
+    <<: *restart
+    profiles: ["cloudflare-tunnel"]
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    depends_on:
+      caddy:
+        condition: service_started
+    environment:
+      TUNNEL_TOKEN: ${SAKER_CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: ["tunnel", "--no-autoupdate", "run"]
 
 volumes:
   pgdata:
