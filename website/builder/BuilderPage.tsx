@@ -140,6 +140,7 @@ const BuilderPage: React.FC<{
     const phoneHeader = usePhoneHeaderAutoHide();
     const [toolboxCollapsed, setToolboxCollapsed] = useState(false);
     const [assistantOpen, setAssistantOpen] = useState(false);
+    const [assistantSeed, setAssistantSeed] = useState<{ id: number; text: string } | null>(null);
     // Mounted on first open, then kept (hidden) so the chat survives closing.
     const [assistantMounted, setAssistantMounted] = useState(false);
     const [assistantReload, setAssistantReload] = useState<{
@@ -421,6 +422,7 @@ const BuilderPage: React.FC<{
                                 open={assistantOpen}
                                 onClose={() => setAssistantOpen(false)}
                                 hasUnsavedChanges={planHasUnsavedChanges}
+                                seedPrompt={assistantSeed}
                                 onPlanChanged={handleAssistantPlanChanged}
                                 reloadState={{
                                     ...assistantReload,
@@ -435,7 +437,18 @@ const BuilderPage: React.FC<{
                 <SessionEditor />
 
                 {/* AI Modal */}
-                <AIModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} />
+                <AIModal
+                    open={aiModalOpen}
+                    onClose={() => setAiModalOpen(false)}
+                    onAskAssistant={(prompt) => {
+                        setAiModalOpen(false);
+                        setAssistantSeed((current) => ({ id: (current?.id ?? 0) + 1, text: prompt }));
+                        setAssistantOpen(true);
+                        setAssistantMounted(true);
+                        setAssistantReload({ status: 'idle' });
+                        setToolboxCollapsed(true);
+                    }}
+                />
 
                 {/* Premade Templates (shown when builder is empty) */}
                 <PremadeTemplatesSection

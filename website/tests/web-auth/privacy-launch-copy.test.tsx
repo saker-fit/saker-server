@@ -27,6 +27,27 @@ describe("privacy policy matches the Android launch build", () => {
     expect(page).toContain("Settings > Privacy > Send crash reports");
   });
 
+  it("covers Garmin Connect as Garmin's developer agreement requires", () => {
+    const { container } = render(<PrivacyPolicy />);
+    const page = text(container);
+    expect(screen.getByRole("heading", { name: "Garmin Connect (Optional)" })).toBeInTheDocument();
+    expect(page).toContain("sell it, rent it, or use it for advertising or marketing");
+    expect(page).toContain("to train, test or improve any AI model");
+    expect(page).toContain("AI transparency statement.");
+    expect(page).toContain("Settings > AI assistant by switching off Device health");
+    expect(page).toContain("Stop sending workouts to Garmin");
+    expect(page).toContain("send it to other Saker servers");
+    expect(container.querySelector('a[href="https://www.garmin.com/privacy/connect"]')).not.toBeNull();
+  });
+
+  it("names OpenFreeMap for route maps and the start and end privacy choice", () => {
+    const { container } = render(<PrivacyPolicy />);
+    const page = text(container);
+    expect(page).toContain("OpenFreeMap (OpenStreetMap map tiles): only while you add a route map to a post");
+    expect(page).toContain("Saker doesn't send it your GPS points or account details");
+    expect(page).toContain("you can switch that off to show the whole route");
+  });
+
   it("describes the in-app AI assistant, its providers and on-device storage", () => {
     const { container } = render(<PrivacyPolicy />);
     const page = text(container);
@@ -42,7 +63,7 @@ describe("privacy policy matches the Android launch build", () => {
   it("says photos are private, with no viewable-by-link exception", () => {
     const { container } = render(<PrivacyPolicy />);
     const page = text(container);
-    expect(page).toContain("Last Updated: December 11, 2026");
+    expect(page).toContain("Last Updated: December 20, 2026");
     expect(page).toContain("safety and moderation records, for 365 days and then deleted");
     expect(page).toContain(
       "Profile photos are shown only to people allowed to see your profile. Post photos are shown only to people allowed to see the post.",
@@ -55,7 +76,8 @@ describe("privacy policy matches the Android launch build", () => {
     const { container } = render(<PrivacyPolicy />);
     const page = text(container);
     expect(page).toContain("Cloudflare Turnstile");
-    expect(page).toContain("Saker never reads your device's location");
+    expect(page).toContain("Saker never tracks your location and never reads it in the background");
+    expect(page).toContain("Saker saves only the city and state as your profile location, never the coordinates");
     expect(page).not.toMatch(/We do not collect your precise location/);
     expect(page).toContain("a city or zip code");
     expect(page).toContain("your device sends the search text to OpenStreetMap Nominatim");
@@ -75,5 +97,18 @@ describe("privacy policy matches the Android launch build", () => {
     expect(page).toContain("their settings are not sent to Saker");
     expect(page).toContain("never your nutrition, fasting or body badges");
     expect(page).toContain("an identifier for this installation of the app");
+  });
+
+  it("covers push notifications, challenges, clubs, body measurements and progress photos", () => {
+    const { container } = render(<PrivacyPolicy />);
+    const page = text(container);
+    expect(page).toContain("Push notifications are off until you turn them on in the app (Settings > Push notifications)");
+    expect(page).toContain("Apple Push Notification service");
+    expect(page).toContain("Google Firebase Cloud Messaging");
+    expect(page).toContain("Monthly challenges and clubs (optional).");
+    expect(page).toContain("Clubs on other servers.");
+    expect(page).toContain("never your individual workouts");
+    expect(page).toContain("Body measurements are private to you");
+    expect(page).toContain("Progress photos you add to your private gallery are stored in private storage");
   });
 });

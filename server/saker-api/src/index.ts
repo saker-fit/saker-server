@@ -44,6 +44,12 @@ import {
   type BillingRuntime,
 } from './billing.js';
 import {
+  createGarminRuntime,
+  createPgGarminStore,
+  loadGarminSettings,
+  type GarminRuntime,
+} from './garmin.js';
+import {
   createHostedAiRuntime,
   createPgHostedAiStore,
   loadHostedAiSettings,
@@ -187,6 +193,21 @@ if (billingSettings.enabled) {
     globalThis.fetch(input, init),
   );
 }
+// Garmin Connect: off unless SAKER_GARMIN_ENABLED=true. When it is on, missing Garmin secrets or
+// a database without migration 20261220100000 stop startup.
+const garminSettings = loadGarminSettings(process.env);
+let garminClose: (() => Promise<void>) | undefined;
+let garmin: GarminRuntime | undefined;
+if (garminSettings.enabled) {
+  const opened = await createPgGarminStore(
+    process.env.SAKER_SEMANTIC_DATABASE_URL,
+    config.authIssuer,
+  );
+  garminClose = opened.close;
+  garmin = createGarminRuntime(garminSettings, opened.store, (input, init) =>
+    globalThis.fetch(input, init),
+  );
+}
 // ADR-0009: off unless SAKER_HOSTED_AI_ENABLED=true. When it is on, a missing or malformed
 // ANTHROPIC_API_KEY or SAKER_AI_DAILY_BUDGET_USD, billing being off (no isPro), or a ledger
 // database without migration 20261121110000 stops startup.
@@ -259,6 +280,7 @@ const app = await buildApp({
   ...(foodCatalog === undefined ? {} : { foodCatalog }),
   ...(weather === undefined ? {} : { weather }),
   ...(billing === undefined ? {} : { billing }),
+  ...(garmin === undefined ? {} : { garmin }),
   ...(hostedAi === undefined ? {} : { hostedAi }),
   ...(followFederationDatabase === undefined || followFederation === undefined
     ? {}
@@ -338,6 +360,7 @@ app.addHook('onClose', async () => {
   await delegated?.close();
   await foodCatalogClose?.();
   await billingClose?.();
+  await garminClose?.();
   await hostedAiClose?.();
 });
 

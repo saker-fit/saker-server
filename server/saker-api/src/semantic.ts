@@ -100,6 +100,80 @@ const resources = {
   fasting: spec('fasting', 'nutrition:read', 'instant', fastingDecoder, true),
 };
 export type SemanticResource = keyof typeof resources;
+
+// Garmin data is left out of these reads unless the Saker app's own AI asks for it with
+// include_garmin=true on a first-party session (owner decision, December 20, 2026; Garmin
+// developer agreement 15.11). Delegated and external tokens (Connect AI), the website
+// assistant and older app builds never get it.
+const garminResources = new Set<SemanticResource>([
+  'health',
+  'health_activities',
+]);
+const garminSummaryFields = [
+  'steps',
+  'sleep_seconds',
+  'resting_hr',
+  'hrv_rmssd',
+  'active_kcal',
+  'total_kcal',
+] as const;
+
+/** Summary fields Garmin's value replaces for each local day (see the overlay trigger). */
+export type GarminDaysLookup = (
+  userId: string,
+  from: string,
+  to: string,
+) => Promise<Map<string, Set<string>>>;
+
+export function garminFieldsForDay(day: Record<string, unknown>): Set<string> {
+  const has = (key: string) => typeof day[key] === 'number';
+  const fields = new Set<string>();
+  if (has('steps')) fields.add('steps');
+  if (has('sleep_seconds')) fields.add('sleep_seconds');
+  if (has('resting_hr')) fields.add('resting_hr');
+  if (has('hrv_last_night_avg')) fields.add('hrv_rmssd');
+  if (has('active_kcal')) {
+    fields.add('active_kcal');
+    fields.add('total_kcal');
+  }
+  if (has('bmr_kcal')) fields.add('total_kcal');
+  return fields;
+}
+
+async function withoutGarmin(
+  resource: SemanticResource,
+  userId: string,
+  items: unknown[],
+  lookup: GarminDaysLookup | undefined,
+): Promise<unknown[]> {
+  if (resource === 'health_activities')
+    return items.filter((item) => record(item).source !== 'garmin');
+  // Without Garmin set up on this server there are no Garmin numbers to remove.
+  if (lookup === undefined || items.length === 0) return items;
+  const dates = items
+    .map((item) => record(item).date)
+    .filter((d): d is string => typeof d === 'string')
+    .sort();
+  const first = dates.at(0);
+  const last = dates.at(-1);
+  let byDate: Map<string, Set<string>> | null = new Map();
+  if (first !== undefined && last !== undefined) {
+    try {
+      byDate = await lookup(userId, first, last);
+    } catch {
+      byDate = null; // Unknown: blank every number rather than risk sending Garmin data.
+    }
+  }
+  return items.map((item) => {
+    const row = { ...record(item) };
+    const fields =
+      byDate === null
+        ? new Set<string>(garminSummaryFields)
+        : (byDate.get(String(row.date)) ?? new Set<string>());
+    for (const field of fields) row[field] = null;
+    return row;
+  });
+}
 export interface SemanticRead {
   readonly resource: SemanticResource;
   readonly from: string | null;
@@ -172,7 +246,7 @@ function readQuery(
   value: unknown,
   resource: SemanticResource,
   id: string | undefined,
-): SemanticRead & { pageToken?: string } {
+): SemanticRead & { pageToken?: string; includeGarmin?: boolean } {
   const query = record(value);
   const window = resources[resource].window;
   const allowed =
@@ -183,6 +257,9 @@ function readQuery(
         : window === 'cursor'
           ? ['limit', 'page_token']
           : ['from', 'to', 'limit', 'page_token'];
+  if (garminResources.has(resource)) allowed.push('include_garmin');
+  if (query.include_garmin !== undefined && query.include_garmin !== 'true')
+    throw invalid();
   if (
     Object.keys(query).some((key) => !allowed.includes(key)) ||
     Object.values(query).some((v) => typeof v !== 'string' || v.length > 512)
@@ -228,6 +305,7 @@ function readQuery(
     limit,
     id: null,
     after: null,
+    includeGarmin: query.include_garmin === 'true',
     ...(typeof query.page_token === 'string'
       ? { pageToken: query.page_token }
       : {}),
@@ -276,6 +354,7 @@ export function registerSemanticRoutes(
     config: SakerApiConfig;
     authVerifier: AuthVerifier;
     semanticStore?: SemanticStore;
+    garminDays?: GarminDaysLookup;
   },
 ): void {
   const auth = async (
@@ -345,8 +424,9 @@ export function registerSemanticRoutes(
             query.pageToken === undefined
               ? null
               : decodePage(query.pageToken, cursorBinding);
+          const { includeGarmin: _includeGarmin, ...read } = query;
           const result = await options.semanticStore.read(principal, {
-            ...query,
+            ...read,
             after,
           });
           void reply.header('cache-control', 'no-store');
@@ -391,8 +471,21 @@ export function registerSemanticRoutes(
             }
             if (body.has_more && body.next_after !== previous)
               throw new Error('Invalid page continuation');
+            const decoded = array<unknown>(decode, 100)(body.items);
+            const includeGarmin =
+              query.includeGarmin === true &&
+              principal.delegation === undefined &&
+              principal.external === undefined;
             return {
-              items: array<unknown>(decode, 100)(body.items),
+              items:
+                garminResources.has(resource) && !includeGarmin
+                  ? await withoutGarmin(
+                      resource,
+                      principal.subject,
+                      decoded,
+                      options.garminDays,
+                    )
+                  : decoded,
               has_more: body.has_more,
               ...(body.has_more
                 ? {

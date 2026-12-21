@@ -559,6 +559,414 @@ function buildEnduranceEngine(): SakerPlan {
     };
 }
 
+// ─── Shared pieces for the starter library ─────────────────────
+
+type PlanSessions = SakerPlan['sessions'];
+
+function dynamicTarget(tdeeOffset: number, proteinPerLb: number, carbPercentage: number): NutritionTarget {
+    return { targetType: 'dynamic', calories: 0, protein: 0, carbs: 0, fat: 0, tdeeOffset, proteinPerLb, carbPercentage };
+}
+
+function trainingDayTargets(sessions: PlanSessions, totalDays: number, training: NutritionTarget, rest: NutritionTarget) {
+    const trainingDays = new Set<number>(sessions.map((session) => parseInt(session.date, 10)));
+    return buildNutritionTargets(trainingDays, totalDays, training, rest);
+}
+
+/** `n` sets of `reps` at an effort, e.g. sets(3, 8, 7) → "8 @ RPE 7, 8 @ RPE 7, 8 @ RPE 7". */
+function sets(n: number, reps: number | string, rpe?: number): string {
+    const one = rpe == null ? String(reps) : `${reps} @ RPE ${rpe}`;
+    return Array.from({ length: n }, () => one).join(', ');
+}
+
+function lift(name: string, n: number, reps: number | string, rpe: number | undefined, restSeconds: number, note?: string): string {
+    return `${name}: ${sets(n, reps, rpe)} [Rest: ${restSeconds}s]${note ? ` — ${note}` : ''}`;
+}
+
+const RUNNER_STRENGTH = [
+    lift('Goblet Squat', 3, 10, 6, 60),
+    lift('Romanian Deadlift', 3, 10, 7, 90),
+    lift('Step-Up', 3, 8, 7, 60, 'Each leg'),
+    lift('Standing Calf Raise', 3, 15, 7, 45),
+    'Side Plank: 30s, 30s, 30s [Rest: 30s] — Each side',
+    'Dead Bug: 10, 10, 10 [Rest: 30s] — Slow and controlled',
+].join('\n');
+
+// ─── 4. First 5K (8 Weeks) ─────────────────────────────────────
+//
+// Run-walk to a continuous 5K. Tue / Thu / Sat runs, one short strength day.
+
+function buildFirst5K(): SakerPlan {
+    const sessions: PlanSessions = [];
+    // [work minutes, repeats, walk seconds] per week; weeks 7-8 run continuously.
+    const runWalk: [number, number, number][] = [
+        [1, 8, 90], [2, 6, 90], [3, 5, 90], [5, 4, 120], [8, 3, 120], [12, 2, 120],
+    ];
+
+    for (let week = 0; week < 8; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const phase = week < 3 ? 'Base' : week < 6 ? 'Build' : 'Peak';
+
+        const runDay = (day: number, label: string) => {
+            if (week < runWalk.length) {
+                const [work, repeats, walk] = runWalk[week];
+                const total = 10 + Math.round((repeats * (work * 60 + walk)) / 60);
+                sessions.push(s(offset + day, phase, 'run', total, label, [
+                    'Warmup: 5 min brisk walk :Z1',
+                    `Run-Walk: ${repeats} × ${work} min @ :Z3 with ${walk}s walk recovery`,
+                    'Cooldown: 5 min easy walk :Z1',
+                ].join('\n'), `W${wk} — Run the run parts at an easy, steady effort. Walking is part of the plan.`));
+                return;
+            }
+            const minutes = week === 6 ? 20 + (day === 6 ? 5 : 0) : 25;
+            sessions.push(s(offset + day, phase, 'run', minutes + 10, label, [
+                'Warmup: 5 min brisk walk :Z1',
+                `Easy Run: ${minutes} min :Z2 — Slow enough to talk.`,
+                'Cooldown: 5 min easy walk :Z1',
+            ].join('\n'), `W${wk} — Continuous running. Slow down rather than stop.`));
+        };
+
+        runDay(2, 'Run-Walk');
+        sessions.push(s(offset + 3, phase, 'strength', 25, 'Strength Basics', [
+            lift('Goblet Squat', 2, 10, 6, 60),
+            lift('Glute Bridge', 2, 12, 6, 45),
+            lift('Step-Up', 2, 8, 6, 45, 'Each leg'),
+            'Plank: 30s, 30s [Rest: 30s]',
+        ].join('\n'), `W${wk} — Short strength day to keep knees and hips happy.`));
+        runDay(4, 'Run-Walk');
+        if (week === 7) {
+            sessions.push(s(offset + 6, phase, 'run', 45, '5K Day', [
+                'Warmup: 10 min brisk walk and easy jog :Z1',
+                'Run: 5 km :Z3 — Your first 5K. Start slower than you think.',
+                'Cooldown: 5 min easy walk :Z1',
+            ].join('\n'), 'W8 — Run 5K. Celebrate it.'));
+        } else {
+            runDay(6, 'Weekend Run-Walk');
+        }
+    }
+
+    return {
+        name: 'First 5K',
+        description: 'Eight weeks from run-walk to running a full 5K. Three short runs a week plus one 25-minute strength day. Built for people starting from zero.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 3 }, { phase: 'Build', weeks: 3 }, { phase: 'Peak', weeks: 2 }],
+        nutritionTargets: trainingDayTargets(sessions, 56, dynamicTarget(0, 0.8, 50), dynamicTarget(-200, 0.8, 40)),
+    };
+}
+
+// ─── 5. 10K Builder (8 Weeks) ──────────────────────────────────
+
+function build10KBuilder(): SakerPlan {
+    const sessions: PlanSessions = [];
+    for (let week = 0; week < 8; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const taper = week === 7;
+        const phase = week < 3 ? 'Base' : week < 6 ? 'Build' : 'Peak';
+        const easy = taper ? 25 : 30 + Math.min(week, 5) * 2;
+        const long = taper ? 30 : 45 + Math.min(week, 6) * 5;
+        const reps = taper ? 3 : 4 + Math.floor(week / 2);
+
+        sessions.push(s(offset + 1, phase, 'run', easy, 'Easy Run', `Easy Run: ${easy} min :Z2 — Conversational pace.`, `W${wk} — Easy aerobic running.`));
+        sessions.push(s(offset + 2, phase, 'strength', 35, 'Runner Strength', RUNNER_STRENGTH, `W${wk} — Strength for durable legs and hips.`));
+        sessions.push(s(offset + 3, phase, 'run', 45, week < 3 ? 'Hill Repeats' : 'Intervals', [
+            'Warmup: 10 min easy jog :Z2',
+            week < 3
+                ? `${reps} × 1 min @ :Z4 with 2 min easy jog recovery`
+                : `${reps} × 800m @ :Z4 with 2 min easy jog recovery`,
+            'Cooldown: 10 min easy jog :Z2',
+        ].join('\n'), week < 3 ? `W${wk} — Uphill repeats if you have a hill; strong, not all-out.` : `W${wk} — 10K race effort or a touch faster.`));
+        sessions.push(s(offset + 5, phase, 'run', easy, 'Easy Run', `Easy Run: ${easy} min :Z2 — Keep it relaxed.`, `W${wk} — Recovery-paced running.`));
+        if (taper) {
+            sessions.push(s(offset + 6, phase, 'run', 70, '10K Day', [
+                'Warmup: 15 min easy jog :Z2',
+                'Run: 10 km :Z3 — Even effort. Pick it up in the last 2 km if you feel good.',
+                'Cooldown: 10 min easy walk :Z1',
+            ].join('\n'), 'W8 — Run your 10K.'));
+        } else {
+            sessions.push(s(offset + 6, phase, 'run', long, 'Long Run', `Long Run: ${long} min :Z2 — Steady and easy.`, `W${wk} — The week's longest run.`));
+        }
+    }
+
+    return {
+        name: '10K Builder',
+        description: 'Eight weeks to a strong 10K for people who already run 20-30 minutes. Four runs a week (easy, intervals, easy, long) plus one strength day, ending with a 10K.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 3 }, { phase: 'Build', weeks: 3 }, { phase: 'Peak', weeks: 2 }],
+        nutritionTargets: trainingDayTargets(sessions, 56, dynamicTarget(200, 0.9, 55), dynamicTarget(-100, 0.8, 45)),
+    };
+}
+
+// ─── 6. Half Marathon (12 Weeks) ───────────────────────────────
+
+function buildHalfMarathon(): SakerPlan {
+    const sessions: PlanSessions = [];
+    const longRuns = [60, 65, 70, 60, 80, 85, 90, 75, 100, 110, 80, 0];
+    for (let week = 0; week < 12; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const cutback = week === 3 || week === 7 || week >= 10;
+        const phase = week === 3 || week === 7 ? 'Recovery' : week < 4 ? 'Base' : week < 8 ? 'Build' : 'Peak';
+        const easy = cutback ? 35 : 40 + Math.min(week, 9) * 2;
+        const tempoBlock = cutback ? 15 : 15 + Math.min(week, 9) * 2;
+
+        sessions.push(s(offset + 2, phase, 'run', tempoBlock + 20, 'Tempo Run', [
+            'Warmup: 10 min easy jog :Z2',
+            `Tempo: ${tempoBlock} min @ :Z3 — Comfortably hard, half marathon effort or a little faster.`,
+            'Cooldown: 10 min easy jog :Z2',
+        ].join('\n'), `W${wk} — Threshold work.${cutback ? ' Lighter week.' : ''}`));
+        sessions.push(s(offset + 3, phase, 'strength', 35, 'Runner Strength', RUNNER_STRENGTH, `W${wk} — Keep strength in the plan; drop a set if legs are heavy.`));
+        sessions.push(s(offset + 4, phase, 'run', easy, 'Easy Run', `Easy Run: ${easy} min :Z2 — Conversational pace.`, `W${wk} — Easy miles.`));
+        if (week === 11) {
+            sessions.push(s(offset + 6, phase, 'run', 150, 'Half Marathon', [
+                'Warmup: 10 min easy jog :Z2',
+                'Run: 21.1 km :Z3 — Even effort. Fuel every 30-40 minutes.',
+                'Cooldown: 10 min easy walk :Z1',
+            ].join('\n'), 'W12 — Race day. Trust the training.'));
+        } else {
+            sessions.push(s(offset + 6, phase, 'run', longRuns[week], 'Long Run', `Long Run: ${longRuns[week]} min :Z2 — Practice fuelling on runs over 75 minutes.`, `W${wk} — Long run.${cutback ? ' Cutback week.' : ''}`));
+            sessions.push(s(offset + 7, phase, 'run', 25, 'Recovery Run', 'Easy Run: 25 min :Z2 — Very easy. Walk if needed.', `W${wk} — Shake out the long run.`));
+        }
+    }
+
+    return {
+        name: 'Half Marathon',
+        description: 'A 12-week half marathon plan with cutback weeks and a two-week taper. Tempo, easy, long and recovery runs plus one strength day. Ends with race day.',
+        sessions,
+        phaseSchedule: [
+            { phase: 'Base', weeks: 3 }, { phase: 'Recovery', weeks: 1 },
+            { phase: 'Build', weeks: 3 }, { phase: 'Recovery', weeks: 1 },
+            { phase: 'Peak', weeks: 4 },
+        ],
+        nutritionTargets: trainingDayTargets(sessions, 84, dynamicTarget(250, 0.9, 60), dynamicTarget(-100, 0.8, 45)),
+    };
+}
+
+// ─── 7. Beginner Strength (8 Weeks, 3 days) ────────────────────
+
+function buildBeginnerStrength(): SakerPlan {
+    const sessions: PlanSessions = [];
+    for (let week = 0; week < 8; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const phase = week < 4 ? 'Base' : 'Build';
+        const reps = 8 + (week % 4); // 8, 9, 10, 11, then add weight and start again at 8
+        const rpe = week < 4 ? 7 : 8;
+        const workoutA = [
+            lift('Goblet Squat', 3, reps, rpe, 90),
+            lift('Dumbbell Bench Press', 3, reps, rpe, 90),
+            lift('Seated Cable Row', 3, reps, rpe, 90),
+            lift('Glute Bridge', 2, 12, rpe, 60),
+            'Plank: 30s, 30s, 30s [Rest: 45s]',
+        ].join('\n');
+        const workoutB = [
+            lift('Romanian Deadlift', 3, reps, rpe, 90),
+            lift('Overhead Press', 3, reps, rpe, 90),
+            lift('Lat Pulldown', 3, reps, rpe, 90),
+            lift('Step-Up', 2, 8, rpe, 60, 'Each leg'),
+            'Dead Bug: 8, 8, 8 [Rest: 45s]',
+        ].join('\n');
+        const aFirst = week % 2 === 0;
+        const note = `W${wk} — ${reps} reps per set. When every set feels easy, add a little weight.`;
+        sessions.push(s(offset + 1, phase, 'strength', 45, aFirst ? 'Full Body A' : 'Full Body B', aFirst ? workoutA : workoutB, note));
+        sessions.push(s(offset + 3, phase, 'strength', 45, aFirst ? 'Full Body B' : 'Full Body A', aFirst ? workoutB : workoutA, note));
+        sessions.push(s(offset + 5, phase, 'strength', 45, aFirst ? 'Full Body A' : 'Full Body B', aFirst ? workoutA : workoutB, note));
+    }
+
+    return {
+        name: 'Beginner Strength',
+        description: 'Three 45-minute full-body workouts a week for 8 weeks. Machines and dumbbells, simple rep progression, and a note on when to add weight. Made for your first months in a gym.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 4 }, { phase: 'Build', weeks: 4 }],
+        nutritionTargets: trainingDayTargets(sessions, 56, dynamicTarget(150, 0.9, 45), dynamicTarget(0, 0.8, 40)),
+    };
+}
+
+// ─── 8. Upper / Lower (8 Weeks, 4 days) ────────────────────────
+
+function buildUpperLower(): SakerPlan {
+    const sessions: PlanSessions = [];
+    for (let week = 0; week < 8; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const deload = week === 3 || week === 7;
+        const phase = deload ? 'Deload' : week < 4 ? 'Base' : 'Build';
+        const main = deload ? 2 : 3 + (week >= 4 ? 1 : 0);
+        const acc = deload ? 2 : 3;
+        const rpe = deload ? 6 : week < 4 ? 7 + (week % 4 === 2 ? 1 : 0) : 8;
+        const note = deload ? `W${wk} — Deload: fewer sets, lighter effort. Recover for the next block.` : `W${wk} — Leave 2-3 reps in the tank on every set.`;
+
+        sessions.push(s(offset + 1, phase, 'strength', 60, 'Upper A', [
+            lift('Barbell Bench Press', main, 6, rpe, 150),
+            lift('Barbell Row', main, 8, rpe, 120),
+            lift('Overhead Press', acc, 8, rpe, 90),
+            lift('Lat Pulldown', acc, 10, rpe, 90),
+            lift('Lateral Raise', acc, 12, rpe, 60),
+            lift('Hammer Curl', 2, 12, rpe, 60),
+            lift('Tricep Pushdown', 2, 12, rpe, 60),
+        ].join('\n'), note));
+        sessions.push(s(offset + 2, phase, 'strength', 60, 'Lower A', [
+            lift('Barbell Back Squat', main, 6, rpe, 180),
+            lift('Romanian Deadlift', acc, 8, rpe, 120),
+            lift('Walking Lunge', acc, 10, rpe, 90, 'Each leg'),
+            lift('Leg Curl', acc, 12, rpe, 60),
+            lift('Standing Calf Raise', 3, 12, rpe, 60),
+            'Plank: 45s, 45s, 45s [Rest: 45s]',
+        ].join('\n'), note));
+        sessions.push(s(offset + 4, phase, 'strength', 60, 'Upper B', [
+            lift('Incline Dumbbell Press', main, 10, rpe, 120),
+            lift('Pull-Up', main, 8, rpe, 120, 'Use assistance if needed'),
+            lift('Arnold Press', acc, 10, rpe, 90),
+            lift('Seated Cable Row', acc, 12, rpe, 90),
+            lift('Cable Fly', 2, 15, rpe, 60),
+            lift('Face Pull', 2, 15, rpe, 60),
+        ].join('\n'), note));
+        sessions.push(s(offset + 5, phase, 'strength', 60, 'Lower B', [
+            lift('Conventional Deadlift', main, 5, rpe, 180),
+            lift('Leg Press', acc, 10, rpe, 120),
+            lift('Bulgarian Split Squat', acc, 10, rpe, 90, 'Each leg'),
+            lift('Leg Extension', 2, 15, rpe, 60),
+            lift('Seated Calf Raise', 3, 15, rpe, 60),
+            'Pallof Press: 10, 10, 10 [Rest: 45s] — Each side',
+        ].join('\n'), note));
+    }
+
+    return {
+        name: 'Upper / Lower Split',
+        description: 'Four lifting days a week for 8 weeks: two upper, two lower. Heavy compound lifts first, accessories after, with a deload in weeks 4 and 8. For lifters with a few months of experience.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 3 }, { phase: 'Deload', weeks: 1 }, { phase: 'Build', weeks: 3 }, { phase: 'Deload', weeks: 1 }],
+        nutritionTargets: trainingDayTargets(sessions, 56, dynamicTarget(250, 1, 50), dynamicTarget(100, 1, 40)),
+    };
+}
+
+// ─── 9. Lean & Fit (6 Weeks): fat loss ─────────────────────────
+
+function buildLeanAndFit(): SakerPlan {
+    const sessions: PlanSessions = [];
+    for (let week = 0; week < 6; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const phase = week < 3 ? 'Base' : 'Build';
+        const cardio = 30 + week * 5;
+        const note = `W${wk} — Keep lifting heavy-ish while eating less; it protects muscle.`;
+        sessions.push(s(offset + 1, phase, 'strength', 45, 'Full Body A', [
+            lift('Goblet Squat', 3, 10, 7, 90),
+            lift('Dumbbell Bench Press', 3, 10, 7, 90),
+            lift('Dumbbell Row', 3, 10, 7, 60, 'Each arm'),
+            lift('Hip Thrust', 3, 12, 7, 60),
+            'Plank: 40s, 40s, 40s [Rest: 30s]',
+        ].join('\n'), note));
+        sessions.push(s(offset + 2, phase, 'bike', cardio, 'Zone 2 Cardio', `Easy Cardio: ${cardio} min :Z2 — Bike, incline walk or rower. You can talk in full sentences.`, `W${wk} — Easy cardio burns energy without hurting recovery.`));
+        sessions.push(s(offset + 3, phase, 'strength', 45, 'Full Body B', [
+            lift('Romanian Deadlift', 3, 10, 7, 90),
+            lift('Overhead Press', 3, 10, 7, 90),
+            lift('Lat Pulldown', 3, 12, 7, 60),
+            lift('Walking Lunge', 2, 10, 7, 60, 'Each leg'),
+            'Dead Bug: 10, 10, 10 [Rest: 30s]',
+        ].join('\n'), note));
+        sessions.push(s(offset + 4, phase, 'bike', cardio, 'Zone 2 Cardio', `Easy Cardio: ${cardio} min :Z2 — Bike, incline walk or rower.`, `W${wk} — Easy cardio.`));
+        sessions.push(s(offset + 5, phase, 'strength', 45, 'Full Body A', [
+            lift('Goblet Squat', 3, 10, 7, 90),
+            lift('Dumbbell Bench Press', 3, 10, 7, 90),
+            lift('Dumbbell Row', 3, 10, 7, 60, 'Each arm'),
+            lift('Hip Thrust', 3, 12, 7, 60),
+            'Plank: 40s, 40s, 40s [Rest: 30s]',
+        ].join('\n'), note));
+        sessions.push(s(offset + 6, phase, 'bike', 20, 'Intervals', [
+            'Warmup: 5 min easy spin :Z2',
+            `${6 + week} × 30s @ :Z5 with 90s easy spin recovery`,
+            'Cooldown: 5 min easy spin :Z1',
+        ].join('\n'), `W${wk} — Short and sharp. Bike or rower.`));
+    }
+
+    return {
+        name: 'Lean & Fit',
+        description: 'Six weeks of fat loss that keeps your muscle: three full-body lifts, two easy cardio days and one short interval session a week, with a modest calorie deficit.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 3 }, { phase: 'Build', weeks: 3 }],
+        nutritionTargets: trainingDayTargets(sessions, 42, dynamicTarget(-400, 1, 40), dynamicTarget(-500, 1, 35)),
+    };
+}
+
+// ─── 10. Busy Week (6 Weeks): 3 × 30 minutes ───────────────────
+
+function buildBusyWeek(): SakerPlan {
+    const sessions: PlanSessions = [];
+    for (let week = 0; week < 6; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const phase = week < 3 ? 'Base' : 'Build';
+        const rounds = week < 3 ? 2 : 3;
+        const note = `W${wk} — ${rounds} rounds. Move quickly between exercises; rest after each round.`;
+        sessions.push(s(offset + 1, phase, 'strength', 30, '30-Min Full Body', [
+            lift('Goblet Squat', rounds, 12, 7, 30),
+            lift('Dumbbell Bench Press', rounds, 10, 7, 30),
+            lift('Dumbbell Row', rounds, 10, 7, 30, 'Each arm'),
+            lift('Walking Lunge', rounds, 10, 7, 30, 'Each leg'),
+            'Plank: 30s, 30s, 30s [Rest: 30s]',
+        ].join('\n'), note));
+        sessions.push(s(offset + 3, phase, 'run', 25, 'Quick Cardio', [
+            'Warmup: 5 min easy :Z2',
+            `${5 + week} × 1 min @ :Z4 with 1 min easy recovery`,
+            'Cooldown: 5 min easy :Z1',
+        ].join('\n'), `W${wk} — Run, bike or row. Hard but controlled.`));
+        sessions.push(s(offset + 5, phase, 'strength', 30, '30-Min Full Body', [
+            lift('Romanian Deadlift', rounds, 10, 7, 30),
+            lift('Overhead Press', rounds, 10, 7, 30),
+            lift('Lat Pulldown', rounds, 12, 7, 30),
+            lift('Step-Up', rounds, 10, 7, 30, 'Each leg'),
+            'Dead Bug: 10, 10, 10 [Rest: 30s]',
+        ].join('\n'), note));
+    }
+
+    return {
+        name: 'Busy Week',
+        description: 'Three 30-minute sessions a week for 6 weeks: two quick full-body circuits and one short interval session. For weeks when time is the limit.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 3 }, { phase: 'Build', weeks: 3 }],
+        nutritionTargets: trainingDayTargets(sessions, 42, dynamicTarget(0, 0.9, 45), dynamicTarget(-100, 0.8, 40)),
+    };
+}
+
+// ─── 11. Cycling Base (8 Weeks) ────────────────────────────────
+
+function buildCyclingBase(): SakerPlan {
+    const sessions: PlanSessions = [];
+    for (let week = 0; week < 8; week++) {
+        const offset = week * 7;
+        const wk = week + 1;
+        const recovery = week === 3 || week === 7;
+        const phase = recovery ? 'Recovery' : week < 4 ? 'Base' : 'Build';
+        const easy = recovery ? 40 : 45 + Math.min(week, 6) * 5;
+        const long = recovery ? 60 : 90 + Math.min(week, 6) * 10;
+        const reps = recovery ? 2 : week < 4 ? 3 : 4;
+
+        sessions.push(s(offset + 2, phase, 'bike', 60, 'Threshold Ride', [
+            'Warmup: 15 min easy spin :Z2',
+            `${reps} × 8 min @ :Z4 with 4 min easy spin recovery`,
+            'Cooldown: 10 min easy spin :Z1',
+        ].join('\n'), `W${wk} — Steady hard efforts, not all-out.`));
+        sessions.push(s(offset + 3, phase, 'strength', 35, 'Rider Strength', [
+            lift('Leg Press', 3, 10, 7, 90),
+            lift('Romanian Deadlift', 3, 10, 7, 90),
+            lift('Bulgarian Split Squat', 2, 8, 7, 60, 'Each leg'),
+            'Plank: 45s, 45s, 45s [Rest: 30s]',
+            'Side Plank: 30s, 30s [Rest: 30s] — Each side',
+        ].join('\n'), `W${wk} — Strength for power and a stable back on the bike.`));
+        sessions.push(s(offset + 4, phase, 'bike', easy, 'Endurance Ride', `Easy Ride: ${easy} min :Z2 — Smooth, steady pedalling.`, `W${wk} — Aerobic base.`));
+        sessions.push(s(offset + 6, phase, 'bike', long, 'Long Ride', `Long Ride: ${long} min :Z2 — Eat and drink every 30 minutes.`, `W${wk} — Long endurance ride.${recovery ? ' Recovery week: shorter.' : ''}`));
+    }
+
+    return {
+        name: 'Cycling Base',
+        description: 'Eight weeks of indoor or outdoor riding: a threshold session, an endurance ride and a long ride each week, plus one strength day and recovery weeks 4 and 8.',
+        sessions,
+        phaseSchedule: [{ phase: 'Base', weeks: 3 }, { phase: 'Recovery', weeks: 1 }, { phase: 'Build', weeks: 3 }, { phase: 'Recovery', weeks: 1 }],
+        nutritionTargets: trainingDayTargets(sessions, 56, dynamicTarget(300, 0.9, 60), dynamicTarget(-100, 0.8, 45)),
+    };
+}
+
 // ─── Premade Template Metadata ──────────────────────────────────
 
 export interface PremadeTemplate {
@@ -571,8 +979,12 @@ export interface PremadeTemplate {
     tags: string[];
     accentColor: string;
     icon: 'hybrid' | 'strength' | 'endurance';
+    /** Filter chip on the start screen. */
+    category: PremadeTemplateCategory;
     build: () => SakerPlan;
 }
+
+export type PremadeTemplateCategory = 'hybrid' | 'running' | 'strength' | 'cycling' | 'general';
 
 export const PREMADE_TEMPLATES: PremadeTemplate[] = [
     {
@@ -586,6 +998,7 @@ export const PREMADE_TEMPLATES: PremadeTemplate[] = [
         tags: ['Hybrid', 'Full Body', 'Zone 2', 'Tempo', 'Beginner'],
         accentColor: '#3B82F6', // blue
         icon: 'hybrid',
+        category: 'hybrid',
         build: buildHybridOnramp,
     },
     {
@@ -599,6 +1012,7 @@ export const PREMADE_TEMPLATES: PremadeTemplate[] = [
         tags: ['Strength', 'Hypertrophy', 'PPL', 'Zone 2', 'Rotating'],
         accentColor: '#EF4444', // red
         icon: 'strength',
+        category: 'strength',
         build: buildTacticalPPL,
     },
     {
@@ -612,6 +1026,111 @@ export const PREMADE_TEMPLATES: PremadeTemplate[] = [
         tags: ['Running', 'Endurance', 'Intervals', 'Injury Prevention'],
         accentColor: '#22C55E', // green
         icon: 'endurance',
+        category: 'running',
         build: buildEnduranceEngine,
+    },
+    {
+        id: 'first-5k',
+        name: 'First 5K',
+        tagline: 'Run-walk to your first 5K',
+        description: 'Three short run-walk sessions a week that build to running 5K without stopping, plus one 25-minute strength day.',
+        weeks: 8,
+        daysPerWeek: 4,
+        tags: ['Running', '5K', 'Beginner'],
+        accentColor: '#22C55E',
+        icon: 'endurance',
+        category: 'running',
+        build: buildFirst5K,
+    },
+    {
+        id: '10k-builder',
+        name: '10K Builder',
+        tagline: 'Easy, intervals, long run, strength',
+        description: 'For people who already run 20-30 minutes. Four runs a week and one strength day, ending with a 10K.',
+        weeks: 8,
+        daysPerWeek: 5,
+        tags: ['Running', '10K', 'Intermediate'],
+        accentColor: '#10B981',
+        icon: 'endurance',
+        category: 'running',
+        build: build10KBuilder,
+    },
+    {
+        id: 'half-marathon',
+        name: 'Half Marathon',
+        tagline: '12 weeks with cutbacks and a taper',
+        description: 'Tempo, easy, long and recovery runs plus one strength day. Cutback weeks keep you fresh; ends with race day.',
+        weeks: 12,
+        daysPerWeek: 5,
+        tags: ['Running', 'Half Marathon', 'Intermediate'],
+        accentColor: '#14B8A6',
+        icon: 'endurance',
+        category: 'running',
+        build: buildHalfMarathon,
+    },
+    {
+        id: 'beginner-strength',
+        name: 'Beginner Strength',
+        tagline: '3 full-body days, 45 minutes each',
+        description: 'Machines and dumbbells, simple rep progression and clear notes on when to add weight. Made for your first months in a gym.',
+        weeks: 8,
+        daysPerWeek: 3,
+        tags: ['Strength', 'Full Body', 'Beginner'],
+        accentColor: '#F97316',
+        icon: 'strength',
+        category: 'strength',
+        build: buildBeginnerStrength,
+    },
+    {
+        id: 'upper-lower',
+        name: 'Upper / Lower Split',
+        tagline: '4 lifting days with deloads',
+        description: 'Two upper and two lower days a week. Heavy compound lifts first, accessories after, and a deload in weeks 4 and 8.',
+        weeks: 8,
+        daysPerWeek: 4,
+        tags: ['Strength', 'Hypertrophy', 'Intermediate'],
+        accentColor: '#EF4444',
+        icon: 'strength',
+        category: 'strength',
+        build: buildUpperLower,
+    },
+    {
+        id: 'lean-and-fit',
+        name: 'Lean & Fit',
+        tagline: 'Lose fat, keep muscle',
+        description: 'Three full-body lifts, two easy cardio days and one short interval session a week, with a modest calorie deficit.',
+        weeks: 6,
+        daysPerWeek: 6,
+        tags: ['Fat Loss', 'Full Body', 'Zone 2'],
+        accentColor: '#EAB308',
+        icon: 'hybrid',
+        category: 'general',
+        build: buildLeanAndFit,
+    },
+    {
+        id: 'busy-week',
+        name: 'Busy Week',
+        tagline: '3 × 30 minutes',
+        description: 'Two quick full-body circuits and one short interval session a week. For weeks when time is the limit.',
+        weeks: 6,
+        daysPerWeek: 3,
+        tags: ['Time-Efficient', 'Full Body', 'Intervals'],
+        accentColor: '#A855F7',
+        icon: 'hybrid',
+        category: 'general',
+        build: buildBusyWeek,
+    },
+    {
+        id: 'cycling-base',
+        name: 'Cycling Base',
+        tagline: 'Threshold, endurance and long rides',
+        description: 'Three rides a week (threshold, endurance, long) plus one strength day, with recovery weeks 4 and 8.',
+        weeks: 8,
+        daysPerWeek: 4,
+        tags: ['Cycling', 'Endurance', 'Intermediate'],
+        accentColor: '#F59E0B',
+        icon: 'endurance',
+        category: 'cycling',
+        build: buildCyclingBase,
     },
 ];

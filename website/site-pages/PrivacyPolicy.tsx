@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
-const LAST_UPDATED = 'December 11, 2026';
+const LAST_UPDATED = 'December 20, 2026';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-4">
@@ -57,6 +57,7 @@ const PrivacyPolicy: React.FC = () => {
               <li>Saker has no ads and no analytics service of its own. The app sends crash reports to Sentry with personal details removed, and you can turn them off. Google ML Kit sends diagnostics when you scan barcodes or read labels. Both are described below.</li>
               <li>Saker Pro is an optional subscription you can buy in the iPhone app through the App Store, in the Android app through Google Play when Saker is there, or on saker.fit. Apple, Google or, on saker.fit, Stripe takes the payment; Saker never receives your card or bank details.</li>
               <li>If you use Saker Pro&apos;s built-in AI, Saker sends what each request needs to Anthropic, which runs the Claude models. Saker keeps only usage counts, never your messages, the replies or your photos.</li>
+              <li>Connecting Garmin is optional. Garmin data is used only for your own training in Saker, is never sold, never sent to other Saker servers and never used to train AI. See Garmin Connect below.</li>
               <li>You can delete your account and its data at any time.</li>
             </List>
           </Section>
@@ -83,7 +84,9 @@ const PrivacyPolicy: React.FC = () => {
               <strong className="text-white">Training, nutrition and body data you enter.</strong> Workouts,
               exercises, sets, routines, programs, planned workouts, recovery sessions, weight entries and goals,
               water intake, food logs, custom foods, recipes, nutrition goals and check-ins, fasting sessions,
-              equipment, cardio sessions you enter by hand, and race or event results. This is the core of Saker.
+              equipment, cardio sessions you enter by hand, body measurements (such as waist or body-fat
+              percentage), and race or event results. This is the core of Saker. Body measurements are private to
+              you: they are never shown to other people, shared with other servers, or put in a feed.
               If you delete an activity that came from Apple Health or Health Connect, Saker keeps a short record
               of it (its source and source ID, type, name, date, duration and distance) so the next sync does not
               bring it back; you can see and restore these under Deleted activities. Reminders you turn on are
@@ -116,7 +119,30 @@ const PrivacyPolicy: React.FC = () => {
               <strong className="text-white">Photos.</strong> Profile photos and post photos you choose. On iOS and
               Android we re-encode photos and remove their embedded metadata (such as GPS location) before upload.
               Profile photos are shown only to people allowed to see your profile. Post photos are shown only to
-              people allowed to see the post.
+              people allowed to see the post. Progress photos you add to your private gallery are stored in
+              private storage that only your account can read; they are never shown to other people, shared with
+              other servers, or put in a feed, and they are deleted with your account.
+            </p>
+            <p>
+              <strong className="text-white">Push notifications (optional).</strong> Push notifications are off until
+              you turn them on in the app (Settings &gt; Push notifications) and allow them on your phone. When you
+              do, Saker stores your phone&apos;s push token, the platform, the app build, and which kinds of
+              notification you want (comments, likes, new followers, follow requests and approvals). Each push
+              contains the same short text as the matching notification in the app, for example who liked or
+              commented. Turning push off or signing out deletes the phone&apos;s push token from Saker; a token
+              that stops working is disabled and deleted after 90 days. Saker does not send marketing or
+              advertising pushes.
+            </p>
+            <p>
+              <strong className="text-white">Monthly challenges and clubs (optional).</strong> If you join a monthly
+              challenge, Saker stores which challenge you joined and whether you show your progress to followers;
+              your progress is worked out from your own workouts and logs and shown only to followers you accepted
+              who also joined, if your sharing settings already let them see that activity. If you create or join a
+              club, Saker stores the club&apos;s name, description and settings, your membership and role, club posts
+              you write, and whether you count your activity in the club. Club members see each other&apos;s names,
+              usernames, photos, roles and posts; your progress appears on club leaderboards only if you turn on
+              counting your activity. Club owners and moderators see join requests, invites, bans and the
+              club&apos;s moderation log, and can remove posts. You can report clubs and club posts.
             </p>
             <p>
               <strong className="text-white">Camera.</strong> The camera is used to scan barcodes, read nutrition
@@ -145,8 +171,13 @@ const PrivacyPolicy: React.FC = () => {
               service, it tells you. Saker never receives or stores the audio. Only the text you review is used.
             </p>
             <p>
-              <strong className="text-white">Location.</strong> Saker never reads your device&apos;s location and does
-              not ask for location permission. The only places Saker knows are the ones you type or choose: the
+              <strong className="text-white">Location.</strong> Saker never tracks your location and never reads it in
+              the background. It reads your device&apos;s approximate location only if you tap &ldquo;Use my
+              location&rdquo; when setting the location for weather: only then does the app ask for location
+              permission (approximate only on Android; on iPhone, Precise is off unless you turn it on). Your phone
+              rounds that position to about 1 km and sends it to OpenStreetMap Nominatim to find your city; Saker saves
+              only the city and state as your profile location, never the coordinates. You can always type a city
+              instead. The only places Saker knows are the ones you type or choose this way: the
               location in your profile (a city or zip code), used for weather; and the place of an event in your
               Event Passport, which is the event&apos;s listed location or a place you pick from a search, and can be
               as precise as a venue. When you search for a place, your device sends the search text to OpenStreetMap
@@ -159,7 +190,7 @@ const PrivacyPolicy: React.FC = () => {
               information about your browser or device for that check, and tells us only whether it passed.
             </p>
             <p>
-              We do not collect your device&apos;s location, your contacts, audio recordings, browsing history, payment
+              We do not collect your device&apos;s precise location or track where you are, and we do not collect your contacts, audio recordings, browsing history, payment
               details or advertising identifier. Saker Pro payments are handled entirely by Apple, Google
               or Stripe.
             </p>
@@ -191,7 +222,7 @@ const PrivacyPolicy: React.FC = () => {
           <Section title="AI Assistant in the App (Optional, Your Own Key)">
             <p>
               The AI assistant in the Saker app is off until you set it up in{' '}
-              <strong className="text-white">Settings &gt; AI &gt; AI assistant</strong>. It uses an AI provider and an
+              <strong className="text-white">Settings &gt; AI assistant</strong>. It uses an AI provider and an
               API key that you choose and supply: Anthropic, OpenAI or Google Gemini. Your messages, and the Saker data
               the assistant reads to answer them, go from your device directly to that provider under your key, and
               are handled under that provider&apos;s terms and privacy policy, not this one. Saker never receives your
@@ -360,6 +391,16 @@ const PrivacyPolicy: React.FC = () => {
               server already received; contact that server&apos;s operator for that. You can report posts and accounts
               from other servers in the app, and we may block a server that breaks our rules.
             </p>
+            <p>
+              <strong className="text-white">Clubs on other servers.</strong> A club can be open to people on other
+              Saker servers, if its owner allows it. When you join a club on another server, Saker sends that server
+              your username, display name, Saker account ID and Saker&apos;s address so it can confirm you, and your
+              club posts go to that server. If you turn on counting your activity in that club, Saker sends only your
+              monthly totals for the club&apos;s goals and challenges, never your individual workouts. When someone on
+              another server joins a club on Saker, Saker keeps a stand-in account for them as it does for
+              followers, and normal club rules, reports and bans apply. Leaving the club, or deleting your account,
+              stops this.
+            </p>
           </Section>
 
           <Section title="Data Stored on Your Device">
@@ -397,6 +438,7 @@ const PrivacyPolicy: React.FC = () => {
               <li><strong className="text-white">Supabase</strong>: authentication, database, file storage and server functions, hosted in the United States (AWS US East, Ohio).</li>
               <li><strong className="text-white">Vercel</strong>: hosts the saker.fit website and web builder.</li>
               <li><strong className="text-white">Render</strong>: hosts the Saker API at api.saker.fit.</li>
+              <li><strong className="text-white">Garmin</strong>: only if you connect Garmin Connect and choose to send planned workouts to it, as described under Garmin Connect.</li>
               <li><strong className="text-white">Anthropic</strong>: only if you use Saker Pro&apos;s built-in AI. It runs the Claude models that answer those requests, as described under Saker Pro&apos;s Built-In AI.</li>
               <li><strong className="text-white">RevenueCat</strong>: only if you buy Saker Pro. It manages your subscription status and runs the saker.fit checkout, as described under Saker Pro Purchases.</li>
               <li><strong className="text-white">Stripe</strong>: only if you buy Saker Pro on saker.fit. It processes the card payment and sales tax, as described under Saker Pro Purchases.</li>
@@ -407,11 +449,13 @@ const PrivacyPolicy: React.FC = () => {
               <li><strong className="text-white">Cloudflare</strong> also serves Event Passport medal images. When the app shows a medal, your device downloads the image from Saker&apos;s medal server on Cloudflare, which sees your IP address as any website does. Medal designs are made from the race&apos;s details (name, place, date and distance), never from your account.</li>
               <li><strong className="text-white">Cloudflare Turnstile</strong>: the sign-in check described under Sign-in check above. It receives your IP address and technical information about your browser or device.</li>
               <li><strong className="text-white">Sentry</strong>: receives the app&apos;s crash reports, as described under Crash Reports, without your name, email address, account ID, IP address or content.</li>
+              <li><strong className="text-white">Apple Push Notification service</strong> and, in the Google Play version of the app, <strong className="text-white">Google Firebase Cloud Messaging</strong>: only if you turn on push notifications. They receive your phone&apos;s push token and each push&apos;s short text, and deliver it to your phone. If you use your own Saker server, pushes go through a Saker Cloud relay that receives only a sealed token, the server&apos;s address and a count, never who you are or what happened; the push reads &ldquo;New activity on your Saker server&rdquo;.</li>
             </List>
             <p><strong className="text-white">Third-party services Saker contacts to provide a feature:</strong></p>
             <List>
               <li><strong className="text-white">Open Food Facts</strong>, a public food database: when you scan a barcode, your device sends the barcode to Open Food Facts; when you search foods by name, our server sends your search text to Open Food Facts on your behalf.</li>
-              <li><strong className="text-white">OpenStreetMap Nominatim</strong>, <strong className="text-white">Apple Weather</strong> and <strong className="text-white">OpenWeatherMap</strong>: to show weather and air quality, your device sends the location text from your profile to Nominatim to find its coordinates. When you are signed in, the app asks Saker&apos;s server for the weather: the server rounds the coordinates to about 1 km and asks Apple Weather (WeatherKit), or OpenWeatherMap as a backup, without your account details or IP address. Saker keeps that weather for the rounded place, not for your account, for up to 6 hours. Air quality, race and event weather (which uses the event&apos;s location), and the weather when Saker&apos;s server can&apos;t be reached, come from OpenWeatherMap directly from your device.</li>
+              <li><strong className="text-white">OpenStreetMap Nominatim</strong>, <strong className="text-white">Apple Weather</strong> and <strong className="text-white">OpenWeatherMap</strong>: to show weather and air quality, your device sends the location text from your profile to Nominatim to find its coordinates (and, if you tap &ldquo;Use my location&rdquo;, your approximate position rounded to about 1 km, to find your city). When you are signed in, the app asks Saker&apos;s server for the weather: the server rounds the coordinates to about 1 km and asks Apple Weather (WeatherKit), or OpenWeatherMap as a backup, without your account details or IP address. Saker keeps that weather for the rounded place, not for your account, for up to 6 hours. Air quality, race and event weather (which uses the event&apos;s location), and the weather when Saker&apos;s server can&apos;t be reached, come from OpenWeatherMap directly from your device.</li>
+              <li><strong className="text-white">OpenFreeMap</strong> (OpenStreetMap map tiles): only while you add a route map to a post. Your device downloads the map for your route&apos;s area, so OpenFreeMap sees your IP address and that area. Saker doesn&apos;t send it your GPS points or account details. People who view the post see only the finished picture and don&apos;t contact OpenFreeMap.</li>
               <li><strong className="text-white">Apple App Store</strong> and <strong className="text-white">Google Play</strong>: if you buy Saker Pro, the store processes the payment and shares the purchase records described under Saker Pro Purchases.</li>
               <li><strong className="text-white">Google ML Kit</strong>: text recognition and barcode scanning run on your device; the images are not sent to Google. ML Kit sends Google information about your device model and operating system, the app&apos;s name and version, an identifier for this installation of the app (which is not meant to identify you), and how the feature performed, for diagnostics and usage analytics. It does not include the images or what was recognized.</li>
             </List>
@@ -457,6 +501,10 @@ const PrivacyPolicy: React.FC = () => {
               <li>share it with anyone except the service providers above (including Anthropic, only when you use Saker Pro&apos;s built-in AI), other users when you publish it in a post, an AI assistant you connect and approve, or the AI provider you choose for the Saker Assistant or for the AI assistant in the app, only in the categories you allow.</li>
             </List>
             <p>
+              Data from Garmin has stricter rules, described under Garmin Connect: it never goes to an AI provider you
+              choose with your own key, to an AI assistant you connect, or to other Saker servers.
+            </p>
+            <p>
               People at Saker do not read your health data unless you ask us to (for example for support), it is
               needed for security, or the law requires it. Saker&apos;s use of information received from Health Connect
               follows the Health Connect Permissions policy, including its Limited Use requirements. HealthKit data is
@@ -466,6 +514,88 @@ const PrivacyPolicy: React.FC = () => {
               You can disconnect at any time in Saker or in the Apple Health or Health Connect settings.
               Disconnecting stops new reads; data already imported stays in your Saker account until you delete it or
               your account.
+            </p>
+          </Section>
+
+          <Section title="Garmin Connect (Optional)">
+            <p>
+              You can connect your Garmin Connect account in the app under{' '}
+              <strong className="text-white">Settings &gt; Health &gt; Garmin</strong>. Garmin Connect works with
+              Saker Cloud accounts only (not with a self-hosted Saker server). You sign in on Garmin&apos;s own page and
+              choose there what Saker may receive. Garmin handles your data on its side under the{' '}
+              <a href="https://www.garmin.com/privacy/connect" className="text-primary hover:underline">
+                Garmin Connect privacy notice
+              </a>
+              .
+            </p>
+            <p><strong className="text-white">What Garmin sends to Saker</strong>, from the day you connect onward:</p>
+            <List>
+              <li>
+                activities you record on your Garmin device: type, name, start time, duration, distance, calories,
+                pace and speed, heart rate, cadence, power, elevation, steps, laps, the GPS route and the device name;
+              </li>
+              <li>
+                daily health summaries: steps, distance, calories, resting heart rate, stress, Body Battery, sleep
+                (duration, stages and score), heart-rate variability, VO2 max and fitness age.
+              </li>
+            </List>
+            <p>
+              <strong className="text-white">What Saker sends to Garmin.</strong> Only if you agree in the app: the
+              planned workouts you choose to send (name, date, steps, targets, sets, reps and weights), so they appear
+              on your Garmin calendar and watch. Don&apos;t send them if you aren&apos;t allowed to upload data to your
+              Garmin Connect account. You can stop at any time with{' '}
+              <strong className="text-white">Stop sending workouts to Garmin</strong> in Settings &gt; Health &gt;
+              Garmin; workouts already sent stay in Garmin Connect until you remove them there.
+            </p>
+            <p>
+              <strong className="text-white">How Saker uses Garmin data.</strong> Only to provide Saker&apos;s features
+              to you: your activity log and activity details (charts, laps and route), checking off planned workouts,
+              your recovery numbers, readiness and weekly report. If you also use Apple Health or Health Connect,
+              Saker keeps one copy of each activity and prefers Garmin&apos;s numbers. Garmin data appears in a post
+              only if you share that post, and only to the people you choose on Saker Cloud. A route map is added to a post
+              only if you turn on <strong className="text-white">Route map</strong> when you share it. By default it hides
+              the start and end of the route (200 m, 500 m or 1 km, your choice); you can switch that off to show the
+              whole route.
+            </p>
+            <p><strong className="text-white">What Saker never does with Garmin data:</strong></p>
+            <List>
+              <li>sell it, rent it, or use it for advertising or marketing;</li>
+              <li>send it to other Saker servers (followers on another server do not receive posts with Garmin data);</li>
+              <li>use it, or anything made from it, to train, test or improve any AI model, or let anyone else do so;</li>
+              <li>give it to the AI provider you choose with your own key (in the app or on saker.fit) or to an AI assistant you connect with Connect AI. Saker&apos;s server leaves Garmin data out of what those can read.</li>
+            </List>
+            <p><strong className="text-white">Who receives or processes Garmin data:</strong></p>
+            <List>
+              <li><strong className="text-white">Supabase</strong> (database, United States, AWS US East, Ohio): stores it in your account.</li>
+              <li><strong className="text-white">Render</strong> (hosts the Saker API at api.saker.fit): receives Garmin&apos;s deliveries and keeps your Garmin sign-in, encrypted.</li>
+              <li><strong className="text-white">Vercel</strong> (hosts saker.fit): passes your activities to you when you view them on the website.</li>
+              <li><strong className="text-white">GitHub</strong> and <strong className="text-white">Cloudflare</strong>: run and store Saker&apos;s backups, which are encrypted before they are stored, with a key only we hold.</li>
+              <li><strong className="text-white">Anthropic</strong>: only if you use Saker Pro&apos;s built-in AI and allow it to read your device health, as described below.</li>
+              <li><strong className="text-white">Garmin</strong>: the planned workouts you choose to send.</li>
+              <li><strong className="text-white">Other Saker users</strong> on Saker Cloud: only what you share in a post, under your privacy settings.</li>
+            </List>
+            <p>
+              <strong className="text-white">AI transparency statement.</strong> Garmin data is processed by AI in
+              only two cases, and only with your explicit consent. (1) <strong className="text-white">Saker Pro&apos;s
+              built-in AI</strong>: when you ask it something, Saker may send the Garmin data the request needs
+              (activities and daily numbers) to Anthropic, which runs the Claude models, but only if you switched on
+              the Device health category when you agreed to the built-in AI. Anthropic does not use this data to train
+              its models, and Saker keeps no prompts or replies, as described under Saker Pro&apos;s Built-In AI.
+              (2) <strong className="text-white">Basic AI on your phone</strong>, where your phone supports it: it
+              runs on your device and nothing is sent anywhere. You can withdraw your consent at any time in{' '}
+              <strong className="text-white">Settings &gt; AI assistant</strong> by switching off Device
+              health or turning the AI off; Saker then stops giving Garmin data to it. No other AI receives Garmin data.
+            </p>
+            <p>
+              <strong className="text-white">Your controls.</strong> You can see your Garmin data in the app and on
+              saker.fit and delete any activity. To correct Garmin data, fix it in Garmin Connect (changes Garmin sends
+              update Saker), or delete it in Saker, or email us and we will correct it. You can disconnect at any time in
+              Settings &gt; Health &gt; Garmin or by removing Saker in Garmin Connect. Disconnecting stops new data and
+              clears your consent to send workouts; data already received stays in your account until you delete it
+              or your account. Deleting your Saker account deletes all Garmin data, your Garmin sign-in and the record
+              of workouts sent. For a copy of your data, email{' '}
+              <a href="mailto:support@saker.fit" className="text-primary hover:underline">support@saker.fit</a> from
+              your account&apos;s email address.
             </p>
           </Section>
 

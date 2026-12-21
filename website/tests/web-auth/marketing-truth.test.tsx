@@ -57,3 +57,14 @@ describe("marketing copy matches what exists", () => {
     expect(blog).not.toMatch(/SAKER PRO|\$49|desktop|local AI|licen[sc]e|subscription/i);
   });
 });
+
+describe("free and pro section", () => {
+  it("keeps tracking free and names only AI as paid, with no price on the page", async () => {
+    const { default: FreeVsPro } = await import("@/components/FreeVsPro");
+    const { container } = render(<FreeVsPro />);
+
+    expect(screen.getByText("Tracking is free. AI is optional.")).toBeInTheDocument();
+    expect(screen.getByText("Built-in AI with nothing to set up")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\$\d/);
+  });
+});

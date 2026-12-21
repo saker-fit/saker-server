@@ -40,6 +40,64 @@ export interface OffTextSearchDeps {
   fetch?: FetchLike;
   userAgent?: string;
   now?: () => number;
+  /**
+   * Saker's own restaurant items (food_cache rows keyed 'rest:...') that
+   * loosely match the query, as rows of public.search_restaurant_foods.
+   * Best effort: a failure or a slow answer only drops these results.
+   */
+  searchRestaurants?(accessToken: string, query: string): Promise<unknown[]>;
+}
+
+const RESTAURANT_TIMEOUT_MS = 3000;
+export const MAX_RESTAURANT_RESULTS = 20;
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
+}
+
+/**
+ * One search_restaurant_foods row in the Open Food Facts product shape the
+ * app already parses: exact per-serving numbers in *_serving, per-100 g
+ * values where the chain publishes a serving weight. Returns null for a row
+ * that is not a restaurant item.
+ */
+export function restaurantProductFromRow(row: unknown): OffSearchProduct | null {
+  if (typeof row !== 'object' || row === null) return null;
+  const r = row as Record<string, unknown>;
+  const code = typeof r.barcode === 'string' ? r.barcode : '';
+  const name = typeof r.name === 'string' ? r.name : '';
+  if (!code.startsWith('rest:') || name === '') return null;
+  const serving = typeof r.serving_nutrition === 'object' && r.serving_nutrition !== null
+    ? r.serving_nutrition as Record<string, unknown>
+    : {};
+  const nutriments: Record<string, number> = {};
+  const put = (key: string, value: unknown) => {
+    const n = finiteNumber(value);
+    if (n !== undefined) nutriments[key] = n;
+  };
+  put('energy-kcal_serving', serving.calories);
+  put('proteins_serving', serving.protein_g);
+  put('carbohydrates_serving', serving.carbs_g);
+  put('fat_serving', serving.fat_g);
+  put('fiber_serving', serving.fiber_g);
+  put('sugars_serving', serving.sugar_g);
+  put('energy-kcal_100g', r.calories_100g);
+  put('proteins_100g', r.protein_100g);
+  put('carbohydrates_100g', r.carbs_100g);
+  put('fat_100g', r.fat_100g);
+  put('fiber_100g', r.fiber_100g);
+  put('sugars_100g', r.sugar_100g);
+  put('sodium_100g', r.sodium_100g);
+  return {
+    code,
+    product_name: name,
+    brands: typeof r.brand === 'string' ? r.brand : undefined,
+    nutriments,
+    serving_size: typeof r.serving_description === 'string' ? r.serving_description : '1 serving',
+    categories_tags: [],
+  };
 }
 
 /**
@@ -165,6 +223,32 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
     });
   }
 
+  /** Never rejects: restaurant results are an extra, not a dependency. */
+  async function searchRestaurantProducts(
+    accessToken: string,
+    query: string,
+  ): Promise<OffSearchProduct[]> {
+    if (!deps.searchRestaurants) return [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const rows = await Promise.race([
+        deps.searchRestaurants(accessToken, query),
+        new Promise<unknown[]>((resolve) => {
+          timer = setTimeout(() => resolve([]), RESTAURANT_TIMEOUT_MS);
+        }),
+      ]);
+      if (!Array.isArray(rows)) return [];
+      return rows
+        .map(restaurantProductFromRow)
+        .filter((product): product is OffSearchProduct => product !== null)
+        .slice(0, MAX_RESTAURANT_RESULTS);
+    } catch (_) {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   return withCors(async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') {
       return jsonResponse(405, { error: 'method_not_allowed' });
@@ -215,6 +299,8 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
       page: '1',
     });
 
+    const restaurants = searchRestaurantProducts(token!, query);
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), OFF_TIMEOUT_MS);
 
@@ -230,6 +316,8 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
 
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
+        const own = await restaurants;
+        if (own.length > 0) return jsonResponse(200, { products: own });
         const status = response.status === 429 ? 429 : 502;
         return jsonResponse(status, {
           error: response.status === 429 ? 'rate_limited' : 'off_unavailable',
@@ -244,9 +332,16 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
         ? data.hits
         : [];
 
-      return jsonResponse(200, { products: normalizeProducts(rawProducts) });
+      const own = await restaurants;
+      const ownCodes = new Set(own.map((product) => product.code));
+      const off = normalizeProducts(rawProducts).filter(
+        (product) => !ownCodes.has(product.code),
+      );
+      return jsonResponse(200, { products: [...own, ...off] });
     } catch (_) {
       // Upstream exception text (host names, TLS details) stays here.
+      const own = await restaurants;
+      if (own.length > 0) return jsonResponse(200, { products: own });
       return jsonResponse(502, { error: 'off_unavailable' });
     } finally {
       clearTimeout(timeout);

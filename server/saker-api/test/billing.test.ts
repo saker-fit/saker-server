@@ -1913,3 +1913,71 @@ void test('the webhook makes the stand-in account for a self-hosted purchase', a
   assert.equal(await h.store.hasPro(selfHostStandIn), true);
   await h.app.close();
 });
+
+void test('family-shared Pro is read from RevenueCat and recorded after a fresh write', async () => {
+  const now = Date.now();
+  const bought = subscriberReply(now, { expires: now + day }) as {
+    subscriber: { subscriptions: Record<string, Record<string, unknown>> };
+  };
+  const product = Object.keys(bought.subscriber.subscriptions)[0] ?? '';
+  const shared = {
+    ...bought,
+    subscriber: {
+      ...bought.subscriber,
+      subscriptions: {
+        [product]: {
+          ...bought.subscriber.subscriptions[product],
+          ownership_type: 'FAMILY_SHARED',
+        },
+      },
+    },
+  };
+  assert.equal(subscriberSnapshot(bought, false).familyShared, false);
+  assert.equal(subscriberSnapshot(shared, false).familyShared, true);
+  assert.equal(subscriberSnapshot(shared, false).active, true);
+
+  const calls: string[] = [];
+  let status = 'applied';
+  const db = {
+    query: (text: string, values: unknown[]) => {
+      calls.push(`${text} ${JSON.stringify(values.slice(0, 2))}`);
+      if (text.includes('billing_apply_entitlement'))
+        return Promise.resolve({ rows: [{ result: { status } }] });
+      return Promise.resolve({ rows: [{ result: { status: 'recorded' } }] });
+    },
+  };
+  const write: EntitlementWrite = {
+    userId: opaqueOwner,
+    eventId: 'E1',
+    eventType: 'RENEWAL',
+    sourceEventAt: new Date(),
+    active: true,
+    expiresAt: null,
+    graceUntil: null,
+    periodType: 'normal',
+    store: 'app_store',
+    productId: null,
+    originalTransactionRef: null,
+    familyShared: true,
+  };
+  const store = new PgBillingStore(db, true, false, false, true);
+  assert.equal(await store.apply(write), 'applied');
+  assert.equal(calls.length, 2);
+  assert.match(
+    calls[1] ?? '',
+    /billing_set_family_shared\(\$1::text,\$2\).*\["rc_[0-9a-f]{32}",true\]/,
+  );
+
+  // A stale or repeated delivery does not touch it.
+  calls.length = 0;
+  status = 'stale';
+  assert.equal(await store.apply(write), 'stale');
+  assert.equal(calls.length, 1);
+
+  // Before the migration nothing extra is called.
+  calls.length = 0;
+  status = 'applied';
+  const before = new PgBillingStore(db, true, false, false, false);
+  assert.equal(await before.apply(write), 'applied');
+  assert.equal(calls.length, 1);
+});

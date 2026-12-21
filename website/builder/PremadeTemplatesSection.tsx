@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { reportDiagnostic } from '../lib/security/diagnostics.ts';
 import { Zap, Dumbbell, Wind, Calendar, Clock, ChevronRight, Plus, type LucideIcon } from 'lucide-react';
-import { PREMADE_TEMPLATES, type PremadeTemplate } from './premadeTemplates';
+import { PREMADE_TEMPLATES, type PremadeTemplate, type PremadeTemplateCategory } from './premadeTemplates';
 import { useBuilderStore } from './store';
 import { supabase } from './supabaseClient';
 import { buildPremadeOfficialSelections } from './premadeStrengthResolution';
@@ -112,6 +112,15 @@ const TemplateCard: React.FC<{ template: PremadeTemplate; onLoad: (t: PremadeTem
 
 /* ─── Premade Templates Section ────────────────────────────────── */
 
+const CATEGORY_FILTERS: { id: PremadeTemplateCategory | 'all'; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'running', label: 'Running' },
+    { id: 'strength', label: 'Strength' },
+    { id: 'hybrid', label: 'Hybrid' },
+    { id: 'cycling', label: 'Cycling' },
+    { id: 'general', label: 'Fat loss & busy weeks' },
+];
+
 interface PremadeTemplatesSectionProps {
     startupLoadState?: 'idle' | 'loading' | 'loaded' | 'failed';
     startupLoadMessage?: string | null;
@@ -127,6 +136,10 @@ const PremadeTemplatesSection: React.FC<PremadeTemplatesSectionProps> = ({
     const setExerciseSelections = useBuilderStore((s) => s.setExerciseSelections);
     const sessions = useBuilderStore((s) => s.sessions);
     const name = useBuilderStore((s) => s.name);
+    const [category, setCategory] = useState<PremadeTemplateCategory | 'all'>('all');
+    const visibleTemplates = category === 'all'
+        ? PREMADE_TEMPLATES
+        : PREMADE_TEMPLATES.filter((template) => template.category === category);
 
     // Hide once a plan is loaded or blank plan was started
     if (sessions.length > 0 || name !== '') return null;
@@ -226,13 +239,32 @@ const PremadeTemplatesSection: React.FC<PremadeTemplatesSectionProps> = ({
                         Load a Saker Baseline Protocol
                     </h2>
                     <p className="text-sm font-builder text-builder-muted max-w-lg mx-auto">
-                        Choose a proven template to load into the builder. Customize it, export as .saker, or send directly to your device.
+                        Pick a starter plan, make it yours, then send it to the Saker app or export a copy. All free.
                     </p>
                 </div>
 
+                {/* Filters */}
+                <div className="mb-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter starter plans">
+                    {CATEGORY_FILTERS.map((filter) => (
+                        <button
+                            key={filter.id}
+                            type="button"
+                            aria-pressed={category === filter.id}
+                            onClick={() => setCategory(filter.id)}
+                            className={`min-h-9 rounded-full border px-3.5 text-xs font-builder font-semibold transition-colors pointer-coarse:min-h-11 ${
+                                category === filter.id
+                                    ? 'border-builder-accent bg-builder-accent/15 text-builder-text'
+                                    : 'border-builder-border text-builder-muted hover:border-builder-muted/50 hover:text-builder-text'
+                            }`}
+                        >
+                            {filter.label}
+                        </button>
+                    ))}
+                </div>
+
                 {/* Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-                    {PREMADE_TEMPLATES.map((tpl) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+                    {visibleTemplates.map((tpl) => (
                         <TemplateCard key={tpl.id} template={tpl} onLoad={handleLoad} />
                     ))}
                 </div>

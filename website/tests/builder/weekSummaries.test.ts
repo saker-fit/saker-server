@@ -336,3 +336,77 @@ test('buildWeekSummaries warns when a week is missing nutrition between nutritio
     summaries[1].warnings.some((warning) => warning.message === 'Nutrition targets missing this week.'),
   );
 });
+
+test('buildWeekSummaries counts muscle groups by name for rows without a catalog match', () => {
+  const summaries = buildWeekSummaries({
+    weekCount: 1,
+    sessions: [
+      session({
+        id: 'full-body-guest',
+        date: '1',
+        type: 'strength',
+        protocol: [
+          'Back Squat — Base — Barbell: 5, 5, 5 [Rest: 120s]',
+          'Bench Press — Base — Supine — Neutral — Dumbbell: 8, 8, 8 [Rest: 90s]',
+          'Barbell Row — Base — Barbell: 8, 8, 8 [Rest: 90s]',
+          'Plank — Base — Prone — Bodyweight: 30s, 30s [Rest: 60s]',
+        ].join('\n'),
+      }),
+    ],
+  });
+
+  assert.equal(summaries[0].distribution.legs, 3);
+  assert.equal(summaries[0].distribution.push, 3);
+  assert.equal(summaries[0].distribution.pull, 3);
+  assert.equal(summaries[0].distribution.core, 2);
+});
+
+test('buildWeekSummaries allows three hard days in a row but flags four', () => {
+  const hardDays = (count: number) => Array.from({ length: count }, (_, index) => session({
+    id: `streak-${count}-${index + 1}`,
+    date: String(index + 1),
+    type: 'Strength: Push',
+    exercise: `Lift ${index + 1}`,
+    duration: 45,
+    protocol: 'Bench Press: 5, 5, 5 [Rest: 90s]',
+  }));
+
+  const three = buildWeekSummaries({ weekCount: 1, sessions: hardDays(3) });
+  const four = buildWeekSummaries({ weekCount: 1, sessions: hardDays(4) });
+
+  assert.ok(!three[0].warnings.some((warning) => warning.message === 'Too many hard days in a row.'));
+  assert.ok(four[0].warnings.some((warning) => warning.message === 'Too many hard days in a row.'));
+});
+
+test('starter plans do not trip their own week warnings', async () => {
+  const { PREMADE_TEMPLATES } = await import('../../builder/premadeTemplates.ts');
+  // Tactical PPL's 8-day cycle lands an extra lifting day in week 5 by design.
+  for (const template of PREMADE_TEMPLATES.filter((entry) => entry.id !== 'tactical-ppl')) {
+    const plan = template.build();
+    const summaries = buildWeekSummaries({
+      weekCount: template.weeks,
+      sessions: plan.sessions.map((entry, index) => ({ ...entry, id: `${template.id}-${index + 1}` })),
+    });
+    const warnings = summaries.flatMap((summary) => summary.warnings.map((warning) => `week ${summary.weekNum}: ${warning.message}`));
+    assert.deepEqual(warnings, [], `${template.id}: ${warnings.join('; ')}`);
+  }
+});
+
+test('a deload week does not make the next week look like a jump', () => {
+  const lifts = (week: number, count: number, phase: string) => Array.from({ length: count }, (_, index) => session({
+    id: `w${week}-${index}`,
+    date: String((week - 1) * 7 + index * 2 + 1),
+    phase,
+    type: 'Strength: Push',
+    duration: 60,
+    protocol: 'Bench Press: 5, 5, 5, 5, 5 [Rest: 90s]',
+  }));
+
+  const summaries = buildWeekSummaries({
+    weekCount: 3,
+    sessions: [...lifts(1, 3, 'Build'), ...lifts(2, 1, 'Deload'), ...lifts(3, 3, 'Build')],
+  });
+
+  assert.ok(!summaries[2].warnings.some((warning) => warning.key.startsWith('strength-jump')));
+  assert.equal(summaries[2].deltas.strengthSets, 10);
+});

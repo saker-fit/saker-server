@@ -1,7 +1,8 @@
 import { useDialogFocus } from '@/components/ui/use-dialog-focus';
 import React, { useMemo, useState, useRef, useCallback, useEffect, useId, useLayoutEffect } from 'react';
 import { Bot, Sparkles, Download, Upload, Smartphone, LogIn, LogOut, X, AlertCircle, FileUp, ClipboardPaste, RefreshCw, Settings, Search, Check, CheckCircle2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useBuilderStore } from './store';
+import { useBuilderStore, markPendingGuestSend, hasPendingGuestSend, clearPendingGuestSend } from './store';
+import { buildCreateAccountUrl } from '@/lib/auth/redirect';
 import { useAuth } from './useAuth';
 import type { LoadedPlanFromSupabaseResult } from './loadFromDevice';
 import { loadDevicePlanIntoBuilder } from './devicePlanImport';
@@ -116,6 +117,64 @@ const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
 
                 <p className="mt-4 text-xs text-builder-muted text-center font-builder">
                     Use the same account as your Saker mobile app.
+                </p>
+            </div>
+        </div>
+    );
+};
+
+/* ─── Guest Send Modal ─────────────────────────────────────────── */
+
+/** Shown to a signed-out visitor who presses Send to Device. */
+const GuestSendModal: React.FC<{
+    open: boolean;
+    onClose: () => void;
+    onSignIn: () => void;
+    signInAvailable: boolean;
+}> = ({ open, onClose, onSignIn, signInAvailable }) => {
+    const panelRef=useRef<HTMLDivElement>(null);
+    const dialogId=useId();
+    useDialogFocus(open,panelRef,onClose,false);
+    if (!open) return null;
+
+    return (
+        <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
+            <div
+                ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={dialogId} tabIndex={-1}
+                className="saker-product-dialog max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain p-6"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex items-center justify-between mb-4">
+                    <h3 id={dialogId} className="text-lg font-builder font-semibold text-builder-text">Send to your phone</h3>
+                    <button onClick={onClose} className="rounded-lg p-2 text-builder-muted transition-colors hover:bg-white/5 hover:text-builder-text" aria-label="Close send to phone">
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                <p className="text-sm text-builder-muted font-builder">
+                    Plans go to the Saker app through your free Saker account. Sign in or create one, then pick a start date.
+                    Your plan stays right here while you do.
+                </p>
+                <div className="mt-5 flex flex-col gap-2">
+                    <a
+                        href={buildCreateAccountUrl('/builder')}
+                        onClick={() => markPendingGuestSend()}
+                        className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-builder-accent px-4 text-sm font-builder font-semibold text-white transition-colors hover:bg-builder-accent-hover"
+                    >
+                        <Smartphone className="w-4 h-4" />
+                        <span>Create a free account</span>
+                    </a>
+                    <button
+                        type="button"
+                        disabled={!signInAvailable}
+                        onClick={() => { markPendingGuestSend(); onSignIn(); }}
+                        className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-builder-border px-4 text-sm font-builder font-semibold text-builder-text transition-colors hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <LogIn className="w-4 h-4" />
+                        <span>I already have an account</span>
+                    </button>
+                </div>
+                <p className="mt-4 text-xs text-builder-muted text-center font-builder">
+                    No account needed to keep building. Export saves a copy as a file.
                 </p>
             </div>
         </div>
@@ -828,6 +887,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
     const [toasts, setToasts] = useState<ToastMessage[]>([]);
     const [authModalOpen, setAuthModalOpen] = useState(false);
     const [sendModalOpen, setSendModalOpen] = useState(false);
+    const [guestSendModalOpen, setGuestSendModalOpen] = useState(false);
     const [loadedPlanChoiceModalOpen, setLoadedPlanChoiceModalOpen] = useState(false);
     const [importModalOpen, setImportModalOpen] = useState(false);
     const [settingsModalOpen, setSettingsModalOpen] = useState(false);
@@ -1261,6 +1321,15 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
         }
     }, [addToast, collectCurrentPlanIssues, loadedDeviceProgramId, showPlanIssuesOrToast, user]);
 
+    // A guest who pressed Send to Device and then signed in picks up where they left off.
+    useEffect(() => {
+        if (authLoading || !user || !hasPendingGuestSend()) return;
+        clearPendingGuestSend();
+        // After this render, so the restored draft is in place before the plan check runs.
+        const timer = window.setTimeout(() => void handleSendButtonClick(), 0);
+        return () => window.clearTimeout(timer);
+    }, [authLoading, handleSendButtonClick, user]);
+
     const handleSendAsNewPlan = useCallback(() => {
         setLoadedPlanChoiceModalOpen(false);
         setSendModalOpen(true);
@@ -1473,6 +1542,19 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                                     </>
                                 ) : null}
 
+                                {!authLoading && !user ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setGuestSendModalOpen(true)}
+                                        aria-label="Send to Device"
+                                        className="builder-plan-action builder-plan-action-send"
+                                        title="Sign in to send this plan to the Saker app"
+                                    >
+                                        <Smartphone />
+                                        <span>Send to Device</span>
+                                    </button>
+                                ) : null}
+
                                 {!authLoading && user ? (
                                     <button
                                         type="button"
@@ -1612,6 +1694,12 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
 
             {/* Auth Modal */}
             <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+            <GuestSendModal
+                open={guestSendModalOpen}
+                onClose={() => setGuestSendModalOpen(false)}
+                signInAvailable={isConfigured}
+                onSignIn={() => { setGuestSendModalOpen(false); setAuthModalOpen(true); }}
+            />
 
             {/* Import Modal */}
             <ImportModal

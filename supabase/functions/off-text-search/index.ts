@@ -17,6 +17,21 @@ const authClient = SUPABASE_URL && SUPABASE_ANON_KEY
 Deno.serve(
   createOffTextSearchHandler({
     userAgent: Deno.env.get('OFF_USER_AGENT')?.trim() || undefined,
+    async searchRestaurants(accessToken, query) {
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return [];
+      // The caller's own token, so the read runs as that signed-in user
+      // under the same row level security as the app's direct food search.
+      const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      });
+      const { data, error } = await client.rpc('search_restaurant_foods', { p_query: query });
+      if (error) {
+        console.log(JSON.stringify({ event: 'off_text_search_restaurants_failed', code: error.code }));
+        return [];
+      }
+      return Array.isArray(data) ? data : [];
+    },
     async authenticate(accessToken) {
       if (!authClient) {
         // Not configured is an outage, not a refusal: throw so the handler

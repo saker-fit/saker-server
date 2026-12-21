@@ -200,12 +200,27 @@ seven days.
 
 - **Expected to work the same** (it is the same database and app code as
   Saker Cloud, but it has not been checked screen by screen yet): accounts, workouts, routines, the exercise library,
-  planner, nutrition and food logging, weight, water, fasting, recovery,
-  health imports, photos, and the social feed between people on your server.
+  planner, nutrition and food logging (including restaurant chain items),
+  weight, water, fasting, recovery, health imports, photos, profiles (with
+  "PRs (12 mo)" and Compare badges), monthly challenges, clubs, Year in
+  Review, share images, and the social feed between people on your server.
+- **Route maps on posts:** drawn on the phone. Map tiles come from
+  OpenFreeMap, straight to the phone; your server stores only the finished
+  picture.
+- **Basic AI on the phone** (Apple Intelligence or Gemini Nano, where the
+  phone has it) works the same, because it never uses a server.
 - **AI:** included for everyone when you set a key. Without a key, people can
   still enter their own key in the app's AI settings.
-- **Race list and medals:** the US race list and the medals already drawn
-  for it are included. New medal art is not drawn on a self-hosted server.
+- **Race list and medals:** the public kit starts with an empty race list,
+  because the race data Saker Cloud uses cannot be passed on. People can
+  still add their own races to Event Passport. New medal art is not drawn
+  on a self-hosted server.
+- **Garmin Connect:** Saker Cloud only. Garmin's terms allow it only on
+  servers that Saker runs, so the app hides it on your server. Garmin data
+  from Saker Cloud is never sent to other servers either: posts that carry
+  it are not shared across servers, and it is left out of club totals and
+  leaderboards that other servers see. Activities that reach Apple Health
+  or Health Connect (from any watch) still come in through those.
 - **Weather:** the app uses Saker Cloud's weather by default. People can
   choose another source in **Settings > Weather settings**: Apple Weather,
   Open-Meteo (free, no key), OpenWeatherMap with their own key, a custom

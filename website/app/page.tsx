@@ -2,6 +2,7 @@ import AppBenefits from "@/components/AppBenefits";
 import BuilderSpotlight from "@/components/BuilderSpotlight";
 import Ecosystem from "@/components/Ecosystem";
 import FinalCTA from "@/components/FinalCTA";
+import FreeVsPro from "@/components/FreeVsPro";
 import Footer from "@/components/Footer";
 import Hero from "@/components/Hero";
 import Showcase from "@/components/Showcase";
@@ -16,6 +17,7 @@ export default function HomePage() {
         <AppBenefits />
         <BuilderSpotlight />
         <Ecosystem />
+        <FreeVsPro />
         <Showcase />
         <FinalCTA />
       </main>

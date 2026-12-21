@@ -43,6 +43,11 @@ import {
 import { registerChangeRoutes } from './changes.js';
 import { registerWeatherRoutes, type WeatherProxyRuntime } from './weather.js';
 import { registerBillingRoutes, type BillingRuntime } from './billing.js';
+import {
+  garminDaysLookup,
+  registerGarminRoutes,
+  type GarminRuntime,
+} from './garmin.js';
 import { registerHostedAiRoutes, type HostedAiRuntime } from './hosted-ai.js';
 import { authenticateRequest, authenticatedRateKey } from './request-auth.js';
 import type { ConnectStore } from './connect-store.js';
@@ -147,6 +152,8 @@ export interface BuildAppOptions {
   readonly clubFederationOrigin?: string;
   /** ADR-0009: present only when SAKER_BILLING_ENABLED=true; otherwise the webhook is 404. */
   readonly billing?: BillingRuntime;
+  /** Garmin Connect (SAKER_GARMIN_ENABLED); Saker Cloud only. */
+  readonly garmin?: GarminRuntime;
   /** ADR-0009: present only when SAKER_HOSTED_AI_ENABLED=true; otherwise /v1/ai/* is 404. */
   readonly hostedAi?: HostedAiRuntime;
 }
@@ -1161,7 +1168,12 @@ export async function buildApp(
     },
   );
 
-  registerSemanticRoutes(app, options);
+  registerSemanticRoutes(app, {
+    ...options,
+    ...(options.garmin === undefined
+      ? {}
+      : { garminDays: garminDaysLookup(options.garmin) }),
+  });
   registerProgressionRoutes(app, options);
   registerConnectRoutes(app, options);
   registerChangeRoutes(app, options);
@@ -1179,6 +1191,9 @@ export async function buildApp(
   }
   if (options.billing !== undefined) {
     registerBillingRoutes(app, options.billing, options.authVerifier);
+  }
+  if (options.garmin !== undefined) {
+    registerGarminRoutes(app, options.garmin, options.authVerifier);
   }
   if (options.hostedAi !== undefined) {
     registerHostedAiRoutes(app, {
