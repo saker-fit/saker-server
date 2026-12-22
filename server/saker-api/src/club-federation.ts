@@ -47,6 +47,7 @@ export const clubViewerOperations = [
   'club',
   'posts',
   'members',
+  'expedition',
   'create_post',
   'delete_post',
   'set_membership',

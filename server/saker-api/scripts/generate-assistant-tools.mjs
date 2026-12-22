@@ -23,7 +23,11 @@ export type AssistantTool = AssistantToolSpec['tools'][number];
 export type AssistantToolName = AssistantTool['name'];
 export type AssistantToolKind = AssistantTool['kind'];
 export type AssistantChangeDomain = keyof AssistantToolSpec['changeDomains'];
-export type AssistantSurface = 'mcp' | 'chat';
+/**
+ * Tools on the "app" surface read through the Saker app itself, so only its chat offers them:
+ * the website chat and MCP have no way to run them.
+ */
+export type AssistantSurface = 'mcp' | 'chat' | 'app';
 
 /** Tools offered on a surface. Chat models never receive apply tools. */
 export function assistantToolsFor(

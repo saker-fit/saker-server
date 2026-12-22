@@ -1,0 +1,59 @@
+{
+  "entity": {
+    "sensor": {
+      "calories": {
+        "default": "mdi:food-apple"
+      },
+      "calorie_target": {
+        "default": "mdi:target"
+      },
+      "calories_left": {
+        "default": "mdi:scale-balance"
+      },
+      "protein": {
+        "default": "mdi:food-steak"
+      },
+      "protein_target": {
+        "default": "mdi:target"
+      },
+      "carbs": {
+        "default": "mdi:bread-slice"
+      },
+      "fat": {
+        "default": "mdi:peanut"
+      },
+      "water": {
+        "default": "mdi:cup-water"
+      },
+      "steps": {
+        "default": "mdi:shoe-print"
+      },
+      "sessions_this_week": {
+        "default": "mdi:calendar-check"
+      },
+      "training_time_this_week": {
+        "default": "mdi:timer-outline"
+      },
+      "week_streak": {
+        "default": "mdi:fire"
+      },
+      "last_workout": {
+        "default": "mdi:dumbbell"
+      },
+      "next_workout": {
+        "default": "mdi:calendar-arrow-right"
+      },
+      "fasting_since": {
+        "default": "mdi:timer-sand"
+      }
+    },
+    "binary_sensor": {
+      "trained_today": {
+        "default": "mdi:arm-flex"
+      },
+      "fasting": {
+        "default": "mdi:timer-sand"
+      }
+    }
+  }
+}

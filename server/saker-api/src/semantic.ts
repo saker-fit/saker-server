@@ -140,14 +140,58 @@ export function garminFieldsForDay(day: Record<string, unknown>): Set<string> {
   return fields;
 }
 
+/** Numbers Garmin filled into activities typed by hand, by activity id. */
+export type GarminFilledLookup = (
+  userId: string,
+  activityIds: string[],
+) => Promise<Map<string, Set<string>>>;
+const garminFilledFields = [
+  'distance_m',
+  'calories',
+  'avg_hr',
+  'max_hr',
+] as const;
+
+async function activitiesWithoutGarmin(
+  userId: string,
+  items: unknown[],
+  lookup: GarminFilledLookup | undefined,
+): Promise<unknown[]> {
+  const rows = items
+    .map((item) => record(item))
+    .filter((row) => row.source !== 'garmin');
+  const manual = rows.filter((row) => row.source === 'manual');
+  if (lookup === undefined || manual.length === 0) return rows;
+  let filled: Map<string, Set<string>> | null;
+  try {
+    filled = await lookup(
+      userId,
+      manual.map((row) => String(row.id)),
+    );
+  } catch {
+    filled = null; // Unknown: blank every number rather than risk sending Garmin data.
+  }
+  return rows.map((row) => {
+    if (row.source !== 'manual') return row;
+    const fields =
+      filled === null
+        ? garminFilledFields
+        : (filled.get(String(row.id)) ?? new Set<string>());
+    const copy = { ...row };
+    for (const field of fields) copy[field] = null;
+    return copy;
+  });
+}
+
 async function withoutGarmin(
   resource: SemanticResource,
   userId: string,
   items: unknown[],
   lookup: GarminDaysLookup | undefined,
+  filledLookup: GarminFilledLookup | undefined,
 ): Promise<unknown[]> {
   if (resource === 'health_activities')
-    return items.filter((item) => record(item).source !== 'garmin');
+    return activitiesWithoutGarmin(userId, items, filledLookup);
   // Without Garmin set up on this server there are no Garmin numbers to remove.
   if (lookup === undefined || items.length === 0) return items;
   const dates = items
@@ -355,6 +399,7 @@ export function registerSemanticRoutes(
     authVerifier: AuthVerifier;
     semanticStore?: SemanticStore;
     garminDays?: GarminDaysLookup;
+    garminFilled?: GarminFilledLookup;
   },
 ): void {
   const auth = async (
@@ -484,6 +529,7 @@ export function registerSemanticRoutes(
                       principal.subject,
                       decoded,
                       options.garminDays,
+                      options.garminFilled,
                     )
                   : decoded,
               has_more: body.has_more,

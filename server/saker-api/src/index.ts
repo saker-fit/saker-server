@@ -21,6 +21,11 @@ import { loadConfig } from './config.js';
 import { createConfiguredSyncStore } from './runtime-store.js';
 import { DelegatingAuthVerifier } from './delegation.js';
 import { SemanticConnectStore } from './connect-store.js';
+import {
+  createPgPersonalKeyStore,
+  personalKeysWanted,
+  type PgPersonalKeyStore,
+} from './personal-keys.js';
 import { createDelegatedExecutor } from './connect-runtime.js';
 import {
   FdcBrandedClient,
@@ -215,7 +220,7 @@ const hostedAiSettings = loadHostedAiSettings(process.env);
 let hostedAiClose: (() => Promise<void>) | undefined;
 let hostedAi: HostedAiRuntime | undefined;
 if (hostedAiSettings.enabled && hostedAiSettings.operatorKey === true) {
-  // A self-hosted server paying Anthropic with its operator's own key: no billing, no
+  // A self-hosted server with its operator's own Anthropic key or own model: no billing, no
   // ledger database, and the daily budget is counted in memory.
   hostedAi = createHostedAiRuntime(
     hostedAiSettings,
@@ -237,6 +242,24 @@ if (hostedAiSettings.enabled && hostedAiSettings.operatorKey === true) {
     opened.store,
     (input, init) => globalThis.fetch(input, init),
   );
+}
+// Personal access keys: on wherever the restricted database is set up. A database without
+// migration 20261223110000 leaves the API up without personal_keys_v1.
+let personalKeysClose: (() => Promise<void>) | undefined;
+let personalKeys: PgPersonalKeyStore | undefined;
+if (personalKeysWanted(process.env)) {
+  try {
+    const opened = await createPgPersonalKeyStore(
+      process.env.SAKER_SEMANTIC_DATABASE_URL,
+      config.authIssuer,
+    );
+    personalKeysClose = opened.close;
+    personalKeys = opened.store;
+  } catch {
+    process.stderr.write(
+      'Personal keys unavailable; personal_keys_v1 is off.\n',
+    );
+  }
 }
 const rpc =
   config.syncStore.kind === 'supabase_postgrest'
@@ -278,6 +301,7 @@ const app = await buildApp({
   ...(localPrivateSync === undefined ? {} : { localPrivateSync }),
   ...(publicationStore === undefined ? {} : { publicationStore }),
   ...(foodCatalog === undefined ? {} : { foodCatalog }),
+  ...(personalKeys === undefined ? {} : { personalKeys }),
   ...(weather === undefined ? {} : { weather }),
   ...(billing === undefined ? {} : { billing }),
   ...(garmin === undefined ? {} : { garmin }),
@@ -362,6 +386,7 @@ app.addHook('onClose', async () => {
   await billingClose?.();
   await garminClose?.();
   await hostedAiClose?.();
+  await personalKeysClose?.();
 });
 
 app.addHook('onClose', async () => {

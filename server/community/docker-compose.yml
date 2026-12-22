@@ -264,6 +264,11 @@ services:
       SAKER_OPERATOR_AI_ENABLED: ${SAKER_OPERATOR_AI_ENABLED:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SAKER_AI_DAILY_BUDGET_USD: ${SAKER_AI_DAILY_BUDGET_USD:-5}
+      # Or AI from a model the operator runs, such as Ollama (README). Set
+      # with SAKER_OPERATOR_AI_ENABLED; it takes the place of the key above.
+      SAKER_LOCAL_AI_URL: ${SAKER_LOCAL_AI_URL:-}
+      SAKER_LOCAL_AI_MODEL: ${SAKER_LOCAL_AI_MODEL:-}
+      SAKER_LOCAL_AI_KEY: ${SAKER_LOCAL_AI_KEY:-}
       # Following people on other Saker servers. This container reaches the
       # federation functions in this server's own database as a restricted
       # database role that can run those functions and read no table.
@@ -273,6 +278,8 @@ services:
       SAKER_SEMANTIC_DATABASE_URL: postgres://saker_semantic:${SAKER_API_DB_PASSWORD}@db:5432/postgres
       SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE: ${SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE:-false}
       SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS: ${SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS:-30}
+      # Personal access keys: people's own tools may read their daily summary.
+      SAKER_PERSONAL_KEYS_ENABLED: ${SAKER_PERSONAL_KEYS_ENABLED:-true}
       SAKER_WEATHER_PROXY_ENABLED: ${SAKER_WEATHER_PROXY_ENABLED:-false}
       # Tells the app this server also serves the website (start.sh sets it).
       SAKER_WEBSITE_ENABLED: ${SAKER_WEBSITE_ENABLED:-false}
@@ -321,6 +328,9 @@ services:
     # shares this network namespace.
     extra_hosts:
       - "${SAKER_LOOPBACK_HOST:-${SAKER_DOMAIN}}:127.0.0.1"
+      # The computer itself, for a model server that runs on it. The API
+      # shares this container's network.
+      - "host.docker.internal:host-gateway"
     environment:
       SAKER_SITE_ADDRESS: ${SAKER_SITE_ADDRESS}
     volumes:

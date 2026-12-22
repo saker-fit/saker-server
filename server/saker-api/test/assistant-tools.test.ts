@@ -42,6 +42,15 @@ void test('chat surfaces never receive apply tools; MCP keeps them', () => {
   );
 });
 
+void test('tools the phone app answers itself stay off chat and MCP', () => {
+  const app = assistantToolsFor('app');
+  assert.ok(app.some((tool) => tool.name === 'get_activity_details'));
+  for (const tool of app) {
+    assert.deepEqual(tool.surfaces, ['app'], tool.name);
+    assert.equal(tool.kind, 'read', tool.name);
+  }
+});
+
 void test('every tool input resolves to a closed object schema', () => {
   for (const tool of assistantToolSpec.tools) {
     const schema = assistantToolInputSchema(tool);

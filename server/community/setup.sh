@@ -194,7 +194,7 @@ fi
 echo
 echo "AI is optional. With your own Anthropic API key, everyone on this server gets Saker's built-in AI."
 echo "The key stays on this server and is never sent to the app. You pay Anthropic for the usage."
-ask_secret ANTHROPIC_API_KEY "Anthropic API key (leave empty for no AI)"
+ask_secret ANTHROPIC_API_KEY "Anthropic API key (leave empty for none)"
 SAKER_OPERATOR_AI_ENABLED=false
 SAKER_AI_DAILY_BUDGET_USD="${SAKER_AI_DAILY_BUDGET_USD:-}"
 if [[ -n "$ANTHROPIC_API_KEY" ]]; then
@@ -208,7 +208,23 @@ if [[ -n "$ANTHROPIC_API_KEY" ]]; then
     exit 1
   fi
   SAKER_OPERATOR_AI_ENABLED=true
+else
+  # AI from a model the operator runs, such as Ollama (README).
+  ask SAKER_LOCAL_AI_URL "Address of your own AI model server, such as http://host.docker.internal:11434 (leave empty for no AI)"
+  if [[ -n "$SAKER_LOCAL_AI_URL" ]]; then
+    if [[ ! "$SAKER_LOCAL_AI_URL" =~ ^https?://[A-Za-z0-9._:/-]+$ ]]; then
+      echo "The address must start with http:// or https://." >&2
+      exit 1
+    fi
+    ask SAKER_LOCAL_AI_MODEL "Name of the model on it" "qwen3:14b"
+    if [[ ! "$SAKER_LOCAL_AI_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]]; then
+      echo "That is not the name of a model." >&2
+      exit 1
+    fi
+    SAKER_OPERATOR_AI_ENABLED=true
+  fi
 fi
+SAKER_LOCAL_AI_URL="${SAKER_LOCAL_AI_URL:-}"; SAKER_LOCAL_AI_MODEL="${SAKER_LOCAL_AI_MODEL:-}"
 SAKER_AI_DAILY_BUDGET_USD="${SAKER_AI_DAILY_BUDGET_USD:-5}"
 
 echo
@@ -333,6 +349,9 @@ SMTP_SENDER="${SMTP_SENDER:-noreply@example.invalid}"
 SAKER_OPERATOR_AI_ENABLED="$SAKER_OPERATOR_AI_ENABLED"
 ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
 SAKER_AI_DAILY_BUDGET_USD="$SAKER_AI_DAILY_BUDGET_USD"
+# Or AI from your own model server, such as Ollama; used instead of the key.
+SAKER_LOCAL_AI_URL="$SAKER_LOCAL_AI_URL"
+SAKER_LOCAL_AI_MODEL="$SAKER_LOCAL_AI_MODEL"
 SAKER_WEATHER_PROXY_ENABLED="$SAKER_WEATHER_PROXY_ENABLED"
 OWM_API_KEY="$OWM_API_KEY"
 

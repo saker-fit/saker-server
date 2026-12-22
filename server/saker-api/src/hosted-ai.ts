@@ -13,6 +13,9 @@
 // Anthropic's JSON reply is returned byte for byte, with Saker-AI-Allowance (percent used)
 // and Saker-AI-Allowance-Tier headers.
 //
+// On a self-hosted server the operator can point the same routes at their own model server
+// instead of Anthropic (SAKER_LOCAL_AI_URL); see createLocalUpstream.
+//
 // The Anthropic key (ANTHROPIC_API_KEY) is held only here and sent only to api.anthropic.com.
 // Nothing here logs or returns a prompt, reply, image, key or account id: counts, model,
 // status and latency only.
@@ -226,6 +229,57 @@ export interface HostedAiSettings {
    * daily budget.
    */
   readonly operatorKey?: boolean;
+  /**
+   * The operator runs their own model instead (SAKER_LOCAL_AI_URL and SAKER_LOCAL_AI_MODEL):
+   * nothing is sent to Anthropic, nothing costs money and no Anthropic key is needed.
+   */
+  readonly local?: LocalAiSettings;
+}
+
+/** A model server that speaks the Anthropic Messages API, such as Ollama, LM Studio or vLLM. */
+export interface LocalAiSettings {
+  /** Its address without /v1, for example http://host.docker.internal:11434. */
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly apiKey?: string;
+}
+
+function loadLocalAiSettings(
+  env: NodeJS.ProcessEnv,
+): LocalAiSettings | undefined {
+  const address = env.SAKER_LOCAL_AI_URL?.trim() ?? '';
+  const model = env.SAKER_LOCAL_AI_MODEL?.trim() ?? '';
+  const apiKey = env.SAKER_LOCAL_AI_KEY?.trim() ?? '';
+  if (address === '' && model === '') return undefined;
+  let url: URL | undefined;
+  try {
+    url = new URL(address);
+  } catch {
+    url = undefined;
+  }
+  if (
+    url === undefined ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.search !== '' ||
+    url.hash !== ''
+  )
+    throw new Error(
+      'SAKER_LOCAL_AI_URL must be an address such as http://host.docker.internal:11434.',
+    );
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(model))
+    throw new Error(
+      'SAKER_LOCAL_AI_MODEL must be the name of a model on that server, such as qwen3:14b.',
+    );
+  if (apiKey !== '' && !/^[\x21-\x7e]{1,512}$/.test(apiKey))
+    throw new Error('SAKER_LOCAL_AI_KEY is not usable.');
+  return Object.freeze({
+    // The path of an OpenAI-style address (".../v1") is accepted too.
+    baseUrl: url.origin + url.pathname.replace(/\/+$/, '').replace(/\/v1$/, ''),
+    model,
+    ...(apiKey === '' ? {} : { apiKey }),
+  });
 }
 
 export function loadHostedAiSettings(
@@ -247,6 +301,9 @@ export function loadHostedAiSettings(
       'Set SAKER_OPERATOR_AI_ENABLED or SAKER_HOSTED_AI_ENABLED, not both.',
     );
   if (flag !== 'true' && !operatorKey) return Object.freeze({ enabled: false });
+  const local = operatorKey ? loadLocalAiSettings(env) : undefined;
+  if (local !== undefined)
+    return Object.freeze({ enabled: true, operatorKey: true, local });
   const key = env.ANTHROPIC_API_KEY?.trim() ?? '';
   // Never echo the value in an error.
   if (!/^sk-ant-[A-Za-z0-9_-]{16,256}$/.test(key))
@@ -682,6 +739,76 @@ export function createAnthropicUpstream(
         return await response.text();
       } catch {
         throw new UpstreamBodyError();
+      }
+    },
+  };
+}
+
+/** Rough prompt size for a model server without a token-counting endpoint. */
+export function estimatePromptTokens(body: Record<string, unknown>): number {
+  let images = 0;
+  const text = JSON.stringify(body, (key, value: unknown) => {
+    if (key === 'data' && typeof value === 'string' && value.length > 1_000) {
+      images += 1;
+      return '';
+    }
+    return value;
+  });
+  return Math.ceil(text.length / 4) + images * 1_500;
+}
+
+/**
+ * The operator's own model server. The app keeps sending what it sends to Claude; this
+ * changes only what such servers do not support (docs.ollama.com/api/anthropic-compatibility):
+ * the model name is the operator's, prompt-cache markers and tool_choice are dropped, and the
+ * model's thinking is left out of the reply, because it carries no signature to send back.
+ */
+export function createLocalUpstream(
+  settings: LocalAiSettings,
+  fetch: HostedAiFetch,
+): HostedAiUpstream {
+  const client = new Anthropic({
+    // Local servers ignore the key, but the SDK requires one.
+    apiKey: settings.apiKey ?? 'local',
+    baseURL: settings.baseUrl,
+    fetch: (input, init) => fetch(input, { ...init, redirect: 'error' }),
+    logLevel: 'off',
+    maxRetries: 0,
+    timeout: upstreamTimeoutMilliseconds,
+  });
+  return {
+    countTokens: (body) => Promise.resolve(estimatePromptTokens(body)),
+    async createMessage(body) {
+      const { tool_choice: choice, tools, ...rest } = body;
+      const noTools = asRecord(choice)?.type === 'none';
+      const request = JSON.parse(
+        JSON.stringify(
+          {
+            ...rest,
+            model: settings.model,
+            ...(tools === undefined || noTools ? {} : { tools }),
+          },
+          (key, value: unknown) =>
+            key === 'cache_control' || key === 'strict' ? undefined : value,
+        ),
+      ) as Anthropic.MessageCreateParamsNonStreaming;
+      const response = await client.messages.create(request).asResponse();
+      let raw: string;
+      try {
+        raw = await response.text();
+      } catch {
+        throw new UpstreamBodyError();
+      }
+      try {
+        const reply = asRecord(JSON.parse(raw));
+        if (reply === null || !Array.isArray(reply.content)) return raw;
+        reply.content = (reply.content as unknown[]).filter((block) => {
+          const type = asRecord(block)?.type;
+          return type !== 'thinking' && type !== 'redacted_thinking';
+        });
+        return JSON.stringify(reply);
+      } catch {
+        return raw;
       }
     },
   };
@@ -1254,6 +1381,8 @@ export interface HostedAiRuntime {
   readonly now?: () => Date;
   /** True on a self-hosted server with its operator's key: no Saker Pro check. */
   readonly everyoneEntitled?: boolean;
+  /** True when the operator runs their own model: requests cost nothing. */
+  readonly localModel?: boolean;
 }
 
 export function createHostedAiRuntime(
@@ -1261,6 +1390,15 @@ export function createHostedAiRuntime(
   store: HostedAiStore,
   fetch: HostedAiFetch,
 ): HostedAiRuntime {
+  if (settings.enabled && settings.local !== undefined)
+    return {
+      store,
+      upstream: createLocalUpstream(settings.local, fetch),
+      // Nothing is ever charged against it; it only has to be more than zero.
+      dailyBudgetMicroUsd: 1,
+      everyoneEntitled: true,
+      localModel: true,
+    };
   if (
     !settings.enabled ||
     settings.anthropicApiKey === undefined ||
@@ -1556,7 +1694,10 @@ function registerHostedAiRouteSet(
         );
       }
 
-      const worst = worstCaseMicroUsd(model, promptTokens, maxTokens);
+      const worst =
+        runtime.localModel === true
+          ? 0
+          : worstCaseMicroUsd(model, promptTokens, maxTokens);
       const reservation = await runtime.store.reserve(
         userId,
         model,
@@ -1611,7 +1752,10 @@ function registerHostedAiRouteSet(
       }
 
       const usage = replyUsage(raw);
-      const cost = usage === null ? worst : feeMicroUsd(model, usage);
+      const cost =
+        usage === null || runtime.localModel === true
+          ? worst
+          : feeMicroUsd(model, usage);
       let state: AllowanceState = reservation;
       try {
         state = await withRetries(() =>

@@ -45,6 +45,7 @@ import { registerWeatherRoutes, type WeatherProxyRuntime } from './weather.js';
 import { registerBillingRoutes, type BillingRuntime } from './billing.js';
 import {
   garminDaysLookup,
+  garminFilledLookup,
   registerGarminRoutes,
   type GarminRuntime,
 } from './garmin.js';
@@ -52,6 +53,11 @@ import { registerHostedAiRoutes, type HostedAiRuntime } from './hosted-ai.js';
 import { authenticateRequest, authenticatedRateKey } from './request-auth.js';
 import type { ConnectStore } from './connect-store.js';
 import rateLimit from '@fastify/rate-limit';
+import {
+  personalKeysCapability,
+  registerPersonalKeyRoutes,
+  type PersonalKeyStore,
+} from './personal-keys.js';
 import Fastify, {
   LogController,
   type FastifyInstance,
@@ -129,6 +135,7 @@ export interface BuildAppOptions {
   readonly publicationModerationStore?: PublicationModerationStore;
   /** NUT-03b: present only when SAKER_FOOD_CATALOG_ENABLED=true and the catalog database is ready. */
   readonly foodCatalog?: FoodCatalogRuntime;
+  readonly personalKeys?: PersonalKeyStore;
   /** Cost plan 1-D: present only when SAKER_WEATHER_PROXY_ENABLED=true and a provider is set. */
   readonly weather?: WeatherProxyRuntime;
   /** Self-hosted servers: following people on other servers is on. */
@@ -188,8 +195,11 @@ export async function buildApp(
         ]
       : []),
     ...(options.foodCatalog === undefined ? [] : [foodCatalogCapability]),
+    ...(options.personalKeys === undefined ? [] : [personalKeysCapability]),
     // A self-hosted server whose operator pays for AI with their own key.
     ...(options.hostedAi?.everyoneEntitled === true ? ['operator_ai_v1'] : []),
+    // The operator's AI is a model they run themselves, not Claude.
+    ...(options.hostedAi?.localModel === true ? ['local_ai_v1'] : []),
     ...(options.followFederation === true ? ['follow_federation_v1'] : []),
     ...(options.clubFederationWorker !== undefined &&
     options.followFederationGateway !== undefined &&
@@ -1172,11 +1182,17 @@ export async function buildApp(
     ...options,
     ...(options.garmin === undefined
       ? {}
-      : { garminDays: garminDaysLookup(options.garmin) }),
+      : {
+          garminDays: garminDaysLookup(options.garmin),
+          garminFilled: garminFilledLookup(options.garmin),
+        }),
   });
   registerProgressionRoutes(app, options);
   registerConnectRoutes(app, options);
   registerChangeRoutes(app, options);
+  if (options.personalKeys !== undefined) {
+    registerPersonalKeyRoutes(app, options.personalKeys);
+  }
   if (options.foodCatalog !== undefined) {
     registerFoodCatalogRoutes(app, {
       authVerifier: options.authVerifier,

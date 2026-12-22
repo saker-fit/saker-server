@@ -85,6 +85,7 @@ A server for keeps wants a machine that stays on: 4 GB of memory, 2 cores and
 | `server/saker-api` | The Saker API (AI, following across servers, weather) |
 | `server/self-host` | Pinned image versions and the parts taken from Supabase's self-hosting setup |
 | `supabase` | The database changes and server functions |
+| `custom_components`, `hacs.json` | The [Home Assistant](HOME_ASSISTANT.md) integration |
 | `website` | The Saker website, built for your server |
 
 The Saker app itself is not in this repository.

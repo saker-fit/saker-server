@@ -89,9 +89,42 @@ Anthropic for the usage.
 that much. The count is kept in memory and starts again when the server
 restarts, so also set a spend limit in your Anthropic account.
 
+## AI with your own model (Ollama)
+
+The built-in AI can use a model you run yourself, so nothing goes to an AI
+company and there is no bill. Any server that answers Anthropic's Messages
+API works; [Ollama](https://ollama.com) 0.14 or newer does.
+
+1. Install Ollama and download a model that supports tools, for example
+   `ollama pull qwen3:14b`. Meal photos also need a model that can see
+   pictures, such as one of the `qwen3-vl` models.
+2. Give it room. Ollama's normal context is too short for the assistant, so
+   set `OLLAMA_CONTEXT_LENGTH=32768` (or more) for the Ollama service.
+3. On Linux, or when Ollama runs on another computer, also set
+   `OLLAMA_HOST=0.0.0.0` so this server can reach it. Ollama asks for no
+   password: keep port 11434 closed on your router and firewall.
+4. Set these in `.env` and run `./start.sh`:
+
+```
+SAKER_OPERATOR_AI_ENABLED="true"
+SAKER_LOCAL_AI_URL="http://host.docker.internal:11434"
+SAKER_LOCAL_AI_MODEL="qwen3:14b"
+```
+
+`host.docker.internal` is the computer this server runs on. For another
+computer use its address, such as `http://192.168.1.20:11434`. If your model
+server needs a key, add `SAKER_LOCAL_AI_KEY`. While `SAKER_LOCAL_AI_URL` is
+set, the Anthropic key and the daily budget are not used.
+
+Everyone on the server shares that one model, and a small one makes more
+mistakes than Claude. Plan for a graphics card with at least 16 GB of memory.
+
+One person can also use a model at home without any of this, on Saker Cloud
+too: in the app, **Settings → AI assistant → My API key → Home AI**.
+
 ## Saker Pro without operator AI
 
-If you do not set an Anthropic key, people on your server can still buy
+If you set up neither an Anthropic key nor your own model, people on your server can still buy
 Saker Pro in the app, with no Saker Cloud account. The phone keeps a random
 store id for the account, the purchase is checked by Saker Cloud with the
 store, and the built-in AI then runs on Saker Cloud for that id. Saker Cloud
@@ -168,6 +201,39 @@ ports from `setup.sh`, so the two never mix.
 
 Never delete `.env` or change the values under "Secrets and identity" in it.
 They are this server's keys. New ones lock every account out.
+
+## Home Assistant and your own tools
+
+Each person can make personal access keys in the app under **Settings →
+Personal access keys**. A key reads a short daily summary of that person's own
+account and nothing else. `HOME_ASSISTANT.md` at the top of the public
+repository explains the Home Assistant integration. To switch keys off for the
+whole server, set `SAKER_PERSONAL_KEYS_ENABLED="false"` in `.env` and run
+`./start.sh`.
+
+## Moving an account to or from this server
+
+Anyone can take their account with them: from Saker Cloud to this server, back
+again, or between two servers.
+
+1. In the app, signed in to the old account: **Settings → Data → Move to
+   another server**. Enter the new server's address, or choose Saker Cloud.
+2. Close Saker and open it again. Create an account on the new server, or sign
+   in to one.
+3. Saker offers to bring everything in. It can also be found under **Settings →
+   Data → Bring in your old account**.
+
+The phone copies the account, photos included; the two servers never talk to
+each other, so it also works with a server that only your own network can reach.
+If it stops halfway, start it again: nothing arrives twice. A few years of
+training and food take a few minutes.
+
+What stays behind: anything that came from Garmin (Garmin does not allow
+passing it on), followers, likes, comments, clubs and challenges. XP, badges and
+records are worked out again from the workouts. The old account stays on its
+server until its owner deletes it.
+
+Both servers need this version or newer.
 
 ## Backups
 
@@ -349,7 +415,7 @@ seven days.
 - **Not available:** Saker Cloud's leaderboards, and connecting an outside AI
   app (Connect AI).
 - **Separate accounts:** an account on your server is not a Saker Cloud
-  account. Nothing moves between them yet.
+  account. See "Moving an account to or from this server".
 
 ## Try it on one machine first
 

@@ -55,6 +55,15 @@ export function garminDaysLookup(_runtime: GarminRuntime) {
     Promise.resolve(new Map<string, Set<string>>());
 }
 
+/** No Garmin on a community server, so no activity has numbers from Garmin. */
+export function garminFilledLookup(_runtime: GarminRuntime) {
+  return (
+    _userId: string,
+    _activityIds: string[],
+  ): Promise<Map<string, Set<string>>> =>
+    Promise.resolve(new Map<string, Set<string>>());
+}
+
 export function registerGarminRoutes(
   _app: FastifyInstance,
   _runtime: GarminRuntime,
