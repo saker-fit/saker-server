@@ -194,10 +194,10 @@ export default async function ReportDetailPage({
 
   return (
     <>
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+      <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
         <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">Ops / Reports</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold capitalize">{report.targetType} report</h1>
+          <h1 className="font-headline text-3xl font-bold tracking-tight capitalize">{report.targetType} report</h1>
           {statusBadge(report.status)}
           <span className="inline-block rounded-full border border-builder-border px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-builder-muted">
             {report.reason}

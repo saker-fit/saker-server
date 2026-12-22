@@ -251,7 +251,7 @@ const HowItWorks: React.FC = () => {
             <div className="p-5 bg-surface-dark rounded-lg border border-border-dark">
               <h3 className="text-lg font-bold text-white mb-2">Where is my data stored?</h3>
               <p className="text-slate-400">
-                Your plans, workouts and logs are stored in your Saker account so your phone and the web stay in sync. Only you can see them unless you choose to share. The{' '}
+                Your plans, workouts and logs are stored in your Saker account so your phone and the web stay in sync. You choose who sees your activity: only you, followers you approve, or everyone. Lift numbers, bodyweight, nutrition and sleep stay private unless you share them. The{' '}
                 <Link href="/privacy-policy" className="text-primary hover:underline">Privacy Policy</Link>{' '}
                 has the details, and you can{' '}
                 <Link href="/account-deletion" className="text-primary hover:underline">delete your account</Link>{' '}
@@ -263,6 +263,19 @@ const HowItWorks: React.FC = () => {
               <h3 className="text-lg font-bold text-white mb-2">What platforms are supported?</h3>
               <p className="text-slate-400">
                 The mobile app is for iPhone and Android. The web builder works in any modern browser, including on tablets.
+              </p>
+            </div>
+
+            <div className="p-5 bg-surface-dark rounded-lg border border-border-dark">
+              <h3 className="text-lg font-bold text-white mb-2">Can I run my own Saker server?</h3>
+              <p className="text-slate-400">
+                Yes. Saker Cloud is the default, but anyone can run their own Saker server with the free{' '}
+                <a href="https://github.com/saker-fit/saker-server" className="text-primary hover:underline" rel="noopener noreferrer" target="_blank">
+                  Saker Community Server
+                </a>
+                . In the app, tap <span className="text-white font-medium">Use my own server</span> on the sign-in screen. People on
+                different servers can follow each other and join each other&apos;s clubs. Some features, such as the Garmin Connect
+                link, work only on Saker Cloud.
               </p>
             </div>
 

@@ -73,9 +73,12 @@ const Support: React.FC = () => {
 
             <Question question="How do I get a copy of my data?">
               <p>
-                Email <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>{SUPPORT_EMAIL}</a> from your
-                account&apos;s email address and ask for a copy of your data. We verify the request and answer within
-                45 days. You can also see and edit your data in the app and on saker.fit at any time.
+                Sign in on saker.fit, open <strong className="text-white">Import &amp; export</strong> and choose{' '}
+                <strong className="text-white">Download everything</strong> for a file of your training, food, body,
+                settings and posts. For a complete copy, email{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>{SUPPORT_EMAIL}</a> from your
+                account&apos;s email address. We verify the request and answer within 45 days. You can also see and edit
+                your data in the app and on saker.fit at any time.
               </p>
             </Question>
 

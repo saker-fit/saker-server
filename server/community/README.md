@@ -31,6 +31,7 @@ root of the public repository.
 ## What you need
 
 - A computer with Docker: 4 GB memory free, 2 cores and 40 GB of disk or more.
+  A 64-bit Raspberry Pi 4 or 5 with 8 GB and an SSD works too.
   - **Linux:** Docker Engine with the Docker Compose plugin, git and openssl.
   - **Windows:** Docker Desktop (WSL 2 engine) and Git for Windows. Run the
     scripts in **Git Bash**.
@@ -62,6 +63,9 @@ Then, in the Saker app, on the sign-in screen:
 3. Check the name and address shown, then tap **Use this server**.
 4. Close Saker and open it again.
 5. Tap **Sign Up** and create your account. It exists only on your server.
+   If sign-ups are by invite (the default), first run `./users.sh invite` and
+   enter the code it prints; or scan its QR code under **Use my own server**
+   (**Scan the server's QR code**), which fills in the address and the code.
 
 To go back, tap **Server: … · Change** on the sign-in screen and choose
 **Switch back to Saker Cloud**.
@@ -131,11 +135,28 @@ website repository. The first build takes a few minutes.
 | Add an account | `./users.sh add EMAIL` (prints a temporary password, shown once) |
 | Forgotten password | `./users.sh reset EMAIL` (a new temporary password) |
 | Suspend or restore an account | `./users.sh suspend EMAIL`, `./users.sh unsuspend EMAIL` |
+| Invite someone | `./users.sh invite` (a code, a link and a QR code; see below) |
+| Make someone an admin of the website | `./users.sh admin EMAIL` (`./users.sh unadmin EMAIL` undoes it) |
 
-`setup.sh` asks whether sign-ups are open (anyone who knows the address,
-who then also uses your AI key if you set one) or closed (only accounts you
-add with `./users.sh add`). People change a temporary password in the app
-under **Settings > Account**. Password sign-ins, sign-ups and codes are
+`setup.sh` asks how people sign up:
+
+- **invite** (the default, except for the quick try): anyone with an invite
+  code from you. `./users.sh invite` makes a code for one person, valid for 14
+  days, and prints a link (`https://saker.fit/join/<your address>/<code>`)
+  and, when `qrencode` is installed, a QR code. Send the link, or let them scan
+  the QR code with **Scan the server's QR code** under **Use my own server**:
+  the app fills in your address and the code. Options: `--uses N` for a code
+  several people can use, `--days N`, and a note for yourself, for example
+  `./users.sh invite --uses 5 --days 30 family`. `./users.sh invites` lists
+  the codes still open, `./users.sh uninvite CODE` withdraws one.
+- **open**: anyone who knows the address, who then also uses your AI key if
+  you set one.
+- **closed**: only accounts you add with `./users.sh add`.
+
+To change it later, set `SAKER_INVITE_ONLY` and `SAKER_DISABLE_SIGNUP` in
+`.env` (invite: `"true"` and `"false"`; open: both `"false"`; closed:
+`SAKER_DISABLE_SIGNUP="true"`), then `./start.sh`. People change a temporary
+password in the app under **Settings > Account**. Password sign-ins, sign-ups and codes are
 limited per visitor address (sign-ins: 60 per 5 minutes after a burst of 30;
 change it with `SAKER_SIGNIN_RATE_LIMIT` in `.env`). Behind a tunnel,
 Tailscale or your own proxy, the visitor's address comes from
@@ -156,9 +177,47 @@ version, with checksums. `./backup.sh --schedule` adds a nightly backup at
 03:15 (through cron). Only the newest 14 are kept; set `SAKER_BACKUP_KEEP` in
 `.env` to change that.
 
-A backup holds everyone's data and this server's keys. Copy it somewhere off
-the machine that only you can read. A backup that stays on the same disk does
-not survive that disk failing.
+A backup holds everyone's data and this server's keys. A backup that stays on
+the same disk does not survive that disk failing, so let the kit copy each one
+somewhere else, encrypted.
+
+### Off-site copies, encrypted
+
+Add these to `.env`:
+
+```
+SAKER_BACKUP_OFFSITE="/mnt/nas/saker"
+SAKER_BACKUP_PASSPHRASE="a long passphrase only you know"
+```
+
+`SAKER_BACKUP_OFFSITE` is a folder on another disk (a NAS, a USB disk) or a
+cloud storage place. For cloud storage run `./backup.sh --offsite-setup` once:
+it opens rclone's setup (in Docker, nothing to install), where you add your
+account (Backblaze B2, Amazon S3, Google Drive, Dropbox, OneDrive, SFTP and
+many more) under a name of your choice. Then write it as name:folder, for
+example `SAKER_BACKUP_OFFSITE="b2:my-bucket/saker"`. The account's settings
+stay in the `rclone` folder next to `.env`.
+
+After every backup the kit packs it into one file, encrypts it with the
+passphrase (AES-256, the key made from the passphrase with 600,000 rounds of
+PBKDF2), copies it there, checks the copy and keeps the newest 30
+(`SAKER_BACKUP_OFFSITE_KEEP`). The cloud storage only ever sees encrypted
+files. Keep the passphrase in your password manager as well: without it no
+copy can be opened, by you or anyone else. It needs at least 12 characters.
+
+### Hearing when a backup fails
+
+```
+SAKER_BACKUP_ALERT_URL="https://ntfy.sh/<a topic only you know>"
+SAKER_BACKUP_PING_URL="https://hc-ping.com/<your check's id>"
+```
+
+`SAKER_BACKUP_ALERT_URL` gets a message whenever a backup or its off-site
+copy fails; with ntfy.sh you see it on your phone in the ntfy app.
+`SAKER_BACKUP_PING_URL` is a healthchecks.io check (free): the kit pings it
+after each good backup and at `/fail` after a bad one, so you are also told
+when backups stop running at all, for example after the computer was off.
+`./backup.sh --test-alert` sends a test.
 
 ## Restoring
 
@@ -166,12 +225,54 @@ not survive that disk failing.
 ./restore.sh backups/saker-20261209-031500
 ```
 
+From an off-site copy: get the `saker-<time>.tar.enc` file back onto the
+machine, run `./backup.sh --decrypt saker-<time>.tar.enc` (it asks for the
+passphrase when `.env` doesn't have it), then `./restore.sh` the folder it
+names.
+
 This replaces everything on the server with the backup. It first saves the
 server as it is now, checks the backup's checksums, refuses a backup made by a
 newer version of the kit, and refuses one made with different keys. To move to
 a new machine, copy the repository and the backup there and run
 `./restore.sh --use-backup-env backups/saker-...`, which also takes the old
 server's `.env`, then point the address at the new machine.
+
+## Admin pages and reports
+
+When someone reports a post or a comment in the app, the report waits for you.
+`./start.sh` says how many are open. With the website on, make your own
+account an admin once:
+
+```bash
+./users.sh admin you@example.com
+```
+
+Then sign in on your server's website and open `/ops`. The first visit asks you
+to turn on two-step sign-in (an authenticator app). You get the reports from
+your own people and from other servers, the word filter, accounts (suspend,
+restore), the other servers yours talks to, and a log of what admins did.
+Saker Cloud's own pages (foods, challenges, races, Arena and so on) are left
+out. Without the website, act on a report with `./users.sh suspend`.
+
+## Ready-made images (PCs and Raspberry Pi)
+
+`./start.sh` first tries to download the two Saker images for this version
+(`ghcr.io/saker-fit/saker-community-api` and `saker-community-storage`), made
+for both ordinary PCs (amd64) and 64-bit ARM computers such as a Raspberry Pi
+4 or 5 with 8 GB. That skips the slow build. When they are not available it
+builds them on the machine as before. Set `SAKER_IMAGES="build"` in `.env` to
+always build, or `SAKER_IMAGES="prebuilt"` to refuse building. The website,
+when turned on, is always built on the machine because it carries your
+server's address.
+
+On a Raspberry Pi use a 64-bit OS (Raspberry Pi OS 64-bit or Ubuntu), 8 GB of
+memory and an SSD rather than an SD card; the database writes a lot.
+
+Someone running their own copy of this repository can publish the images
+with the `Release images` workflow in `.github/workflows/`: it runs on a
+`community-server-v*` tag and pushes to the repository owner's GitHub
+packages; make the two packages public once, then set
+`SAKER_IMAGE_REGISTRY="ghcr.io/<owner>"`.
 
 ## Versions and updates
 

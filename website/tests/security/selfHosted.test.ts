@@ -20,8 +20,16 @@ test("a self-hosted server sends marketing pages home and policies to its own no
 });
 
 test("a self-hosted server leaves out features only Saker Cloud can run", () => {
-  for (const path of ["/ops", "/ops/users", "/api/ops/events/1", "/arena", "/mcp", "/oauth/authorize", "/connect-ai", "/connect-ai/review/x", "/api/connect-ai"]) {
+  for (const path of ["/ops/medals", "/ops/races/1", "/ops/health", "/ops/flagged-foods", "/ops/challenges", "/ops/design", "/ops/arena/events", "/api/ops/events/1", "/arena", "/mcp", "/oauth/authorize", "/connect-ai", "/connect-ai/review/x", "/api/connect-ai"]) {
     assert.deepEqual(selfHostedRouteFor(path, true), { kind: "missing" }, path);
+  }
+});
+
+test("a self-hosted server keeps the operator's admin pages and opens them on reports", () => {
+  assert.deepEqual(selfHostedRouteFor("/ops", true), { kind: "redirect", to: "/ops/reports" });
+  assert.deepEqual(selfHostedRouteFor("/ops/", true), { kind: "redirect", to: "/ops/reports" });
+  for (const path of ["/ops/reports", "/ops/reports/abc", "/ops/word-filter", "/ops/accounts", "/ops/accounts/x", "/ops/servers", "/ops/audit", "/ops/mfa", "/ops/forbidden"]) {
+    assert.equal(selfHostedRouteFor(path, true), null, path);
   }
 });
 

@@ -153,12 +153,13 @@ export default async function ImportsPage() {
       <Card id="export-all" eyebrow="Your data" title="Download everything">
         <div className="space-y-3 text-sm leading-6 text-zinc-300">
           <p>
-            One JSON file with every record your account holds: workouts, plans, activities, food, weight, body data, settings, and what you
-            posted. A table that could not be read is marked as failed in the file, never left out silently.
+            One JSON file with your workouts, plans, activities, food, weight, settings, progression, Passport entries and what you posted. A
+            table that could not be read is marked as failed in the file, never left out silently.
           </p>
           <p className="text-zinc-400">
-            Not included: uploaded photos as files (their addresses are), who follows you, and what others wrote on your posts. Up to two
-            downloads a minute.
+            Not included yet: uploaded photos as files (their addresses are), body measurements and progress photos, clubs and challenges,
+            Garmin daily numbers and activity charts, who follows you, and what others wrote on your posts. Email support@saker.fit for a
+            complete copy. Up to two downloads a minute.
           </p>
         </div>
         <div className="mt-4">

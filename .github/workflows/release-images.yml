@@ -1,0 +1,74 @@
+# Ready-made images for each Saker Community Server release, for PCs
+# (linux/amd64) and Raspberry Pi and other ARM computers (linux/arm64).
+# start.sh downloads them instead of building the Saker API and file storage
+# on the server, when they exist for the kit's VERSION.
+#
+# Runs when a release tag community-server-v<version> is pushed, or by hand.
+# The images are ghcr.io/<owner>/saker-community-api:<version> and
+# ghcr.io/<owner>/saker-community-storage:<version>. After the first run, make
+# both packages public (GitHub > the organization > Packages > package
+# settings > Change visibility), so servers can download them without signing in.
+name: Release images
+
+on:
+  push:
+    tags: ["community-server-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: server/saker-api
+          - name: storage
+            context: server/self-host/storage-security
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        run: |
+          version="$(tr -d '[:space:]' < server/community/VERSION)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "server/community/VERSION is not a version: $version" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "community-server-v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match VERSION $version." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ghcr.io/${{ steps.version.outputs.owner }}/saker-community-${{ matrix.name }}:${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.title=Saker Community Server ${{ matrix.name }}

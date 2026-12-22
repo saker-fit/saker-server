@@ -798,11 +798,12 @@ const MigratePage: React.FC = () => {
                             <span className="inline-flex items-center gap-1 text-xs text-builder-accent">How to export <ChevronRight className="w-3 h-3" /></span>
                         </Link>
                     ))}
-                    <div className="rounded-xl border border-builder-border bg-builder-surface/10 p-5 text-center opacity-60">
-                        <Activity className="mx-auto mb-3 w-6 h-6 text-blue-400/40" />
-                        <h4 className="text-sm font-semibold text-builder-muted mb-1">MyFitnessPal</h4>
-                        <p className="text-xs text-builder-muted">Coming soon</p>
-                    </div>
+                    <Link href="/imports#import-strava" className="rounded-xl border border-builder-border bg-builder-surface/30 p-5 text-center hover:border-builder-accent/30 transition-colors group">
+                        <div className="mx-auto mb-3 w-10 h-10 rounded-xl bg-builder-surface flex items-center justify-center"><Activity className="w-6 h-6 text-blue-400" /></div>
+                        <h4 className="text-sm font-semibold text-builder-text mb-1">Strava</h4>
+                        <p className="text-xs text-builder-muted mb-2">Activity history from Strava&apos;s bulk export.</p>
+                        <span className="inline-flex items-center gap-1 text-xs text-builder-accent">Import it <ChevronRight className="w-3 h-3" /></span>
+                    </Link>
                 </div>
             </main>
 

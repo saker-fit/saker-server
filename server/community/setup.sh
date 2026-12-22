@@ -165,14 +165,17 @@ ask SAKER_PRIVACY_NOTICE "One line on who can see data on this server" "This ser
 echo
 echo "Who may create an account here?"
 echo "  open:   anyone who knows this server's address (and they use your AI key, if you set one)"
+echo "  invite: people with an invite code you make with ./users.sh invite, and accounts you add"
 echo "  closed: only accounts you add with ./users.sh add EMAIL"
-signups_default=closed
+signups_default=invite
 if $local_trial || $quick_tunnel; then signups_default=open; fi
-ask SAKER_SIGNUPS "Sign-ups (open or closed)" "$signups_default"
+ask SAKER_SIGNUPS "Sign-ups (open, invite or closed)" "$signups_default"
+SAKER_INVITE_ONLY=false
 case "$(printf '%s' "$SAKER_SIGNUPS" | tr 'A-Z' 'a-z')" in
-  open|o|yes|y) SAKER_DISABLE_SIGNUP=false ;;
-  closed|c|no|n) SAKER_DISABLE_SIGNUP=true ;;
-  *) echo "Please answer open or closed." >&2; exit 1 ;;
+  open|o) SAKER_DISABLE_SIGNUP=false ;;
+  invite|i) SAKER_DISABLE_SIGNUP=false; SAKER_INVITE_ONLY=true ;;
+  closed|c) SAKER_DISABLE_SIGNUP=true ;;
+  *) echo "Please answer open, invite or closed." >&2; exit 1 ;;
 esac
 
 echo
@@ -318,6 +321,7 @@ SAKER_PRIVACY_NOTICE="$SAKER_PRIVACY_NOTICE"
 # --- Accounts ---
 # Set to true once your own accounts exist to stop anyone else signing up.
 SAKER_DISABLE_SIGNUP="$SAKER_DISABLE_SIGNUP"
+SAKER_INVITE_ONLY="$SAKER_INVITE_ONLY"
 SAKER_EMAIL_AUTOCONFIRM="$SAKER_EMAIL_AUTOCONFIRM"
 SMTP_HOST="$SMTP_HOST"
 SMTP_PORT="${SMTP_PORT:-587}"
@@ -372,10 +376,13 @@ elif $cloudflare_tunnel; then
 else
   echo "Saved .env. Next: ./start.sh"
 fi
-if [[ "$SAKER_DISABLE_SIGNUP" == true ]]; then
+if [[ "$SAKER_INVITE_ONLY" == true ]]; then
+  echo "Sign-ups need an invite. After ./start.sh, make one with ./users.sh invite"
+  echo "(it prints a link and code to send), or add an account with ./users.sh add EMAIL."
+elif [[ "$SAKER_DISABLE_SIGNUP" == true ]]; then
   echo "Sign-ups are closed. After ./start.sh, add each account with ./users.sh add EMAIL"
-  echo "(it prints a temporary password). To open them: SAKER_DISABLE_SIGNUP=\"false\" in .env, then ./start.sh"
+  echo "(it prints a temporary password)."
 else
-  echo "Sign-ups are open. Once your own accounts exist, you can close them:"
-  echo "SAKER_DISABLE_SIGNUP=\"true\" in .env, then ./start.sh"
+  echo "Sign-ups are open. Once your own accounts exist, you can make them invite-only:"
+  echo "SAKER_INVITE_ONLY=\"true\" in .env, then ./start.sh"
 fi

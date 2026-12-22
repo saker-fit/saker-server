@@ -32,4 +32,4 @@ These files must be served over HTTPS with `200 OK`, `Content-Type: application/
 - A link the app does not open lands on a web page: `/connect-ai/review/<id>` is the review page and
   `/event/<id>` (`app/event/[id]/page.tsx`) points the visitor to the app. Event details stay private.
 - The iOS AASA still needs the Apple Team ID. Once it is known, set `appID` to
-  `<TEAM_ID>.com.sakerpro.sakerPro` with components `/connect-ai/review/*` and `/event/*`.
+  `<TEAM_ID>.com.sakerpro.sakerPro` with components `/connect-ai/review/*`, `/event/*` and `/join/*` (a self-hosted server's join link).

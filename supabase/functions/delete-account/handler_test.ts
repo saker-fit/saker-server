@@ -6,6 +6,7 @@ import {
 } from './handler.ts';
 import type { BillingCustomerDeleter } from './revenuecat.ts';
 import type { AiConnectionRetirer } from './ai_connections.ts';
+import type { AppleTokenRevoker } from './apple_sign_in.ts';
 import { assert, assertEquals, fakeJwt } from './test_support.ts';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -233,12 +234,14 @@ function handlerFor(
   authenticated = true,
   billingCustomer: BillingCustomerDeleter | null = null,
   aiConnections: AiConnectionRetirer | null = null,
+  appleTokens: AppleTokenRevoker | null = null,
 ) {
   let serviceCreated = 0;
   const sleeps: number[] = [];
   const deps: DeleteAccountDeps = {
     billingCustomer,
     aiConnections,
+    appleTokens,
     configured: true,
     authenticate: () => Promise.resolve(authenticated ? { userId: USER } : null),
     serviceClient: () => {
@@ -877,4 +880,48 @@ Deno.test('a non-admin account is checked first, then deleted (OPF-02)', async (
   assertEquals(response.status, 200);
   assertEquals(service.events[0], `read:user_roles:user_id=${USER}&role=admin`);
   assert(!service.authUserExists);
+});
+
+function postWithAppleCode(code: unknown) {
+  return new Request('http://localhost/delete-account', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenSignedInAt(5)}`,
+    },
+    body: JSON.stringify({ idempotencyKey: 'k-1', appleAuthorizationCode: code }),
+  });
+}
+
+Deno.test("Saker's access at Apple is ended after the account is gone", async () => {
+  const service = new FakeService({});
+  let existedAtRevoke: boolean | null = null;
+  const { handle } = handlerFor(service, true, null, null, {
+    revoke: (code) => {
+      assertEquals(code, 'apple-code-1');
+      existedAtRevoke = service.authUserExists;
+      return Promise.resolve('revoked');
+    },
+  });
+  const response = await handle(postWithAppleCode('apple-code-1'));
+  assertEquals(response.status, 200);
+  assertEquals(existedAtRevoke, false);
+  assertEquals((await response.json()).summary.apple_sign_in, 'revoked');
+});
+
+Deno.test('a deletion completes when Apple fails or is not configured', async () => {
+  const failing = handlerFor(new FakeService({}), true, null, null, {
+    revoke: () => Promise.reject(new Error('apple is down')),
+  });
+  const failed = await failing.handle(postWithAppleCode('apple-code-1'));
+  assertEquals(failed.status, 200);
+  assertEquals((await failed.json()).summary.apple_sign_in, 'failed');
+
+  const unset = await handlerFor(new FakeService({}))
+    .handle(postWithAppleCode('apple-code-1'));
+  assertEquals((await unset.json()).summary.apple_sign_in, 'not_configured');
+
+  const plain = await handlerFor(new FakeService({}))
+    .handle(post(tokenSignedInAt(5)));
+  assertEquals((await plain.json()).summary.apple_sign_in, undefined);
 });

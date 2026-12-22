@@ -9,6 +9,7 @@ import {
   type AiConnectionRetirer,
   createRedisAiConnectionRetirer,
 } from './ai_connections.ts';
+import { createAppleTokenRevoker } from './apple_sign_in.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
 const SUPABASE_ANON_KEY =
@@ -100,5 +101,14 @@ Deno.serve(
     nowSeconds: () => Math.floor(Date.now() / 1000),
     billingCustomer: billingCustomer(),
     aiConnections: aiConnections(),
+    // Sign in with Apple: the key made under Certificates, Identifiers &
+    // Profiles > Keys. Unset means Saker's access at Apple is not ended.
+    appleTokens: createAppleTokenRevoker({
+      teamId: Deno.env.get('APPLE_SIGN_IN_TEAM_ID')?.trim() ?? '',
+      keyId: Deno.env.get('APPLE_SIGN_IN_KEY_ID')?.trim() ?? '',
+      privateKey: Deno.env.get('APPLE_SIGN_IN_PRIVATE_KEY')?.trim() ?? '',
+      clientId: Deno.env.get('APPLE_SIGN_IN_CLIENT_ID')?.trim() ??
+        'com.sakerpro.sakerPro',
+    }),
   }),
 );

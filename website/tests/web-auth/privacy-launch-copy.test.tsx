@@ -43,7 +43,8 @@ describe("privacy policy matches the Android launch build", () => {
   it("names OpenFreeMap for route maps and the start and end privacy choice", () => {
     const { container } = render(<PrivacyPolicy />);
     const page = text(container);
-    expect(page).toContain("OpenFreeMap (OpenStreetMap map tiles): only while you add a route map to a post");
+    expect(page).toContain("OpenFreeMap (OpenStreetMap map tiles): when Saker shows a route on a map");
+    expect(page).toContain("the hidden part isn't stored with the post");
     expect(page).toContain("Saker doesn't send it your GPS points or account details");
     expect(page).toContain("you can switch that off to show the whole route");
   });
@@ -63,7 +64,7 @@ describe("privacy policy matches the Android launch build", () => {
   it("says photos are private, with no viewable-by-link exception", () => {
     const { container } = render(<PrivacyPolicy />);
     const page = text(container);
-    expect(page).toContain("Last Updated: December 20, 2026");
+    expect(page).toContain("Last Updated: December 22, 2026");
     expect(page).toContain("safety and moderation records, for 365 days and then deleted");
     expect(page).toContain(
       "Profile photos are shown only to people allowed to see your profile. Post photos are shown only to people allowed to see the post.",

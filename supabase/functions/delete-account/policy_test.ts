@@ -89,6 +89,27 @@ Deno.test('every method other than password is refused, however fresh', () => {
   }
 });
 
+Deno.test('a fresh Apple sign-in counts only for an account linked to Apple', () => {
+  const amr = [{ method: 'oauth', timestamp: NOW - 5 }];
+  const linked = { app_metadata: { providers: ['email', 'apple'] } };
+  assertEquals(checkRecentSignIn(token(amr, linked), USER, NOW), {
+    ok: true,
+    authenticatedAt: NOW - 5,
+  });
+  const old = [{ method: 'oauth', timestamp: NOW - 3600 }];
+  assert(!checkRecentSignIn(token(old, linked), USER, NOW).ok);
+  for (const extra of [
+    { app_metadata: { providers: ['email', 'google'] } },
+    { app_metadata: { providers: 'apple' } },
+    // Owner-editable metadata never counts.
+    { user_metadata: { providers: ['apple'] } },
+  ]) {
+    assert(!checkRecentSignIn(token(amr, extra), USER, NOW).ok);
+  }
+  const otp = [{ method: 'otp', timestamp: NOW - 5 }];
+  assert(!checkRecentSignIn(token(otp, linked), USER, NOW).ok);
+});
+
 Deno.test('the latest password timestamp is used, not other methods', () => {
   const decision = checkRecentSignIn(
     token([

@@ -33,6 +33,37 @@ void describe('Saker API configuration', () => {
     );
   });
 
+  void test('announces invite-only sign-ups only when the operator turns them on', () => {
+    assert.ok(
+      !discoveryDocument(loadConfig(validEnvironment)).capabilities.includes(
+        'signup_invite_v1',
+      ),
+    );
+    const invited = loadConfig({
+      ...validEnvironment,
+      SAKER_SIGNUP_INVITE_ONLY: 'true',
+    });
+    assert.ok(
+      discoveryDocument(invited).capabilities.includes('signup_invite_v1'),
+    );
+    assert.ok(
+      instanceDocument(
+        invited,
+        new Date('2026-12-23T00:00:00Z'),
+      ).capabilities.includes('signup_invite_v1'),
+    );
+    assert.ok(
+      !discoveryDocument(
+        loadConfig({ ...validEnvironment, SAKER_SIGNUP_INVITE_ONLY: 'false' }),
+      ).capabilities.includes('signup_invite_v1'),
+    );
+    assert.throws(
+      () =>
+        loadConfig({ ...validEnvironment, SAKER_SIGNUP_INVITE_ONLY: 'yes' }),
+      /SAKER_SIGNUP_INVITE_ONLY must be true or false/,
+    );
+  });
+
   void test('publishes matching public setup metadata only after explicit operator opt-in', () => {
     const metadata = {
       SAKER_ACCOUNT_SETUP_ENABLED: 'true',

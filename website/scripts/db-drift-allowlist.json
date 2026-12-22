@@ -24,6 +24,34 @@
     {
       "key": "function:admin_resolve_federation_report",
       "reason": "Added by the pending app-repository migration 20261210100000_federation_report_block.sql: resolves, dismisses or blocks the server of one such report; service_role only. Until it is applied, lib/admin/federation-reports.ts shows \"Not available until the database update for these reports is applied\". Remove this entry after the migration is live and the snapshot is refreshed."
+    },
+    {
+      "key": "function:admin_set_ai_paused",
+      "reason": "Added by the pending app-repository migration 20261221110000_admin_console.sql (redesigned /ops). Until it is applied the page says so and the action refuses before running (lib/admin/console-rpc.ts). Remove this entry after the migration is live and the snapshot is refreshed."
+    },
+    {
+      "key": "function:admin_medal_action",
+      "reason": "Added by the pending app-repository migration 20261221110000_admin_console.sql (redesigned /ops). Until it is applied the page says so and the action refuses before running (lib/admin/console-rpc.ts). Remove this entry after the migration is live and the snapshot is refreshed."
+    },
+    {
+      "key": "function:admin_set_server_blocked",
+      "reason": "Added by the pending app-repository migration 20261221110000_admin_console.sql (redesigned /ops). Until it is applied the page says so and the action refuses before running (lib/admin/console-rpc.ts). Remove this entry after the migration is live and the snapshot is refreshed."
+    },
+    {
+      "key": "function:admin_set_federation",
+      "reason": "Added by the pending app-repository migration 20261221110000_admin_console.sql (redesigned /ops). Until it is applied the page says so and the action refuses before running (lib/admin/console-rpc.ts). Remove this entry after the migration is live and the snapshot is refreshed."
+    },
+    {
+      "key": "table:challenges",
+      "reason": "In production since app migration 20261212120000_monthly_challenges (after the website's 2026-12-05 snapshot); read and written through lib/admin/word-filter.ts untypedClient by the redesigned /ops. Remove this entry when the snapshot is refreshed."
+    },
+    {
+      "key": "table:challenge_participants",
+      "reason": "In production since app migration 20261212120000_monthly_challenges (after the website's 2026-12-05 snapshot); read and written through lib/admin/word-filter.ts untypedClient by the redesigned /ops. Remove this entry when the snapshot is refreshed."
+    },
+    {
+      "key": "table:club_blocked_terms",
+      "reason": "In production since app migration 20261212140000_clubs (after the website's 2026-12-05 snapshot); read and written through lib/admin/word-filter.ts untypedClient by the redesigned /ops. Remove this entry when the snapshot is refreshed."
     }
   ]
 }

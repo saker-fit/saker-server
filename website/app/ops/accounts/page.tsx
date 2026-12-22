@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import PageHeader, { buttonPrimary, inputClass } from "@/app/ops/_components/page-header";
 import { Panel, StatusBadge, ago, formatUtc } from "@/app/ops/_components/status";
 import { parseAccountQuery } from "@/lib/admin/account-model";
 import { searchAccounts } from "@/lib/admin/accounts";
@@ -29,6 +30,11 @@ export default async function AdminAccountsPage({
 
   return (
     <>
+      <PageHeader
+        eyebrow="Community"
+        title="Accounts"
+        description="Find someone who wrote in for help and see the state of their account: sign-in, email, suspension, deletion and how much they have logged. Never what they logged. Support actions are on each account's page."
+      />
       <Panel title="Find an account" aside="Every search and every account you open is recorded in the audit log.">
         <form className="flex flex-wrap items-end gap-3" role="search">
           <label className="block min-w-[260px] flex-1">
@@ -39,10 +45,10 @@ export default async function AdminAccountsPage({
               defaultValue={typed}
               maxLength={120}
               autoComplete="off"
-              className="w-full rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm text-builder-text [color-scheme:dark]"
+              className={inputClass}
             />
           </label>
-          <button type="submit" className="rounded-xl border border-builder-border px-4 py-2 text-sm text-builder-text">
+          <button type="submit" className={buttonPrimary}>
             Search
           </button>
         </form>
@@ -59,7 +65,7 @@ export default async function AdminAccountsPage({
             { label: "Signed in, 7 days", value: counts.signedInLast7Days, detail: "Last sign-in, not last use" },
             { label: "Signed in, 30 days", value: counts.signedInLast30Days, detail: null },
           ].map((tile) => (
-            <div key={tile.label} className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+            <div key={tile.label} className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
               <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">{tile.label}</p>
               <p className="mt-4 text-4xl font-semibold text-builder-text">{tile.value}</p>
               {tile.detail ? <p className="mt-2 text-sm text-builder-muted">{tile.detail}</p> : null}

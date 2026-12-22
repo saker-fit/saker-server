@@ -58,6 +58,7 @@ services:
       - ./migrate.sh:/saker/migrate.sh:ro
       - ./seed:/saker/seed:ro
       - ./community.sql:/saker/community.sql:ro
+      - ./invites.sql:/saker/invites.sql:ro
       - ./federation.sql:/saker/federation.sql:ro
     environment:
       PGHOST: db
@@ -97,6 +98,10 @@ services:
       # refreshes: 60 per 5 minutes after a burst of 30.
       GOTRUE_RATE_LIMIT_HEADER: X-Saker-Client-IP
       GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${SAKER_SIGNIN_RATE_LIMIT:-60}
+      # Invite-only sign-ups (SAKER_INVITE_ONLY): every sign-up must carry a code
+      # made with ./users.sh invite (invites.sql).
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: ${SAKER_INVITE_ONLY:-false}
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/saker_community/before_user_created
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
@@ -145,7 +150,8 @@ services:
     # The pinned Supabase Storage image plus Saker's upload-parser security fix.
     build:
       context: ../self-host/storage-security
-    image: ${COMPOSE_PROJECT_NAME:-saker-community}-storage:local
+    # start.sh sets SAKER_STORAGE_IMAGE to the release's ready-made image when there is one.
+    image: ${SAKER_STORAGE_IMAGE:-${COMPOSE_PROJECT_NAME:-saker-community}-storage:local}
     depends_on:
       db:
         condition: service_healthy
@@ -221,7 +227,8 @@ services:
     <<: *restart
     build:
       context: ../saker-api
-    image: ${COMPOSE_PROJECT_NAME:-saker-community}-api:local
+    # start.sh sets SAKER_API_IMAGE to the release's ready-made image when there is one.
+    image: ${SAKER_API_IMAGE:-${COMPOSE_PROJECT_NAME:-saker-community}-api:local}
     network_mode: service:caddy
     depends_on:
       caddy:
@@ -237,6 +244,8 @@ services:
       SAKER_AUTH_ISSUER: ${SAKER_ORIGIN}/auth/v1
       SAKER_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
       SAKER_TRUST_PROXY_CIDRS: none
+      # Tells the app to ask for an invite code when signing up.
+      SAKER_SIGNUP_INVITE_ONLY: ${SAKER_INVITE_ONLY:-false}
       # The assistant reads and changes a person's own data through these
       # routes, always with that person's own sign-in. Device sync stays off:
       # no account is on its allowlist.

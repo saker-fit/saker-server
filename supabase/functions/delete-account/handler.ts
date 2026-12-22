@@ -8,6 +8,7 @@ import {
   readAiManifest,
   retireAiManifest,
 } from './ai_connections.ts';
+import { appleAuthorizationCode, type AppleTokenRevoker } from './apple_sign_in.ts';
 
 /**
  * Every bucket that holds objects under an account's own folder. Must equal
@@ -55,6 +56,12 @@ export interface DeleteAccountDeps {
    * silent leftovers); an account without connections deletes normally.
    */
   aiConnections?: AiConnectionRetirer | null;
+  /**
+   * Ends Saker's access at Apple for an account confirmed with Apple's sheet.
+   * Null when the function has no Apple key; the summary records
+   * `not_configured` and the deletion is unaffected.
+   */
+  appleTokens?: AppleTokenRevoker | null;
   /** Waits between database retries; defaults to setTimeout (tests pass a no-op). */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -888,6 +895,13 @@ export function createDeleteAccountHandler(deps: DeleteAccountDeps) {
         deleted_user_id: auth.userId,
         verified_deleted: true,
       };
+      // Last, and never a reason to fail: the account is already gone.
+      const appleCode = appleAuthorizationCode(payload.appleAuthorizationCode);
+      if (appleCode) {
+        partialSummary.apple_sign_in = deps.appleTokens
+          ? await deps.appleTokens.revoke(appleCode).catch(() => 'failed')
+          : 'not_configured';
+      }
       partialSummary.scope_note =
         'Saker deleted app-controlled auth, cloud rows, and storage objects for this account. Apple Health and Health Connect data inside those external systems were not deleted.';
 

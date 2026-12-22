@@ -82,11 +82,14 @@ done
 
 echo "Starting an empty database..."
 docker compose up -d db
+# A new database first runs its setup on a temporary server that listens only
+# on its socket, then restarts. Wait for TCP, which only the real server opens.
+ready() { docker compose exec -T db psql -h 127.0.0.1 -U supabase_admin -d postgres -Atc 'select 1' >/dev/null 2>&1; }
 for _ in $(seq 1 90); do
-  if docker compose exec -T db psql -U supabase_admin -d postgres -Atc 'select 1' >/dev/null 2>&1; then break; fi
+  if ready; then break; fi
   sleep 2
 done
-docker compose exec -T db psql -U supabase_admin -d postgres -Atc 'select 1' >/dev/null
+ready || { echo "The empty database did not start. See: docker compose logs --tail 50 db" >&2; exit 1; }
 
 echo "Restoring the database..."
 # Roles first: the database's grants name them. Roles the empty database
@@ -96,6 +99,9 @@ docker compose exec -T db pg_restore -U supabase_admin -d postgres --clean --if-
   < "$backup/database.dump" 2> database-restore.log || true
 errors="$(grep -c 'error:' database-restore.log || true)"
 if [[ "$errors" != "0" ]]; then
+  # Stop the half-restored database too, so running this again does not
+  # first try to back it up.
+  docker compose stop >/dev/null 2>&1 || true
   echo "The database restore reported $errors error(s). Details: database-restore.log" >&2
   echo "The server is stopped. Fix the cause and run this again, or restore another backup." >&2
   exit 1

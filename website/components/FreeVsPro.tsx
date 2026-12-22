@@ -13,7 +13,9 @@ const FREE_ITEMS = [
   'Apple Health and Health Connect sync, weight trend and weekly check-ins',
   'Event Passport, friends, clubs and challenges',
   'Imports from other apps and a full data download on the web',
+  'Basic AI on phones with their own AI model: describe a meal, summaries of your day and week',
   'AI with your own API key, or by connecting your own ChatGPT or Claude',
+  'Share cards and Year in Review',
 ];
 
 const PRO_ITEMS = [
@@ -21,6 +23,7 @@ const PRO_ITEMS = [
   'Ask about your training and food, using your own data',
   'Log a meal by describing it, by voice or with a photo',
   'Plan changes it proposes, which you approve before anything is saved',
+  'More photo storage, plus colour themes, home screen icons, medal frames and rest-timer sounds',
 ];
 
 const FreeVsPro: React.FC = () => (
@@ -37,8 +40,8 @@ const FreeVsPro: React.FC = () => (
           Tracking is free. AI is optional.
         </h2>
         <p className="mt-5 text-base leading-8 text-slate-300">
-          Everything you log, plan and track in Saker is free, with no ads and no limits. Saker Pro pays for one
-          thing: built-in AI, which costs money every time it runs.
+          Everything you log, plan and track in Saker is free, with no ads and no limits on tracking. Saker Pro pays for one
+          thing: built-in AI, which costs money every time it runs, with a few extras on top.
         </p>
       </div>
 
@@ -75,7 +78,7 @@ const FreeVsPro: React.FC = () => (
             ))}
           </ul>
           <p className="mt-6 text-xs leading-5 text-slate-500">
-            Cancel any time in your App Store or Google Play account settings.
+            Cancel any time in your App Store account settings (or Google Play, once Saker is there).
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANDROID_PACKAGE, androidAppIntent, isEventInstanceId } from "../../lib/app-links.ts";
+import { ANDROID_PACKAGE, androidAppIntent, isEventInstanceId, parseServerJoinLink } from "../../lib/app-links.ts";
 
 test("event links accept only an event instance uuid", () => {
   assert.equal(isEventInstanceId("3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b"), true);
@@ -42,6 +42,22 @@ test("the Apple app-site association names the real iOS app and the Android App 
   const [detail] = aasa.applinks.details;
   // Saker LLC's Team ID and the iOS bundle id (sakerpro-android ios/Runner).
   assert.equal(detail.appID, "STAMVBUJRB.com.sakerpro.sakerPro");
-  assert.deepEqual(detail.paths, ["/event/*", "/connect-ai/review/*"]);
+  assert.deepEqual(detail.paths, ["/event/*", "/connect-ai/review/*", "/join/*"]);
   assert.equal(aasa.applinks.details.length, 1);
+});
+
+test("server join links accept a host name and an optional invite code", () => {
+  assert.deepEqual(parseServerJoinLink(["Fit.Example.com", "abcd2345"]), { host: "fit.example.com", code: "ABCD2345" });
+  assert.deepEqual(parseServerJoinLink(["fit.example.com:8443"]), { host: "fit.example.com:8443", code: null });
+  for (const parts of [
+    [],
+    ["192.168.1.5"],
+    ["localhost"],
+    ["saker.fit", "ABCD2345"],
+    ["fit.example.com", "ABCD234O"],
+    ["fit.example.com", "ABCD2345", "x"],
+    ["<script>.example.com"],
+  ]) {
+    assert.equal(parseServerJoinLink(parts), null, parts.join("/"));
+  }
 });

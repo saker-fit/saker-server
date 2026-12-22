@@ -39,6 +39,35 @@ html {
   scroll-behavior: smooth;
 }
 
+/*
+ * The admin area (/ops) wears the public site's palette: slate surfaces,
+ * slate borders and the site blue. Its pages are written with the builder-*
+ * colour names, so the shell re-points those names here instead of every page
+ * carrying a second set of classes.
+ */
+.ops-theme {
+  --color-builder-bg: #0f172a;
+  --color-builder-surface: #1e293b;
+  --color-builder-surface-hover: #253349;
+  --color-builder-border: #334155;
+  --color-builder-border-subtle: #1e293b;
+  --color-builder-accent: #3c83f6;
+  --color-builder-accent-hover: #2563eb;
+  --color-builder-muted: #94a3b8;
+  --color-builder-text: #ffffff;
+  --color-builder-text-secondary: #cbd5e1;
+}
+/* The site-wide "button, input { font: inherit }" below is unlayered, so it
+   beats Tailwind's size utilities on form controls. In the admin area the
+   utilities win again (Tailwind's own base already inherits the font). */
+.ops-theme :is(button, input, select, textarea) {
+  font: revert-layer;
+}
+.ops-theme select option {
+  background-color: #1e293b;
+  color: #ffffff;
+}
+
 .saker-hero-grid {
   background-image: linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg,rgba(255,255,255,0.8) 1px,transparent 1px);
   background-size: 72px 72px;

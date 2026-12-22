@@ -4,7 +4,7 @@ const operations = new Set([
   "settings.mutation", "settings.friend_search", "settings.submit",
   "activities.performance", "activities.health_update", "activities.workout_update", "activities.plan_link",
   "activities.fit_lookup", "activities.fit_link", "activities.fit_decode", "activities.fit_insert",
-  "hub.privacy", "admin.query", "admin.reports", "admin.arena", "admin.dashboard",
+  "hub.privacy", "admin.query", "admin.reports", "admin.arena", "admin.dashboard", "admin.overview", "admin.passport", "admin.moderation",
   "ops.report_rpc", "ops.social_verify", "admin.federation_reports", "ops.federation_report", "athlete.export", "athlete.export_section",
   "onboarding.save",
   "progression.read",

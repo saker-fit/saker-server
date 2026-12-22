@@ -8,6 +8,12 @@ export function formatUtc(value: string | null | undefined): string {
   return date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";
 }
 
+/** A calendar date ("2027-01-17") as "Jan 17, 2027". The date is the race's own, so no time zone moves it. */
+export function formatDay(value: string | null | undefined): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value ?? "–";
+  return new Date(value + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
 /** "3 days ago", "today": a rough age next to an exact time. */
 export function ago(value: string | null | undefined, now: Date = new Date()): string | null {
   if (!value) return null;
@@ -34,9 +40,9 @@ export function StatusBadge({ tone, children }: { tone: keyof typeof TONES; chil
 
 export function Panel({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+    <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-xl font-semibold">{title}</h2>
+        <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">{title}</h2>
         {aside ? <div className="text-sm text-builder-muted">{aside}</div> : null}
       </div>
       {children}
