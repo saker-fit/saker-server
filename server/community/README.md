@@ -204,9 +204,12 @@ seven days.
   weight, water, fasting, recovery, health imports, photos, profiles (with
   "PRs (12 mo)" and Compare badges), monthly challenges, clubs, Year in
   Review, share images, and the social feed between people on your server.
-- **Route maps on posts:** drawn on the phone. Map tiles come from
-  OpenFreeMap, straight to the phone; your server stores only the finished
-  picture.
+- **Splits, graphs, best efforts and route maps** on activities and posts
+  come from Garmin's GPS samples, so for now they appear only on Saker Cloud.
+  The database parts are in the kit and simply stay empty. Heart rate that
+  the phone reads from Apple Health or Health Connect is still drawn on the
+  phone, for the owner only. Where a map is drawn, its tiles come from
+  OpenFreeMap straight to the phone.
 - **Basic AI on the phone** (Apple Intelligence or Gemini Nano, where the
   phone has it) works the same, because it never uses a server.
 - **AI:** included for everyone when you set a key. Without a key, people can
