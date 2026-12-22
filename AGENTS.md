@@ -16,8 +16,8 @@ something here is unclear.
 - Never run `docker compose down -v` or delete Docker volumes: that erases
   every account and all data.
 - Ask the person before you install software, open router ports, change DNS,
-  or answer the optional questions in `setup.sh` (email, AI key, weather key,
-  website). Signing in to accounts (Tailscale, Cloudflare, a domain registrar)
+  or answer the optional questions in `setup.sh` (sign-ups, email, AI key,
+  weather key, website). Signing in to accounts (Tailscale, Cloudflare, a domain registrar)
   is always the person's job.
 - Do not change files in this repository. If a script fails, read its message
   and the logs, fix the cause on the machine (for example start Docker), and
@@ -86,6 +86,11 @@ Pick the line for the choice from step 1. `setup.sh` asks a few questions;
 the defaults are fine for a test server. Ask the person before answering the
 optional ones (email, Anthropic API key, OpenWeatherMap key, website); leave
 them empty if they don't know. For the website, the folder is `../../website`.
+
+`setup.sh` also asks whether sign-ups are open or closed. Open lets anyone who
+knows the address create an account (and use the AI key, if one is set);
+closed means only accounts added with `./users.sh add EMAIL`. Ask the person.
+The default is open for the quick try and closed for every other choice.
 
 **Quick try:**
 
@@ -172,6 +177,9 @@ Tell the person, with the real address filled in:
 4. Check the name shown, tap **Use this server**, then close Saker and open it
    again.
 5. Tap **Sign Up** and create an account. It exists only on this server.
+   If sign-ups are closed, first run `./users.sh add <their email>` instead.
+   It prints a temporary password, shown once: tell it to the person, who
+   signs in with it and changes it under **Settings > Account**.
 
 To go back to Saker Cloud later: on the sign-in screen tap **Server: ... ·
 Change**, then **Switch back to Saker Cloud**.
@@ -181,8 +189,12 @@ Change**, then **Switch back to Saker Cloud**.
 - If the server will be kept: run `./backup.sh --schedule` (Linux and macOS;
   on Windows run `./backup.sh` now and then) and remind the person to copy
   the `backups` folder somewhere off the computer.
-- Once their own accounts exist, offer to stop strangers signing up: set
-  `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh`.
+- If sign-ups are open, once their own accounts exist offer to stop strangers
+  signing up: set `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh`.
+- Accounts: `./users.sh list`, `./users.sh add EMAIL`, `./users.sh reset EMAIL`
+  (a new temporary password, for a forgotten one when the server sends no
+  email), `./users.sh suspend EMAIL` and `./users.sh unsuspend EMAIL`. Show a
+  temporary password only to the person running the server.
 - Quick try: after the computer restarts, run `./start.sh` again. It prints
   the new address; each phone enters it under **Server: ... · Change** and
   signs in again.

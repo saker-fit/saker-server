@@ -163,6 +163,19 @@ ask SAKER_SUPPORT_CONTACT "How people on this server can reach you (email or lin
 ask SAKER_PRIVACY_NOTICE "One line on who can see data on this server" "This server is run privately. Its operator can access the data stored on it."
 
 echo
+echo "Who may create an account here?"
+echo "  open:   anyone who knows this server's address (and they use your AI key, if you set one)"
+echo "  closed: only accounts you add with ./users.sh add EMAIL"
+signups_default=closed
+if $local_trial || $quick_tunnel; then signups_default=open; fi
+ask SAKER_SIGNUPS "Sign-ups (open or closed)" "$signups_default"
+case "$(printf '%s' "$SAKER_SIGNUPS" | tr 'A-Z' 'a-z')" in
+  open|o|yes|y) SAKER_DISABLE_SIGNUP=false ;;
+  closed|c|no|n) SAKER_DISABLE_SIGNUP=true ;;
+  *) echo "Please answer open or closed." >&2; exit 1 ;;
+esac
+
+echo
 echo "Email is optional. Without it, new accounts work at once, but password reset by email is unavailable."
 ask SMTP_HOST "SMTP server (leave empty to skip email)"
 SMTP_PORT="${SMTP_PORT:-}"; SMTP_USER="${SMTP_USER:-}"; SMTP_PASS="${SMTP_PASS:-}"; SMTP_SENDER="${SMTP_SENDER:-}"
@@ -304,7 +317,7 @@ SAKER_PRIVACY_NOTICE="$SAKER_PRIVACY_NOTICE"
 
 # --- Accounts ---
 # Set to true once your own accounts exist to stop anyone else signing up.
-SAKER_DISABLE_SIGNUP="false"
+SAKER_DISABLE_SIGNUP="$SAKER_DISABLE_SIGNUP"
 SAKER_EMAIL_AUTOCONFIRM="$SAKER_EMAIL_AUTOCONFIRM"
 SMTP_HOST="$SMTP_HOST"
 SMTP_PORT="${SMTP_PORT:-587}"
@@ -358,4 +371,11 @@ elif $cloudflare_tunnel; then
   echo "$SAKER_DOMAIN -> http://caddy:8000"
 else
   echo "Saved .env. Next: ./start.sh"
+fi
+if [[ "$SAKER_DISABLE_SIGNUP" == true ]]; then
+  echo "Sign-ups are closed. After ./start.sh, add each account with ./users.sh add EMAIL"
+  echo "(it prints a temporary password). To open them: SAKER_DISABLE_SIGNUP=\"false\" in .env, then ./start.sh"
+else
+  echo "Sign-ups are open. Once your own accounts exist, you can close them:"
+  echo "SAKER_DISABLE_SIGNUP=\"true\" in .env, then ./start.sh"
 fi

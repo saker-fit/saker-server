@@ -92,6 +92,11 @@ services:
       GOTRUE_SITE_URL: ${SAKER_ORIGIN}
       GOTRUE_URI_ALLOW_LIST: ${SAKER_ORIGIN}/**,fit.saker.app://**,https://saker.fit/**
       GOTRUE_DISABLE_SIGNUP: ${SAKER_DISABLE_SIGNUP:-false}
+      # Limits per visitor address, which Caddy puts in this header. Without it the
+      # sign-in service applies no limits at all. Password sign-ins and token
+      # refreshes: 60 per 5 minutes after a burst of 30.
+      GOTRUE_RATE_LIMIT_HEADER: X-Saker-Client-IP
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${SAKER_SIGNIN_RATE_LIMIT:-60}
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated

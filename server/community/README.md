@@ -126,7 +126,20 @@ website repository. The first build takes a few minutes.
 | See what is running | `docker compose ps` |
 | Read the logs | `docker compose logs --tail 100` |
 | Stop | `docker compose stop` |
-| Stop new sign-ups | set `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh` |
+| Stop or allow new sign-ups | set `SAKER_DISABLE_SIGNUP="true"` (or `"false"`) in `.env`, then `./start.sh` |
+| List accounts | `./users.sh list` |
+| Add an account | `./users.sh add EMAIL` (prints a temporary password, shown once) |
+| Forgotten password | `./users.sh reset EMAIL` (a new temporary password) |
+| Suspend or restore an account | `./users.sh suspend EMAIL`, `./users.sh unsuspend EMAIL` |
+
+`setup.sh` asks whether sign-ups are open (anyone who knows the address,
+who then also uses your AI key if you set one) or closed (only accounts you
+add with `./users.sh add`). People change a temporary password in the app
+under **Settings > Account**. Password sign-ins, sign-ups and codes are
+limited per visitor address (sign-ins: 60 per 5 minutes after a burst of 30;
+change it with `SAKER_SIGNIN_RATE_LIMIT` in `.env`). Behind a tunnel,
+Tailscale or your own proxy, the visitor's address comes from
+`X-Forwarded-For`, so your proxy must add it.
 
 A second copy of the kit on the same computer, in another folder, gets its
 own Docker project name (`COMPOSE_PROJECT_NAME` in `.env`), data and local
