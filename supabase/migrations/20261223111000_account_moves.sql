@@ -677,10 +677,11 @@ BEGIN
            SELECT private.account_move_resolve(p_move, 'health_activities', a.old) AS id
              FROM jsonb_array_elements_text(COALESCE(NULLIF(_row -> 'tagged_activity_ids', 'null'), '[]')) AS a(old)) AS n WHERE n.id IS NOT NULL));
     WHEN 'user_posts' THEN
-      -- The date a post must carry follows from what it shows.
+      -- The date a post must carry follows from what it shows, by the person's own day
+      -- (user_posts_integrity_guard as of 20261223130000).
       _row := _row || jsonb_build_object('deleted', false, 'post_date', COALESCE(
         CASE _row ->> 'post_type'
-          WHEN 'workout' THEN (SELECT (w.logged_at AT TIME ZONE 'UTC')::date FROM public.workouts AS w WHERE w.id = (_row ->> 'workout_id')::bigint)
+          WHEN 'workout' THEN (SELECT public.health_activity_local_date(w.user_id, w.logged_at) FROM public.workouts AS w WHERE w.id = (_row ->> 'workout_id')::bigint)
           WHEN 'activity' THEN (SELECT public.health_activity_local_date(a.user_id, a.start_time) FROM public.health_activities AS a WHERE a.id = (_row ->> 'activity_id')::bigint)
           WHEN 'passport' THEN (SELECT e.date FROM public.user_event_participations AS u JOIN public.event_instances AS e ON e.id = u.event_instance_id
                                  WHERE u.id = (_row ->> 'passport_entry_id')::uuid)
