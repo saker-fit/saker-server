@@ -2,7 +2,7 @@
   "repository": "saker-fit/saker-server",
   "commit": "2cecb98cbbd76f92f402ff1fdc329c53556a9a3b",
   "files": {
-    "vendor/api-client/client/README.md": "791a877366bf104295cb5175053810b1df6311831f2e3c567e75c10af8438cce",
+    "vendor/api-client/client/README.md": "6bb21722c20bcda175f7b2f638dae75fa6a6af5793fd6b1009476d0530c7a911",
     "vendor/api-client/client/package.json": "793ee8e7f9d53ee22c095eadcddc29703cb4c1d0b1b1e62679e80e3ae47a3e7d",
     "vendor/api-client/client/src/assistant-tools.ts": "e31af8ffc80bcb5a1c01516a8e47fa44b829bb65564086cbaa9bb43f5ab7f011",
     "vendor/api-client/client/src/changes.ts": "313399d915b7efcc417f18c5b51e4385bae5bd09dab4e2f0988d4cc1b996f1b6",
