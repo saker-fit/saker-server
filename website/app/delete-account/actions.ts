@@ -7,6 +7,7 @@ import { deleteSakerAccount } from "@/lib/account-deletion/delete-account";
 import { buildLoginUrl } from "@/lib/auth/redirect";
 import { CAPTCHA_REQUIRED_MESSAGE, isCaptchaError, readCaptchaToken } from "@/lib/auth/turnstile";
 import { getSakerAccountUser } from "@/lib/auth/saker-account";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const DELETE_ACCOUNT_PATH = "/delete-account";
@@ -127,6 +128,10 @@ export async function deleteAccountAction(
   if (!user.email || !password || password.length > 256) {
     return failure("Confirm your current password before permanently deleting this account.");
   }
+  if (!(await checkRateLimit(RATE_LIMITS.passwordCheck, user.id)).allowed) {
+    return failure("Too many tries. Wait a minute and try again.");
+  }
+  let accessToken: string | null = null;
   // Verify fresh credentials against this exact validated owner; never accept a
   // submitted account identifier or rely only on an old browser session.
   try {
@@ -139,6 +144,7 @@ export async function deleteAccountAction(
     if (reauthenticationError || reauthenticated.user?.id !== user.id) {
       return failure("Password confirmation failed. Try again or reset your password first.");
     }
+    accessToken = reauthenticated.session?.access_token ?? null;
   } catch {
     return failure("Password confirmation is temporarily unavailable. Wait a moment and try again.");
   }
@@ -151,6 +157,7 @@ export async function deleteAccountAction(
     // No IP address or browser string: the request row outlives the account,
     // and the deletion audit needs neither (privacy review W3-I3).
     const result = await deleteSakerAccount({
+      accessToken,
       idempotencyKey: globalThis.crypto?.randomUUID?.() ?? null,
       requestMetadata: { surface: "website" },
       userId: user.id,
@@ -176,7 +183,7 @@ export async function deleteAccountAction(
     if (signOutError) {
       console.warn("[delete-account] sign-out after deletion failed");
     }
-  } catch (error) {
+  } catch {
     console.warn("[delete-account] sign-out after deletion threw");
   }
 

@@ -196,10 +196,6 @@ function formatSignedValue(value: number): string {
     return '0';
 }
 
-export function formatNumericStat(value: number, estimated = false): string {
-    return `${estimated ? '~' : ''}${value}`;
-}
-
 function formatDistanceValue(value: number, unit: DistanceUnit): string {
     if (unit === 'm' || unit === 'yd') {
         return `${Math.round(value)} ${unit}`;

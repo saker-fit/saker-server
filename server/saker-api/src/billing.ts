@@ -30,6 +30,7 @@ import {
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
 import type { AuthVerifier } from './auth.js';
+import { UnknownCallerLimit } from './load-limits.js';
 import { ApiError, authenticationRequired } from './errors.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
@@ -963,6 +964,10 @@ export function registerBillingRoutes(
       return { manage_url: url };
     },
   );
+  // A made-up id costs RevenueCat calls and lookups, and anyone can make up a new one for each
+  // request. Webhooks still store purchases if this limit is ever reached.
+  const unknownRefreshes = new UnknownCallerLimit(600);
+  const unknownStatus = new UnknownCallerLimit(3000);
   // Saker Pro bought from an account on a self-hosted server (migration 20261209110000).
   // The id is the caller: nothing here needs or gives a Saker Cloud session.
   const selfHostCaller = (request: FastifyRequest): string => {
@@ -983,7 +988,9 @@ export function registerBillingRoutes(
     },
     async (request, reply) => {
       const id = selfHostCaller(request);
+      unknownStatus.check(id);
       const user = (await runtime.store.resolveCustomer?.(id)) ?? null;
+      if (user !== null) unknownStatus.learn(id);
       void reply.header('cache-control', 'no-store');
       return { is_pro: user !== null && (await runtime.store.hasPro(user)) };
     },
@@ -1011,12 +1018,14 @@ export function registerBillingRoutes(
           'retryable_transport',
           'Saker Pro for self-hosted accounts is not available yet.',
         );
+      unknownRefreshes.check(id);
       const snapshot = await runtime.revenueCat.subscriber(id, id);
       const user = snapshot.active
         ? await runtime.store.selfHostAccount(id)
         : ((await runtime.store.resolveCustomer?.(id)) ?? null);
       void reply.header('cache-control', 'no-store');
       if (user === null) return { is_pro: false };
+      unknownRefreshes.learn(id);
       await runtime.store.apply({
         userId: id,
         eventId: `selfhost_refresh:${randomUUID()}`,

@@ -40,6 +40,7 @@ import {
   warnIfSemanticRoleReachesNet,
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
+import { ByteGate, UnknownCallerLimit } from './load-limits.js';
 import { ApiError, authenticationRequired } from './errors.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
@@ -75,6 +76,60 @@ export const maximumPromptTokens = 98_000;
  * (16 MiB decoded is 21.3 MiB of base64) plus the conversation text.
  */
 export const maximumAiRequestBytes = 24 * 1024 * 1024;
+/**
+ * Bodies held in memory at once, for everyone and for one account. A request keeps its body
+ * until it is answered, so without this a few accounts sending many large requests together
+ * would run the server out of memory. The app sends one request at a time, up to a few MiB.
+ */
+export const maximumAiBytesInFlight = 2 * maximumAiRequestBytes;
+const maximumAiRequestsInFlight = 200;
+const maximumAiRequestsWaiting = 200;
+const aiGateWaitMilliseconds = 10_000;
+export const maximumAiRequestsPerAccount = 4;
+
+/** Admits AI requests before their body is read. One per server, shared by both route sets. */
+export class AiRequestGate {
+  readonly #all = new ByteGate(
+    maximumAiRequestsInFlight,
+    maximumAiBytesInFlight,
+    aiGateWaitMilliseconds,
+    maximumAiRequestsWaiting,
+  );
+  readonly #accounts = new Map<string, { requests: number; bytes: number }>();
+
+  /** A function that ends the request, to be called once it is answered or gone. */
+  public async enter(account: string, bytes: number): Promise<() => void> {
+    const mine = this.#accounts.get(account) ?? { requests: 0, bytes: 0 };
+    if (
+      mine.requests >= maximumAiRequestsPerAccount ||
+      mine.bytes + bytes > maximumAiRequestBytes
+    )
+      throw new ApiError(
+        429,
+        'ai_requests_in_progress',
+        'retryable_transport',
+        'Wait for your other AI requests to finish.',
+        { retryAfterSeconds: 10 },
+      );
+    mine.requests++;
+    mine.bytes += bytes;
+    this.#accounts.set(account, mine);
+    const leave = () => {
+      mine.requests--;
+      mine.bytes -= bytes;
+      if (mine.requests === 0) this.#accounts.delete(account);
+    };
+    const release = await this.#all.enter(bytes);
+    if (release === null) {
+      leave();
+      throw upstreamUnavailable('ai_busy', 10);
+    }
+    return () => {
+      release();
+      leave();
+    };
+  }
+}
 /**
  * Images per request, counting photos replayed from earlier turns of the same chat: a photo
  * food chat sends its photos again with every follow-up, at most 3 per turn
@@ -1462,6 +1517,7 @@ export const selfHostAiMessagesPath = '/v1/ai/selfhost/messages';
 export const selfHostAiAllowancePath = '/v1/ai/selfhost/allowance';
 
 interface HostedAiRouteSet {
+  readonly gate: AiRequestGate;
   readonly messagesPath: string;
   readonly allowancePath: string;
   /** The account the request is for; throws when there is none. */
@@ -1478,7 +1534,9 @@ export function registerHostedAiRoutes(
     readonly billing?: BillingRuntime;
   },
 ): void {
+  const gate = new AiRequestGate();
   registerHostedAiRouteSet(app, options, {
+    gate,
     messagesPath: hostedAiMessagesPath,
     allowancePath: hostedAiAllowancePath,
     sessions: true,
@@ -1502,7 +1560,9 @@ export function registerHostedAiRoutes(
     billing.store.resolveCustomer !== undefined
   ) {
     const resolve = billing.store.resolveCustomer.bind(billing.store);
+    const unknownIds = new UnknownCallerLimit(3000);
     registerHostedAiRouteSet(app, options, {
+      gate,
       messagesPath: selfHostAiMessagesPath,
       allowancePath: selfHostAiAllowancePath,
       sessions: false,
@@ -1511,8 +1571,10 @@ export function registerHostedAiRoutes(
           request.headers.authorization,
         );
         if (id === null) throw authenticationRequired('invalid_token');
+        unknownIds.check(id);
         const user = await resolve(id);
         if (user === null) throw proRequired();
+        unknownIds.learn(id);
         return user;
       },
     });
@@ -1546,6 +1608,7 @@ function registerHostedAiRouteSet(
             max,
             timeWindow: '1 minute',
             keyGenerator: selfHostRateKey,
+            hook: 'onRequest' as const,
           },
         };
 
@@ -1596,10 +1659,11 @@ function registerHostedAiRouteSet(
   // (up to maximumAiRequestBytes) is read and parsed. Order: the signature check
   // (app-level onRequest), then this route's per-account rate limit (route-level
   // onRequest, so it runs after authentication and is keyed by the verified account),
-  // then, in preParsing, first-party, header, content-type and Saker Pro checks.
+  // then, in preParsing, first-party, header, content-type and Saker Pro checks,
+  // and last the limit on bodies held in memory.
   const refuseBeforeBody = async (
     request: FastifyRequest,
-    _reply: FastifyReply,
+    reply: FastifyReply,
     payload: unknown,
   ): Promise<unknown> => {
     const userId = await auth(request);
@@ -1618,8 +1682,22 @@ function registerHostedAiRouteSet(
         'permanent_request',
         'Content-Type must be application/json.',
       );
+    const admitted = async (): Promise<unknown> => {
+      const declared = Number(request.headers['content-length']);
+      const leave = await set.gate.enter(
+        userId,
+        // Without a declared length the body may be as large as the limit allows.
+        Number.isSafeInteger(declared) && declared >= 0
+          ? Math.min(declared, maximumAiRequestBytes)
+          : maximumAiRequestBytes,
+      );
+      // Closes after the answer is sent, and also when the caller hangs up.
+      if (reply.raw.destroyed) leave();
+      else reply.raw.once('close', leave);
+      return payload;
+    };
     // A self-hosted server with its operator's key has no Saker Pro: everyone may use it.
-    if (runtime.everyoneEntitled === true) return payload;
+    if (runtime.everyoneEntitled === true) return admitted();
     const isPro = options.billing?.isPro;
     if (isPro === undefined)
       throw new ApiError(
@@ -1630,7 +1708,7 @@ function registerHostedAiRouteSet(
       );
     // Storage failures throw 503 billing_store_unavailable and pass through unchanged.
     if (!(await isPro(userId))) throw proRequired();
-    return payload;
+    return admitted();
   };
 
   app.post(

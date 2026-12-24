@@ -25,10 +25,7 @@ import { useAuth } from './useAuth';
 import { loadDevicePlanIntoBuilder } from './devicePlanImport';
 import type { SessionDurationCapabilities } from './sessionDuration';
 import type {
-    BuilderExerciseSelection,
-    NutritionTarget,
     SavedRoutine,
-    Session,
     WorkoutTemplate,
 } from './types';
 

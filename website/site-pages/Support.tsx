@@ -49,6 +49,13 @@ const Support: React.FC = () => {
             <p>You do not need to be signed in to read this page or to email us.</p>
           </Section>
 
+          <Section title="Help Center">
+            <p>
+              Step-by-step guides for logging, importing, calorie targets, privacy and more are in the{' '}
+              <Link href="/help" className={linkClass}>help center</Link>.
+            </p>
+          </Section>
+
           <Section title="Common Questions" id="faq">
             <Question question="I forgot my password. How do I reset it?">
               <p>

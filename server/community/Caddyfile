@@ -43,8 +43,12 @@
 	# The API also answers every other /.well-known/ path (with 404), so the
 	# website never advertises Saker Cloud's assistant sign-in here.
 	@saker_api path /.well-known/* /api/v1 /api/v1/* /v1/ai/* /healthz /readyz
+	# The API limits requests per visitor address too. It shares this container's
+	# network, so it is told the visitor's address here, and trusts it only from here.
 	handle @saker_api {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# Everything else is the website, when this server runs it (SAKER_WEBSITE_DIR).
 	# It runs behind this gateway, so it is told plain http and takes its
@@ -61,6 +65,9 @@
 
 # Public address: https://your.domain (or http://127.0.0.1 for a local trial).
 {$SAKER_SITE_ADDRESS} {
+	# Browsers that have visited once keep using HTTPS for this name for a year.
+	# They ignore the header on plain http, so the local trial is not affected.
+	header Strict-Transport-Security "max-age=31536000"
 	import saker_routes
 }
 

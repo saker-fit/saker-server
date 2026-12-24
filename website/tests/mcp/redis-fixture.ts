@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { createServer } from "node:http";
 import { once } from "node:events";

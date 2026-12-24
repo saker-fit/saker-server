@@ -23,7 +23,15 @@ export const SELF_HOSTED_OPS_HOME = "/ops/reports";
 export const ABOUT_SERVER_PATH = "/about-server";
 
 // Saker Cloud's marketing pages. On a self-hosted server they lead home.
-const HOME_PREFIXES = Object.freeze(["/start", "/blog", "/pro"]);
+const HOME_PREFIXES = Object.freeze([
+  "/start",
+  "/blog",
+  "/pro",
+  "/calculators",
+  "/help",
+  "/changelog",
+  "/self-host",
+]);
 
 // Saker Cloud's own policies and support. The operator's notice replaces them.
 const POLICY_PATHS = Object.freeze([
@@ -39,6 +47,7 @@ const POLICY_PATHS = Object.freeze([
 // saker.fit as the authorization server).
 const MISSING_PREFIXES = Object.freeze([
   "/ops/flagged-foods",
+  "/ops/submitted-foods",
   "/ops/challenges",
   "/ops/races",
   "/ops/medals",

@@ -1,5 +1,5 @@
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import 'jsr:@supabase/functions-js@2.120.0/edge-runtime.d.ts';
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.120.0';
 import { createDeleteAccountHandler } from './handler.ts';
 import {
   type BillingCustomerDeleter,
@@ -9,6 +9,7 @@ import {
   type AiConnectionRetirer,
   createRedisAiConnectionRetirer,
 } from './ai_connections.ts';
+import { createGarminLinkForgetter } from './garmin.ts';
 import { createAppleTokenRevoker } from './apple_sign_in.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
@@ -101,6 +102,10 @@ Deno.serve(
     nowSeconds: () => Math.floor(Date.now() / 1000),
     billingCustomer: billingCustomer(),
     aiConnections: aiConnections(),
+    // Saker Cloud only: the origin of the Saker API, which holds the Garmin keys.
+    garminLink: createGarminLinkForgetter(
+      Deno.env.get('SAKER_API_ORIGIN')?.trim() ?? '',
+    ),
     // Sign in with Apple: the key made under Certificates, Identifiers &
     // Profiles > Keys. Unset means Saker's access at Apple is not ended.
     appleTokens: createAppleTokenRevoker({

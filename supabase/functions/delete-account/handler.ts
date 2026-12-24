@@ -1,4 +1,4 @@
-import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2.120.0';
 import { withCors } from '../_shared/cors.ts';
 import { readBodyText } from '../_shared/body.ts';
 import { checkRecentSignIn, deletionFailureBody } from './policy.ts';
@@ -8,6 +8,7 @@ import {
   readAiManifest,
   retireAiManifest,
 } from './ai_connections.ts';
+import type { GarminLinkForgetter } from './garmin.ts';
 import { appleAuthorizationCode, type AppleTokenRevoker } from './apple_sign_in.ts';
 
 /**
@@ -62,6 +63,8 @@ export interface DeleteAccountDeps {
    * `not_configured` and the deletion is unaffected.
    */
   appleTokens?: AppleTokenRevoker | null;
+  /** Ends Saker's access at Garmin. Null where there is no Garmin, as on a self-hosted server. */
+  garminLink?: GarminLinkForgetter | null;
   /** Waits between database retries; defaults to setTimeout (tests pass a no-op). */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -816,6 +819,14 @@ export function createDeleteAccountHandler(deps: DeleteAccountDeps) {
           provider: 'revenuecat',
           result: 'not_configured',
         };
+      }
+
+      // Before the marker, because the Saker API refuses a locked account.
+      // Never a reason to fail the deletion.
+      if (deps.garminLink) {
+        partialSummary.garmin = await deps.garminLink
+          .forget(auth.accessToken)
+          .catch(() => 'failed');
       }
 
       // Persisted before the first removal, not only on failure: a run that

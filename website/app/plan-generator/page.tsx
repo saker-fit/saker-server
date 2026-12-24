@@ -1,7 +1,6 @@
-"use client";
+import { permanentRedirect } from "next/navigation";
 
-import BuilderPage from "@/builder/BuilderPage";
-
+/** An old address for the Builder. */
 export default function PlanGeneratorPage() {
-  return <BuilderPage />;
+  permanentRedirect("/builder");
 }

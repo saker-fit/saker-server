@@ -1,11 +1,13 @@
 import { readAllRows, readRowsForIds } from "../data/pagination.ts";
 import { reportDiagnostic } from "../security/diagnostics.ts";
-import { fromTableByName, rpcNotInSnapshot } from "../supabase/typed.ts";
+import { fromTableByName, rpcByName } from "../supabase/typed.ts";
 import {
+  ACCOUNT_EXPORT_FUNCTION,
   EXPORT_EXCLUSIONS,
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
   EXPORT_SOURCES,
+  SOCIAL_EXPORT_FUNCTION,
   type ExportSource,
 } from "./manifest.ts";
 
@@ -38,37 +40,53 @@ export interface FullDataExport {
 /** Owned tables are read this many at a time; child tables follow their parents. */
 const CONCURRENT_READS = 4;
 
-type SocialRead = { kind: "ok"; data: Row } | { kind: "missing" } | { kind: "failed" };
+const NOT_AVAILABLE_NOTE =
+  "Not available in this download yet. This part of your data is kept; it will be included once the server is updated.";
+
+type ExportFunction = typeof SOCIAL_EXPORT_FUNCTION | typeof ACCOUNT_EXPORT_FUNCTION;
+type FunctionRead = { kind: "ok"; data: Row } | { kind: "missing" } | { kind: "failed" };
+
+const OPERATIONS = {
+  [SOCIAL_EXPORT_FUNCTION]: "account.data_export_social",
+  [ACCOUNT_EXPORT_FUNCTION]: "account.data_export_account",
+} as const;
 
 /** PostgREST "function not found" and Postgres "undefined function". */
 function isMissingFunction(error: { code?: string } | null | undefined) {
   return error?.code === "PGRST202" || error?.code === "42883";
 }
 
-async function readSocial(client: unknown): Promise<SocialRead> {
+/** PostgREST "table not found" and Postgres "undefined table": a server without this feature yet. */
+function isMissingTable(error: unknown) {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "PGRST205" || code === "42P01";
+}
+
+async function readExportFunction(client: unknown, name: ExportFunction): Promise<FunctionRead> {
+  const operation = OPERATIONS[name];
   try {
-    const { data, error } = await rpcNotInSnapshot(client, "export_my_social_data", {});
+    const { data, error } = await rpcByName(client, name, {});
     if (error) {
       if (isMissingFunction(error)) {
-        reportDiagnostic("account.data_export_social", "rpc_missing", error, "warn");
+        reportDiagnostic(operation, "rpc_missing", error, "warn");
         return { kind: "missing" };
       }
-      reportDiagnostic("account.data_export_social", "failed", error);
+      reportDiagnostic(operation, "failed", error);
       return { kind: "failed" };
     }
     if (!data || typeof data !== "object" || Array.isArray(data)) {
-      reportDiagnostic("account.data_export_social", "invalid_response");
+      reportDiagnostic(operation, "invalid_response");
       return { kind: "failed" };
     }
     return { kind: "ok", data: data as Row };
   } catch (error) {
-    reportDiagnostic("account.data_export_social", "failed", error);
+    reportDiagnostic(operation, "failed", error);
     return { kind: "failed" };
   }
 }
 
 /** The function's rows for one table: only the caller's own, only the listed columns. */
-function socialRows(data: Row, source: { table: string; owner: string; columns?: string }, userId: string): Row[] | null {
+function functionRows(data: Row, source: { table: string; owner: string; columns?: string }, userId: string): Row[] | null {
   const value = data[source.table];
   if (!Array.isArray(value)) return null;
   const columns = source.columns?.split(",").map((column) => column.trim()).filter(Boolean);
@@ -96,33 +114,40 @@ export async function buildFullDataExport(input: {
   const { client, userId } = input;
   const sources = input.sources ?? EXPORT_SOURCES;
   const read = new Map<string, ExportedTable>();
-  // One call for every section the social function serves.
-  let social: Promise<SocialRead> | null = null;
+  // One call per export function, for every section it serves.
+  const functions = new Map<ExportFunction, Promise<FunctionRead>>();
+  const readFunction = (name: ExportFunction) => {
+    let result = functions.get(name);
+    if (!result) functions.set(name, (result = readExportFunction(client, name)));
+    return result;
+  };
 
   async function readSource(source: ExportSource): Promise<ExportedTable> {
-    const columns = source.columns ?? "*";
     if ("via" in source) {
-      const result = await (social ??= readSocial(client));
+      const result = await readFunction(source.via);
       if (result.kind === "missing") {
         return {
           table: source.table,
           status: "unavailable",
           rows: [],
-          note: "Not available in this download yet. This part of your data is kept; it will be included once the server is updated.",
+          note: NOT_AVAILABLE_NOTE,
         };
       }
-      const rows = result.kind === "ok" ? socialRows(result.data, source, userId) : null;
+      const rows = result.kind === "ok" ? functionRows(result.data, source, userId) : null;
       if (!rows) {
-        if (result.kind === "ok") reportDiagnostic("account.data_export_social", "invalid_response");
+        if (result.kind === "ok") reportDiagnostic(OPERATIONS[source.via], "invalid_response");
         return { table: source.table, status: "failed", rows: [], note: "Could not be read. Try the export again later." };
       }
       return { table: source.table, status: "complete", rows };
     }
+    const columns = source.columns ?? "*";
     try {
       if ("owner" in source) {
-        const rows = await readAllRows<Row>(() =>
-          fromTableByName(client, source.table).select(columns).eq(source.owner, userId).order(source.order, { ascending: true }),
-        );
+        const rows = await readAllRows<Row>(() => {
+          let query = fromTableByName(client, source.table).select(columns).eq(source.owner, userId);
+          for (const column of source.order.split(",")) query = query.order(column.trim(), { ascending: true });
+          return query;
+        }, undefined, source.pageSize);
         return { table: source.table, status: "complete", rows };
       }
       const parent = read.get(source.parent);
@@ -139,6 +164,10 @@ export async function buildFullDataExport(input: {
           );
       return { table: source.table, status: "complete", rows };
     } catch (error) {
+      if (isMissingTable(error)) {
+        reportDiagnostic("account.data_export_table", "table_missing", error, "warn");
+        return { table: source.table, status: "unavailable", rows: [], note: NOT_AVAILABLE_NOTE };
+      }
       reportDiagnostic("account.data_export_table", "failed", error);
       return { table: source.table, status: "failed", rows: [], note: "Could not be read. Try the export again later." };
     }

@@ -61,6 +61,14 @@ export default async function FlaggedFoodDetailPage({
           >
             Back to Flagged Foods
           </Link>
+          {food?.is_manual_contribution && !food.is_verified ? (
+            <Link
+              href="/ops/submitted-foods"
+              className="rounded-xl border border-builder-border px-4 py-2 text-sm text-builder-text"
+            >
+              Back to submitted foods
+            </Link>
+          ) : null}
         </div>
       </section>
 

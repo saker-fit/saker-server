@@ -15,7 +15,3 @@ export function parseHttpsUrl(value: string) {
     return null;
   }
 }
-
-export function isHttpsUrl(value: string) {
-  return parseHttpsUrl(value) !== null;
-}

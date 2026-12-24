@@ -15,7 +15,4 @@ The original MIT notice is retained. Busboy's package version stays 3.1.1:
 version-only scanners still match both advisories. This is a documented backport,
 not a claim that the image has been upgraded to upstream Busboy 3.2.1.
 
-Use busboy-http-probe.mjs with --disposable-pristine and --disposable-fixed
-for actual HTTP reproduction and corrected-parser coverage. The real Storage
-gateway regression is included in the edge, storage and backup profiles.
 No full-package security, redistribution or production acceptance follows.

@@ -46,6 +46,7 @@ export default async function AdminTodayPage() {
       { key: "reports", count: counts.reports, one: "report to review", many: "reports to review", href: "/ops/reports", action: "Someone reported a post, comment or account. Decide within a day." },
       { key: "races", count: counts.races, one: "race to approve", many: "races to approve", href: "/ops/races", action: "People added races that are not in the catalog yet. Approve, reject or merge them." },
       { key: "foodFlags", count: counts.foodFlags, one: "food flagged as wrong", many: "foods flagged as wrong", href: "/ops/flagged-foods", action: "Check the label, fix the numbers or ignore the flag." },
+      { key: "submittedFoods", count: counts.submittedFoods, one: "submitted food to approve", many: "submitted foods to approve", href: "/ops/submitted-foods", action: "Someone typed in a food for everyone. Compare it with the label, then approve or decline." },
       { key: "medals", count: counts.medals, one: "medal waiting", many: "medals waiting", href: "/ops/medals", action: "Run the medal worker on your PC, or regenerate the ones that failed." },
     ],
     checks,

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2.120.0';
 import {
   createDeleteAccountHandler,
   type DeleteAccountDeps,
@@ -6,6 +6,7 @@ import {
 } from './handler.ts';
 import type { BillingCustomerDeleter } from './revenuecat.ts';
 import type { AiConnectionRetirer } from './ai_connections.ts';
+import type { GarminLinkForgetter } from './garmin.ts';
 import type { AppleTokenRevoker } from './apple_sign_in.ts';
 import { assert, assertEquals, fakeJwt } from './test_support.ts';
 
@@ -235,6 +236,7 @@ function handlerFor(
   billingCustomer: BillingCustomerDeleter | null = null,
   aiConnections: AiConnectionRetirer | null = null,
   appleTokens: AppleTokenRevoker | null = null,
+  garminLink: GarminLinkForgetter | null = null,
 ) {
   let serviceCreated = 0;
   const sleeps: number[] = [];
@@ -242,6 +244,7 @@ function handlerFor(
     billingCustomer,
     aiConnections,
     appleTokens,
+    garminLink,
     configured: true,
     authenticate: () => Promise.resolve(authenticated ? { userId: USER } : null),
     serviceClient: () => {
@@ -924,4 +927,28 @@ Deno.test('a deletion completes when Apple fails or is not configured', async ()
   const plain = await handlerFor(new FakeService({}))
     .handle(post(tokenSignedInAt(5)));
   assertEquals((await plain.json()).summary.apple_sign_in, undefined);
+});
+
+Deno.test("Saker's access at Garmin is ended before removal, and never stops it", async () => {
+  const service = new FakeService({});
+  let rpcsBefore: string[] = [];
+  const { handle } = handlerFor(service, true, null, null, null, {
+    forget: (token) => {
+      assertEquals(token, tokenSignedInAt(5));
+      rpcsBefore = service.rpcNames();
+      return Promise.resolve('done');
+    },
+  });
+  const done = await handle(post(tokenSignedInAt(5)));
+  assertEquals(done.status, 200);
+  assertEquals((await done.json()).summary.garmin, 'done');
+  assert(rpcsBefore.includes('begin_account_deletion_request'));
+  assert(!rpcsBefore.includes('delete_account_owned_data'));
+
+  const down = handlerFor(new FakeService({}), true, null, null, null, {
+    forget: () => Promise.reject(new Error('down')),
+  });
+  const response = await down.handle(post(tokenSignedInAt(5)));
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).summary.garmin, 'failed');
 });

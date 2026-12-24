@@ -13,6 +13,7 @@ import {
   MapPinned,
   Medal,
   Menu,
+  PackagePlus,
   ScanBarcode,
   ScrollText,
   Server,
@@ -25,7 +26,7 @@ import {
 import { isSelfHosted, selfHostedRouteFor } from "@/lib/self-hosted.mjs";
 
 /** Keys of the counts the shell passes in; each matches a menu item's badge. */
-export type NavCountKey = "reports" | "foodFlags" | "races" | "medals";
+export type NavCountKey = "reports" | "foodFlags" | "submittedFoods" | "races" | "medals";
 
 interface NavItem {
   href: string;
@@ -57,6 +58,7 @@ function allOpsNavGroups(arenaEnabled: boolean): NavGroup[] {
       items: [
         { href: "/ops/reports", label: "Reports", icon: Flag, count: "reports" },
         { href: "/ops/flagged-foods", label: "Food flags", icon: ScanBarcode, count: "foodFlags" },
+        { href: "/ops/submitted-foods", label: "Submitted foods", icon: PackagePlus, count: "submittedFoods" },
         { href: "/ops/word-filter", label: "Word filter", icon: Ban },
       ],
     },

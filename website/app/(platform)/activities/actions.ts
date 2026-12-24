@@ -1,5 +1,6 @@
 "use server";
 
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { reportDiagnostic } from '@/lib/security/diagnostics';
 
 import { createHash } from "node:crypto";
@@ -628,6 +629,10 @@ export async function uploadFitActivityAction(
   }
   if (file.size > FIT_ACTIVITY_MAX_BYTES) {
     return fitFailure("FIT activity files must be 4 MB or smaller.");
+  }
+
+  if (!(await checkRateLimit(RATE_LIMITS.fitUpload, user.id)).allowed) {
+    return fitFailure("That is a lot of files at once. Wait a minute and try again.");
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());

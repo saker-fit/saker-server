@@ -59,7 +59,49 @@ test('runtime catalog compatibility check passes against the committed fixture c
   const compatibility = verifyHevyCatalogCompatibility(model);
 
   assert.equal(compatibility.ok, true);
+  assert.equal(compatibility.catalogChanged, false);
   assert.deepEqual(compatibility.missingSentinelIds, []);
+});
+
+test('added catalog exercises do not stop an import or change mapped titles', async () => {
+  const catalog = readJsonFixture<ExerciseCandidate[]>('catalogExercises.json');
+  const model = await createHevyCatalogModel([
+    ...catalog,
+    {
+      id: '5b421ac6-c948-5d61-8576-83664f3e60b8',
+      canonical_name: 'Nordic Curl',
+      variation: null,
+      equipment: 'Bodyweight',
+      search_aliases: [],
+      movement_pattern: null,
+    },
+  ]);
+  const compatibility = verifyHevyCatalogCompatibility(model);
+
+  assert.equal(compatibility.ok, true);
+  assert.equal(compatibility.catalogChanged, true);
+  for (const [title, exerciseId] of Object.entries(HEVY_EXERCISE_RESOLUTION_MAP)) {
+    assert.equal(classifyHevyExerciseTitle(title, model).exerciseId, exerciseId, title);
+  }
+});
+
+test('a mapped exercise missing from the live catalog is never imported to its old id', async () => {
+  const catalog = readJsonFixture<ExerciseCandidate[]>('catalogExercises.json');
+  const removedId = HEVY_EXERCISE_RESOLUTION_MAP['Goblet Squat'];
+  const model = await createHevyCatalogModel(catalog.filter((row) => row.id !== removedId));
+
+  assert.equal(verifyHevyCatalogCompatibility(model).ok, true);
+  const payload = buildHevyImportExercisePayload({
+    title: 'Goblet Squat', orderIndex: 0, notes: '', sets: [], meta: undefined, model,
+  });
+  assert.notEqual(payload.exercise_id, removedId);
+  if (payload.resolution_status !== 'resolved') {
+    assert.equal(payload.unresolved_custom?.canonical_name, 'Goblet Squat');
+  }
+});
+
+test('an empty exercise catalog stops the import', async () => {
+  assert.equal(verifyHevyCatalogCompatibility(await createHevyCatalogModel([])).ok, false);
 });
 
 test('strict runtime resolution resolves the committed catalog baseline and still detects ambiguity', async () => {

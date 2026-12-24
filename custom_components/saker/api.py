@@ -83,7 +83,15 @@ async def discover(session: ClientSession, origin: URL) -> str:
         api = URL(body["api_base_uri"])
     except (KeyError, TypeError, ValueError) as error:
         raise SakerUnsupportedError("no API address") from error
-    if api.scheme != "https" or not api.host:
+    # The key is only ever sent to the server itself or one of its subdomains,
+    # never to another host a server names.
+    host = (origin.host or "").lower()
+    api_host = (api.host or "").lower()
+    if (
+        api.scheme != "https"
+        or not api_host
+        or not (api_host == host or api_host.endswith("." + host))
+    ):
         raise SakerUnsupportedError("no API address")
     return str(api).rstrip("/")
 

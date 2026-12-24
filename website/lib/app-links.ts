@@ -1,4 +1,4 @@
-/** Android package that verifies https://saker.fit App Links (review and event links). */
+/** Android package that verifies https://saker.fit App Links (review, event and recipe links). */
 export const ANDROID_PACKAGE = "com.sakerpro.saker_pro";
 
 /**
@@ -18,6 +18,48 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Event links the app shares are https://saker.fit/event/<event instance uuid>. */
 export function isEventInstanceId(value: string): boolean {
   return UUID.test(value);
+}
+
+const FINISH_CODE = /^[2-9A-HJ-NP-Z]{10}$/;
+
+/**
+ * A finish-line QR code is https://saker.fit/event/<kit uuid>?finish=<code>.
+ * The same rule as the app's lib/models/race_day_kit.dart.
+ */
+export function isFinishCode(value: string | string[] | undefined): boolean {
+  return typeof value === "string" && FINISH_CODE.test(value.toUpperCase());
+}
+
+const CLUB_CODE = /^[0-9A-F]{12}$/;
+const SERVER_HOST =
+  /^(?=.{1,253}(?::|$))(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?(?::[0-9]{1,5})?$/;
+
+export type ClubInvite = {
+  code: string;
+  /** The club's server when it is not Saker Cloud, for example `fit.example.com`. */
+  server: string | null;
+};
+
+/**
+ * Club invites the app shares are https://saker.fit/club/<code>, with
+ * ?server=<host> for a club on another Saker server. The same rules as the
+ * app's lib/services/clubs/club_invite_link.dart; null for anything else.
+ */
+export function parseClubInvite(code: string, server?: string | string[]): ClubInvite | null {
+  const normalized = code.toUpperCase();
+  if (!CLUB_CODE.test(normalized)) return null;
+  if (server === undefined) return { code: normalized, server: null };
+  const host = typeof server === "string" ? server.toLowerCase() : "";
+  if (!SERVER_HOST.test(host)) return null;
+  return { code: normalized, server: host === "saker.fit" ? null : host };
+}
+
+/**
+ * Recipe links are https://saker.fit/recipe/<32 hex digits>, or
+ * https://saker.fit/recipe/server#<host>/<token> for a self-hosted server.
+ */
+export function isRecipeLinkPath(value: string): boolean {
+  return value === "server" || /^[0-9a-f]{32}$/.test(value);
 }
 
 const INVITE_CODE = /^[A-HJ-NP-Z2-9]{8}$/;

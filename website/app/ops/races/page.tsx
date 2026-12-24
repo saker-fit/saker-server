@@ -4,8 +4,9 @@ import { CircleCheck } from "lucide-react";
 import { ActionButton, ActionForm } from "@/app/ops/_components/action-form";
 import PageHeader, { inputClass } from "@/app/ops/_components/page-header";
 import { Panel, StatusBadge, ago, formatDay, formatUtc } from "@/app/ops/_components/status";
-import { decideRaceAction } from "@/app/ops/races/actions";
+import { decideRaceAction, decideRaceDayKitAction } from "@/app/ops/races/actions";
 import { requireAdminPage } from "@/lib/auth/admin";
+import { loadRaceDayKits, type RaceDayKit } from "@/lib/admin/race-day-kits";
 import { formatDistance, loadRaceReview, type UserRace } from "@/lib/admin/races";
 
 export const metadata = { title: "Race review" };
@@ -26,9 +27,56 @@ function describe(race: UserRace) {
 const STATUS_LABEL: Record<string, string> = { approved: "Approved", pending: "Waiting", rejected: "Rejected" };
 const STATUS_TONE: Record<string, "ok" | "warn" | "problem" | "unknown"> = { approved: "ok", pending: "warn", rejected: "problem" };
 
+const KIT_LABEL: Record<RaceDayKit["status"], string> = { pending: "Waiting", approved: "Working", rejected: "Rejected", closed: "Closed" };
+const KIT_TONE: Record<RaceDayKit["status"], "ok" | "warn" | "problem" | "unknown"> = { pending: "warn", approved: "ok", rejected: "problem", closed: "unknown" };
+
+function KitRow({ kit }: { kit: RaceDayKit }) {
+  const { race } = kit;
+  return (
+    <li className="rounded-xl border border-border-dark bg-background-dark/60 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-base font-semibold text-white">{race?.name ?? "Race no longer listed"}</p>
+        <StatusBadge tone={KIT_TONE[kit.status]}>{KIT_LABEL[kit.status]}</StatusBadge>
+      </div>
+      <p className="mt-1 text-sm text-slate-300">
+        {[race?.date ? formatDay(race.date) : null, race?.place, race ? `${race.distances} ${race.distances === 1 ? "distance" : "distances"}` : null].filter(Boolean).join(" · ")}
+      </p>
+      <p className="mt-3 text-sm text-slate-200">
+        Organizer: <span className="font-medium text-white">{kit.organizer}</span> · about {kit.expectedFinishers.toLocaleString("en-US")} finishers
+        {kit.status === "pending" ? null : ` · ${kit.claims.toLocaleString("en-US")} claimed`}
+      </p>
+      {kit.note ? <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-400">{kit.note}</p> : null}
+      <p className="mt-2 flex flex-wrap gap-x-4 text-xs text-slate-500">
+        <Link href={`/ops/accounts/${kit.hostId}`} className="hover:text-primary">
+          Organizer&apos;s account
+        </Link>
+        {race?.url ? (
+          <a href={race.url} target="_blank" rel="noopener noreferrer nofollow" className="hover:text-primary">
+            Race page
+          </a>
+        ) : null}
+        <span>Asked {ago(kit.createdAt) ?? formatUtc(kit.createdAt)}</span>
+      </p>
+      {race?.waiting ? <p className="mt-3 text-sm text-amber-200">This race is waiting for approval too. Approve it first.</p> : null}
+      {kit.status === "pending" ? (
+        <ActionForm action={decideRaceDayKitAction} hidden={{ kit_id: kit.id }} className="mt-4">
+          <div className="flex flex-wrap gap-2">
+            <ActionButton name="decision" value="approve" tone="primary" label="Approve" pendingLabel="Approving…" />
+            <ActionButton name="decision" value="reject" tone="danger" label="Reject" pendingLabel="Rejecting…" />
+          </div>
+        </ActionForm>
+      ) : kit.status === "approved" ? (
+        <ActionForm action={decideRaceDayKitAction} hidden={{ kit_id: kit.id }} className="mt-4">
+          <ActionButton name="decision" value="close" tone="danger" label="Close code" pendingLabel="Closing…" />
+        </ActionForm>
+      ) : null}
+    </li>
+  );
+}
+
 export default async function RaceReviewPage() {
   await requireAdminPage("/ops/races");
-  const review = await loadRaceReview();
+  const [review, kits] = await Promise.all([loadRaceReview(), loadRaceDayKits()]);
 
   return (
     <>
@@ -103,6 +151,25 @@ export default async function RaceReviewPage() {
                 </li>
               );
             })}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Finish-line codes" aside="Waiting first">
+        <p className="mb-4 text-sm leading-6 text-slate-400">
+          Organizers ask for a QR code that finishers scan to claim the race&apos;s medal. Check that the person really runs the race:
+          the race page should name the same club, or the note should give something you can confirm. Approving also queues one medal
+          design for each distance that has none, at most eight.
+        </p>
+        {kits === null ? (
+          <p className="text-sm text-slate-400">Not available: this needs app migration 20261223060000_race_day_kits, or the read failed.</p>
+        ) : kits.length === 0 ? (
+          <p className="text-sm text-slate-400">Nobody has asked for a code yet.</p>
+        ) : (
+          <ul className="space-y-4">
+            {kits.map((kit) => (
+              <KitRow key={kit.id} kit={kit} />
+            ))}
           </ul>
         )}
       </Panel>

@@ -8,7 +8,7 @@
 // restricted saker_semantic role; keys are never logged. Discovery advertises personal_keys_v1.
 import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   restrictedSemanticRoleQuery,
   type SemanticRoleCheck,
@@ -16,6 +16,7 @@ import {
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
 import { ApiError } from './errors.js';
+import { UnknownCallerLimit } from './load-limits.js';
 
 export const personalKeysCapability = 'personal_keys_v1';
 export const personalSummaryPath = '/api/v1/personal/summary';
@@ -91,20 +92,31 @@ export function registerPersonalKeyRoutes(
   app: FastifyInstance,
   store: PersonalKeyStore,
 ): void {
+  const keyOf = (request: FastifyRequest) => {
+    const key = keyPattern.exec(request.headers.authorization ?? '')?.[1];
+    return key === undefined
+      ? undefined
+      : createHash('sha256').update(key).digest('hex');
+  };
+  const unknownKeys = new UnknownCallerLimit(3000);
   app.get(
     personalSummaryPath,
     {
       config: {
-        // Per address: a key has 256 random bits, so this only bounds load.
-        rateLimit: { max: 60, timeWindow: '1 minute' },
+        // Per key: behind the host's proxy everyone shares one address. Made-up keys share
+        // one hourly limit; a request without a key does no work.
+        rateLimit: {
+          max: 60,
+          timeWindow: '1 minute',
+          keyGenerator: (request: FastifyRequest) =>
+            JSON.stringify(['personal_key', keyOf(request) ?? null]),
+        },
       },
     },
     async (request, reply) => {
-      const key = keyPattern.exec(request.headers.authorization ?? '')?.[1];
-      const summary =
-        key === undefined
-          ? null
-          : await store.summary(createHash('sha256').update(key).digest('hex'));
+      const key = keyOf(request);
+      if (key !== undefined) unknownKeys.check(key);
+      const summary = key === undefined ? null : await store.summary(key);
       if (summary === null || typeof summary !== 'object')
         throw new ApiError(
           401,
@@ -112,6 +124,7 @@ export function registerPersonalKeyRoutes(
           'authentication_required',
           'This key does not work. Make a new one in Saker.',
         );
+      if (key !== undefined) unknownKeys.learn(key);
       return reply.header('cache-control', 'private, no-store').send(summary);
     },
   );

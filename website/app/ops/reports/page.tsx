@@ -6,7 +6,7 @@ import OpsPagination from "@/app/ops/_components/pagination";
 import { opsPage, OPS_PAGE_SIZE } from "@/lib/admin/pagination";
 import FormField from "@/app/ops/_components/form-field";
 import { requireAdminPage } from "@/lib/auth/admin";
-import { getReportsQueue } from "@/lib/admin/reports";
+import { getReportsQueue, reportTargetLabel } from "@/lib/admin/reports";
 import { createGuardedAdminClient } from "@/lib/admin/client";
 import { readFederationReports, type FederationReport } from "@/lib/admin/federation-reports";
 import FederationReportForm from "@/app/ops/reports/FederationReportForm";
@@ -80,7 +80,10 @@ export default async function ReportsPage({
               <option value="">All target types</option>
               <option value="post">Post</option>
               <option value="comment">Comment</option>
-              <option value="user">User</option>
+              <option value="user_profile">User</option>
+              <option value="club">Club</option>
+              <option value="club_post">Club post</option>
+              <option value="member_event">Event</option>
             </select>
           </FormField>
           <FormField label="Reason">
@@ -118,7 +121,7 @@ export default async function ReportsPage({
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="text-lg font-semibold capitalize">{report.targetType} report</h2>
+                    <h2 className="text-lg font-semibold capitalize">{reportTargetLabel(report.targetType)} report</h2>
                     {statusBadge(report.status)}
                     <span className="inline-block rounded-full border border-builder-border px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-builder-muted">
                       {report.reason}

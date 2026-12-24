@@ -1737,7 +1737,6 @@ const WeekRow: React.FC<WeekRowProps> = ({
 const PhaseToolbar: React.FC = () => {
     const selectedDays = useBuilderStore((s) => s.selectedDays);
     const setPhaseForDays = useBuilderStore((s) => s.setPhaseForDays);
-    const clearPhaseForDays = useBuilderStore((s) => s.clearPhaseForDays);
     const clearDaySelection = useBuilderStore((s) => s.clearDaySelection);
     const copySelectedDays = useBuilderStore((s) => s.copySelectedDays);
     const pasteToDays = useBuilderStore((s) => s.pasteToDays);

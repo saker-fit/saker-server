@@ -7,8 +7,17 @@
 # inside the Docker network.
 name: saker-community
 
+# Every long-running service: restarts with the computer, cannot gain privileges it
+# did not start with, and keeps at most 30 MB of logs.
 x-restart: &restart
   restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 services:
   db:
@@ -96,6 +105,12 @@ services:
       # Limits per visitor address, which Caddy puts in this header. Without it the
       # sign-in service applies no limits at all. Password sign-ins and token
       # refreshes: 60 per 5 minutes after a burst of 30.
+      # The same rule as the app and Saker Cloud for a new password: at least 10 characters,
+      # with upper and lower case letters and a number. Older, shorter passwords still sign in.
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+      # Links in sign-in emails work for an hour.
+      GOTRUE_MAILER_OTP_EXP: "3600"
       GOTRUE_RATE_LIMIT_HEADER: X-Saker-Client-IP
       GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${SAKER_SIGNIN_RATE_LIMIT:-60}
       # Invite-only sign-ups (SAKER_INVITE_ONLY): every sign-up must carry a code
@@ -140,6 +155,8 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_ADMIN_SERVER_PORT: "3001"
       PGRST_ADMIN_SERVER_HOST: localhost
+      # The database description is not handed to anyone who asks.
+      PGRST_OPENAPI_MODE: disabled
       PGRST_JWT_SECRET: ${JWT_SECRET}
       PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_EXP: "3600"
@@ -243,7 +260,8 @@ services:
       SAKER_API_BASE_URI: ${SAKER_ORIGIN}/api/v1
       SAKER_AUTH_ISSUER: ${SAKER_ORIGIN}/auth/v1
       SAKER_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
-      SAKER_TRUST_PROXY_CIDRS: none
+      # Caddy, in the same network namespace, sets X-Forwarded-For to the visitor's address.
+      SAKER_TRUST_PROXY_CIDRS: 127.0.0.1/32
       # Tells the app to ask for an invite code when signing up.
       SAKER_SIGNUP_INVITE_ONLY: ${SAKER_INVITE_ONLY:-false}
       # The assistant reads and changes a person's own data through these
@@ -319,7 +337,7 @@ services:
 
   caddy:
     <<: *restart
-    image: caddy:2.10-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     ports:
       - "${SAKER_HTTP_BIND:-80}:80"
       - "${SAKER_HTTPS_BIND:-443}:443"

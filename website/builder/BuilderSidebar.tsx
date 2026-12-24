@@ -113,7 +113,7 @@ const TemplateCard: React.FC<{ template: WorkoutTemplate; onSaved?: () => void; 
                     pendingSave.current = null;
                     onSaved?.();
                 }
-            } catch (err) {
+            } catch {
                 setSaveError('The template could not be saved. Please try again.');
                 return;
             } finally {

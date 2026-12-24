@@ -7,6 +7,7 @@ import CommandPalette, { type PaletteDestination } from "@/app/(platform)/_compo
 import {
   ArrowDownUp,
   TrendingUp,
+  Utensils,
   Activity,
   HeartPulse,
   BarChart3,
@@ -178,6 +179,7 @@ function getNavItems(
     { href: "/activities", label: "Activities", icon: Activity, matches: ["/activities"], guestAccess: "locked" },
     { href: "/strength", label: "Strength", icon: BicepsFlexed, matches: ["/strength"], guestAccess: "locked" },
     { href: "/body", label: "Body", icon: HeartPulse, matches: ["/body"], guestAccess: "locked" },
+    { href: "/food", label: "Food", icon: Utensils, matches: ["/food"], guestAccess: "locked" },
     { href: "/trends", label: "Trends", icon: TrendingUp, matches: ["/trends"], guestAccess: "locked" },
     { href: "/assistant", label: "Assistant", icon: Bot, matches: ["/assistant"], guestAccess: "locked" },
     { href: "/imports", label: "Import & export", icon: ArrowDownUp, matches: ["/imports"], guestAccess: "locked" },
@@ -583,8 +585,10 @@ function SakerAppSidebar({
 
 /** Places the search palette offers besides the navigation itself. */
 const EXTRA_DESTINATIONS: PaletteDestination[] = [
+  { label: "Log food", href: "/food", keywords: "calories macros meal diary nutrition" },
+  { label: "Log my weight", href: "/body#log-weight", keywords: "weigh-in scale body" },
   { label: "Upload a FIT file", href: "/activities?import=fit", keywords: "import garmin zwift wahoo activity file" },
-  { label: "Import from Hevy, Strong or MacroFactor", href: "/migrate", keywords: "import csv history migrate" },
+  { label: "Import from another app", href: "/migrate", keywords: "import csv history migrate hevy strong fitnotes macrofactor cronometer myfitnesspal" },
   { label: "Download all my data", href: "/imports#export-all", keywords: "export backup json" },
   { label: "Connect an AI assistant", href: "/settings#ai-connections", keywords: "chatgpt claude mcp" },
   { label: "Delete my account", href: "/settings#data-deletion", keywords: "remove close" },

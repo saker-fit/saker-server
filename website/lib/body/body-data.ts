@@ -41,6 +41,9 @@ export interface BodyPageData {
   /** One label per point: a day, or the first day of a week. */
   labels: string[];
   timeZone: string;
+  today: string;
+  /** The newest weigh-ins, whatever the range; null when they could not be read. */
+  recentWeights: Array<{ id: number; value: number; when: string; removable: boolean }> | null;
   weightUnit: WeightUnit;
   weight: {
     state: SectionState;
@@ -126,7 +129,10 @@ export async function loadBodyPageData(input: {
   const fromInstant = `${addDays(firstDay, -1)}T00:00:00.000Z`;
   const toInstant = `${addDays(today, 2)}T00:00:00.000Z`;
 
-  const [weightLogs, foodLogs, tdeeRows, summaries, plans, goalPreferences, weightGoals] = await Promise.all([
+  const [recentWeightRows, weightLogs, foodLogs, tdeeRows, summaries, plans, goalPreferences, weightGoals] = await Promise.all([
+    section<{ id: number; weight_kg: number; logged_at: string; log_source: string }>(() =>
+      client.from("weight_logs").select("id, weight_kg, logged_at, log_source").eq("user_id", userId)
+        .order("logged_at", { ascending: false }).order("id", { ascending: false }).limit(5)),
     section(() =>
       readAllRowsResponse(() =>
         client.from("weight_logs").select("id, weight_kg, logged_at, log_source").eq("user_id", userId)
@@ -199,6 +205,14 @@ export async function loadBodyPageData(input: {
     bucket,
     labels,
     timeZone,
+    today,
+    recentWeights: recentWeightRows && recentWeightRows.map((row) => ({
+      id: row.id,
+      value: round(weightInUnit(row.weight_kg, weightUnit), 1) as number,
+      when: new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(row.logged_at)),
+      // Health data comes back on the phone's next sync, so it is removed there.
+      removable: row.log_source !== "health_connect" && row.log_source !== "apple_health",
+    })),
     weightUnit,
     weight: {
       state: weightLogs === null && tdeeRows === null ? "unavailable" : countPresent(measured) + countPresent(trend) ? "ready" : "empty",

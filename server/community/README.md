@@ -100,9 +100,14 @@ API works; [Ollama](https://ollama.com) 0.14 or newer does.
    pictures, such as one of the `qwen3-vl` models.
 2. Give it room. Ollama's normal context is too short for the assistant, so
    set `OLLAMA_CONTEXT_LENGTH=32768` (or more) for the Ollama service.
-3. On Linux, or when Ollama runs on another computer, also set
-   `OLLAMA_HOST=0.0.0.0` so this server can reach it. Ollama asks for no
-   password: keep port 11434 closed on your router and firewall.
+3. Ollama asks for no password, so it must never be reachable from the
+   internet. On Linux, let only this server reach it: set
+   `OLLAMA_HOST=172.17.0.1` (Docker's address on this computer) rather than
+   `0.0.0.0`. When Ollama runs on another computer at home, set `OLLAMA_HOST`
+   to that computer's home address (such as `192.168.1.20`) and keep port 11434
+   closed on the router. On a rented server (VPS) that has a public address,
+   never use `0.0.0.0`: anyone could use your graphics card and read what is
+   sent to it. Check from another network that port 11434 does not answer.
 4. Set these in `.env` and run `./start.sh`:
 
 ```
@@ -297,11 +302,16 @@ passphrase when `.env` doesn't have it), then `./restore.sh` the folder it
 names.
 
 This replaces everything on the server with the backup. It first saves the
-server as it is now, checks the backup's checksums, refuses a backup made by a
+server as it is now (starting the database for that if it is stopped; it stops
+without changing anything if that fails), checks the backup's checksums, refuses a backup made by a
 newer version of the kit, and refuses one made with different keys. To move to
 a new machine, copy the repository and the backup there and run
 `./restore.sh --use-backup-env backups/saker-...`, which also takes the old
 server's `.env`, then point the address at the new machine.
+
+In a script, where nobody can type `yes`, set `SAKER_RESTORE_CONFIRM=yes`.
+Only if the database cannot start at all and you are sure, add
+`SAKER_RESTORE_SKIP_SAFETY_BACKUP=yes` to restore without that first backup.
 
 ## Admin pages and reports
 

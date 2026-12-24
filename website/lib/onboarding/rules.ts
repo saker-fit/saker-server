@@ -60,7 +60,6 @@ export const ACTIVITY_OPTIONS = [
 ] as const;
 
 export type PrivacyPreset = "private" | "followers" | "public";
-export const PRIVACY_KEYS = ["show_workouts", "show_routines", "show_nutrition", "show_sleep", "allow_compare"] as const;
 /** The settings a preset opens to its audience. */
 const PRESET_KEYS = ["show_workouts", "show_routines", "allow_compare"] as const;
 /**

@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
   CircleGauge,
   Clock3,
   Dumbbell,

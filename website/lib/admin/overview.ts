@@ -35,6 +35,8 @@ export interface AttentionCounts {
   races: MaybeCount;
   /** Barcodes people flagged that nobody has reviewed. */
   foodFlags: MaybeCount;
+  /** Foods people submitted for review that nobody has decided. */
+  submittedFoods: MaybeCount;
   /** Medals queued, failed or stuck with an expired claim. */
   medals: MaybeCount;
 }
@@ -46,7 +48,7 @@ export interface AttentionCounts {
  */
 export const getAttentionCounts = cache(async (): Promise<AttentionCounts> => {
   const now = new Date().toISOString();
-  const [contentReports, federationReports, races, foodFlags, medalsQueued, medalsStuck] = await Promise.all([
+  const [contentReports, federationReports, races, foodFlags, submittedFoods, medalsQueued, medalsStuck] = await Promise.all([
     count((supabase) => supabase.from("content_reports").select("id", { count: "exact", head: true }).in("status", ["open", "under_review"])),
     createGuardedAdminClient()
       .then((client) => readFederationReports(client, "open"))
@@ -64,10 +66,11 @@ export const getAttentionCounts = cache(async (): Promise<AttentionCounts> => {
         reportDiagnostic("admin.overview", "failed", error);
         return null;
       }),
+    count((supabase) => supabase.from("food_cache").select("barcode", { count: "exact", head: true }).eq("is_manual_contribution", true).eq("is_verified", false).eq("is_quarantined", false)),
     count((supabase) => supabase.from("race_medals").select("id", { count: "exact", head: true }).in("status", ["queued", "failed"])),
     count((supabase) => supabase.from("race_medals").select("id", { count: "exact", head: true }).eq("status", "claimed").lt("lease_expires_at", now)),
   ]);
-  return { reports: sum(contentReports, federationReports), races, foodFlags, medals: sum(medalsQueued, medalsStuck) };
+  return { reports: sum(contentReports, federationReports), races, foodFlags, submittedFoods, medals: sum(medalsQueued, medalsStuck) };
 });
 
 /**

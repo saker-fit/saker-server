@@ -1366,7 +1366,7 @@ export default function SakerSettingsPage({
               className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:cursor-wait disabled:opacity-70 ${focusRing}`}
             />
             <p className="text-sm text-zinc-500">
-              The athlete profile is a summary for coaches and AI assistants. &quot;Download all my data&quot; is every record your account holds, as one JSON file.
+              The athlete profile is a summary for coaches and AI assistants. &quot;Download all my data&quot; is every record your account holds and your photos, as one ZIP file.
             </p>
 
             <div className="rounded-lg border border-red-400/30 bg-red-500/10 p-4">

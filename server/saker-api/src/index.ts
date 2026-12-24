@@ -11,7 +11,6 @@ import {
   type ClubFederationWorker,
 } from './club-federation.js';
 import { createLocalPrivateSyncAdmission } from './local-private-sync-runtime.js';
-import { createLocalPublicationStore } from './local-publication-runtime.js';
 import { PostgrestRpcClient } from './postgrest-rpc.js';
 import { PostgrestSemanticStore } from './semantic.js';
 import { createPostgrestProgressionStore } from './progression.js';
@@ -61,13 +60,9 @@ import {
   OperatorKeyAiStore,
   type HostedAiRuntime,
 } from './hosted-ai.js';
-import { registerFederationRoutes } from './federation-routes.js';
-import { publicFederationSettings } from './federation-runtime-entry.js';
-import { createPostgrestFederationStore } from './postgrest-federation-store.js';
 
 const config = loadConfig();
 const store = createConfiguredSyncStore(config);
-const publicationStore = createLocalPublicationStore(config);
 const localPrivateSync = createLocalPrivateSyncAdmission(config);
 const delegated =
   config.delegation === undefined
@@ -299,7 +294,6 @@ const app = await buildApp({
         ),
   config,
   ...(localPrivateSync === undefined ? {} : { localPrivateSync }),
-  ...(publicationStore === undefined ? {} : { publicationStore }),
   ...(foodCatalog === undefined ? {} : { foodCatalog }),
   ...(personalKeys === undefined ? {} : { personalKeys }),
   ...(weather === undefined ? {} : { weather }),
@@ -360,26 +354,6 @@ const app = await buildApp({
     ? {}
     : { semanticStore: semantic, connectStore: semantic }),
 });
-// Off unless the operator set SAKER_PUBLIC_FEDERATION exactly. Absent, this server
-// registers no federation route at all, as before.
-const federation = publicFederationSettings(config);
-if (federation !== undefined) {
-  registerFederationRoutes(
-    app,
-    createPostgrestFederationStore({
-      restUrl: federation.restUrl,
-      publishableKey: federation.publishableKey,
-      fetch: globalThis.fetch,
-      executorToken: federation.executorToken,
-    }),
-    primary,
-    {
-      canonicalOrigin: federation.canonicalOrigin,
-      instanceId: federation.instanceId,
-      origins: [],
-    },
-  );
-}
 app.addHook('onClose', async () => {
   await delegated?.close();
   await foodCatalogClose?.();

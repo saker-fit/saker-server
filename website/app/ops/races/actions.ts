@@ -3,6 +3,7 @@
 import { opsFailure, opsSuccess, type OpsActionState } from "@/app/ops/_components/action-state";
 import { runAdminMutation } from "@/lib/admin/mutate";
 import { UUID_RE } from "@/lib/admin/races";
+import { rpcNotInSnapshot } from "@/lib/supabase/typed";
 
 const PATHS = ["/ops/races", "/ops"];
 
@@ -54,6 +55,48 @@ export async function decideRaceAction(_state: OpsActionState, formData: FormDat
         : decision === "reject"
           ? "Rejected. Only the person who added it still sees it."
           : "Merged. It now points at the approved race and stays private to its creator.",
+    );
+  } catch (error) {
+    return opsFailure(error);
+  }
+}
+
+const KIT_ANSWERS: Record<string, string> = {
+  already_decided: "Nothing changed: this request was already decided. Reload to see it.",
+  race_not_approved: "Approve the race itself first, above. Then approve its finish-line code.",
+  race_has_kit: "This race already has an approved finish-line code from someone else.",
+};
+
+/** Approve or reject a request for a finish-line code, or close an approved one. The database checks its state again. */
+export async function decideRaceDayKitAction(_state: OpsActionState, formData: FormData): Promise<OpsActionState> {
+  const id = String(formData.get("kit_id") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!UUID_RE.test(id)) return { status: "error", message: "That request could not be found. Reload the page." };
+  if (!["approve", "reject", "close"].includes(decision)) return { status: "error", message: "Choose approve, reject or close." };
+  try {
+    const answer = await runAdminMutation({
+      action: `race_day_kit_${decision}`,
+      targetTable: "race_day_kits",
+      revalidatePaths: PATHS,
+      intent: { targetId: id, payload: { decision } },
+      mutate: async ({ supabase }) => {
+        const { data, error } = await rpcNotInSnapshot(supabase, "admin_decide_race_day_kit", { p_kit_id: id, p_decision: decision });
+        if (error) throw new Error("decision failed");
+        const row = (data ?? {}) as { result?: string; medals_queued?: number };
+        const result = String(row.result ?? "");
+        const medals = Number(row.medals_queued) || 0;
+        return { result: { result, medals }, targetId: id, payload: { decision, result, medals_queued: medals } };
+      },
+    });
+    if (answer.result !== "done") {
+      return { status: "error", message: KIT_ANSWERS[answer.result] ?? "Nothing changed. Reload the page." };
+    }
+    if (decision === "reject") return opsSuccess("Rejected. The organizer can ask again with more details.");
+    if (decision === "close") return opsSuccess("Closed. Nobody can claim a medal with this code any more.");
+    return opsSuccess(
+      answer.medals
+        ? `Approved. The organizer sees the code in the app, and ${answer.medals} ${answer.medals === 1 ? "medal design was" : "medal designs were"} queued.`
+        : "Approved. The organizer sees the code in the app. Its medals were already designed or queued.",
     );
   } catch (error) {
     return opsFailure(error);

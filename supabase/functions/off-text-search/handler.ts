@@ -1,9 +1,15 @@
 // Open Food Facts text search proxy for the app. Signed-in callers only.
+//
+// It also fills the shared food cache: the foods a search returns, and, for
+// {"share_barcode": "..."}, one scanned product. The numbers are always the ones
+// this server read from Open Food Facts, never numbers a phone sent.
 
 import { withCors } from '../_shared/cors.ts';
 import { BodyTooLargeError, readBodyText } from '../_shared/body.ts';
+import { foodRowFromProduct } from './food_row.ts';
 
 export const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search';
+export const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product';
 const OFF_FIELDS =
   'code,product_name,brands,nutriscore_grade,nova_group,' +
   'nutriments,serving_size,image_front_small_url,categories_tags';
@@ -14,6 +20,8 @@ const DEFAULT_USER_AGENT = 'SakerApp/1.0 (dev@saker.fit)';
 export const MAX_QUERY_CHARS = 100;
 /** Searches per account per minute, per function instance. */
 export const SEARCHES_PER_MINUTE = 30;
+/** Scanned products shared per account per minute, per function instance. */
+export const SHARES_PER_MINUTE = 30;
 const WINDOW_MS = 60 * 1000;
 const MAX_TRACKED_ACCOUNTS = 5000;
 /**
@@ -46,6 +54,15 @@ export interface OffTextSearchDeps {
    * Best effort: a failure or a slow answer only drops these results.
    */
   searchRestaurants?(accessToken: string, query: string): Promise<unknown[]>;
+  /** The shared food cache. Without it nothing is shared; search still works. */
+  sharedFoods?: {
+    /** False when everyone already has recent or approved numbers for it. */
+    wants(barcode: string): Promise<boolean>;
+    /** Stores food_cache rows for everyone. */
+    store(rows: Record<string, unknown>[]): Promise<void>;
+  };
+  /** Keeps the function alive for work that outlives the response. */
+  waitUntil?(work: Promise<unknown>): void;
 }
 
 const RESTAURANT_TIMEOUT_MS = 3000;
@@ -214,6 +231,7 @@ function bearerToken(req: Request): string | null {
 export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
   const fetchImpl: FetchLike = deps.fetch ?? ((input, init) => fetch(input, init));
   const limiter = new AccountRateLimiter(SEARCHES_PER_MINUTE, deps.now);
+  const shareLimiter = new AccountRateLimiter(SHARES_PER_MINUTE, deps.now);
   const refused = new RefusedTokenCache(deps.now);
 
   function jsonResponse(status: number, body: Record<string, unknown>): Response {
@@ -249,6 +267,49 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
     }
   }
 
+  /** Never rejects: sharing is an extra, not part of the search. */
+  async function storeShared(products: OffSearchProduct[]): Promise<boolean> {
+    const rows = products.map(foodRowFromProduct).filter((row) => row !== null);
+    if (!deps.sharedFoods || rows.length === 0) return false;
+    try {
+      await deps.sharedFoods.store(rows);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function shareBarcode(account: string, value: unknown): Promise<Response> {
+    const barcode = typeof value === 'string' ? value.trim() : '';
+    if (!/^[0-9]{6,24}$/.test(barcode)) return jsonResponse(400, { error: 'invalid_barcode' });
+    if (!shareLimiter.take(account)) return jsonResponse(429, { error: 'rate_limited' });
+    try {
+      if (!deps.sharedFoods || !(await deps.sharedFoods.wants(barcode))) {
+        return jsonResponse(200, { shared: false });
+      }
+      const response = await fetchImpl(`${OFF_PRODUCT_URL}/${barcode}?fields=${OFF_FIELDS}`, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': deps.userAgent || DEFAULT_USER_AGENT,
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(OFF_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        if (response.status === 404) return jsonResponse(200, { shared: false });
+        return jsonResponse(502, { error: 'off_unavailable' });
+      }
+      const product = (await response.json())?.product;
+      const found = typeof product === 'object' && product !== null;
+      return jsonResponse(200, {
+        shared: found && await storeShared(normalizeProducts([{ code: barcode, ...product }])),
+      });
+    } catch (_) {
+      return jsonResponse(502, { error: 'off_unavailable' });
+    }
+  }
+
   return withCors(async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') {
       return jsonResponse(405, { error: 'method_not_allowed' });
@@ -273,11 +334,8 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
     if (!account) {
       return jsonResponse(401, { error: 'unauthorized' });
     }
-    if (!limiter.take(account)) {
-      return jsonResponse(429, { error: 'rate_limited' });
-    }
 
-    let payload: { query?: unknown };
+    let payload: { query?: unknown; share_barcode?: unknown };
     try {
       payload = JSON.parse(await readBodyText(req, 16 * 1024));
     } catch (error) {
@@ -285,6 +343,13 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
         return jsonResponse(413, { error: 'too_large' });
       }
       return jsonResponse(400, { error: 'invalid_json' });
+    }
+
+    if (payload?.share_barcode !== undefined) {
+      return shareBarcode(account, payload.share_barcode);
+    }
+    if (!limiter.take(account)) {
+      return jsonResponse(429, { error: 'rate_limited' });
     }
 
     const query = normalizeQuery(payload?.query);
@@ -337,6 +402,9 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
       const off = normalizeProducts(rawProducts).filter(
         (product) => !ownCodes.has(product.code),
       );
+      const sharing = storeShared(off);
+      if (deps.waitUntil) deps.waitUntil(sharing);
+      else await sharing;
       return jsonResponse(200, { products: [...own, ...off] });
     } catch (_) {
       // Upstream exception text (host names, TLS details) stays here.

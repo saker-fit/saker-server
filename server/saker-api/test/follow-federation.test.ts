@@ -11,6 +11,8 @@ import {
   type FollowFederationDatabase,
   type JsonExchange,
   type JsonTransport,
+  apiBelongsToOrigin,
+  cleanRemoteActivity,
   cleanRemotePost,
 } from '../src/follow-federation.js';
 
@@ -401,6 +403,95 @@ void test('a full post from another server keeps only links from that server', (
   assert.equal(comments[0]?.mine, true);
 });
 
+void test('a run from another server keeps its map and numbers by name and shape', () => {
+  const cleaned = cleanRemotePost(
+    {
+      ok: true,
+      post: { post_id: 'p1', post_date: '2026-12-07' },
+      comments: [],
+      activity: {
+        details: {
+          source: 'garmin',
+          device_name: 'Watch',
+          elevation_gain_m: 42,
+          streams: {
+            t: [0, 1, 2],
+            dist: [0, 3, 'x'],
+            lat: [1, 2, 3],
+            hr: Array.from({ length: 5001 }, () => 120),
+          },
+          laps: [{ index: 1, duration_s: 300, avg_hr: 150, note: 'x' }, 'no'],
+          best_efforts: [
+            { label: '1 km', meters: 1000, seconds: 240, rank: 1 },
+            { label: '1 mi', meters: 1609, seconds: 'slow' },
+            { label: '5 km', meters: 5000, seconds: 1300, rank: 9 },
+          ],
+          image_url: 'https://evil.example.net/x.png',
+        },
+        route: {
+          style: 'dark',
+          segments: [
+            [
+              [40.1, -105.2],
+              [40.2, -105.3],
+              [91, 0],
+              ['a', 1],
+            ],
+            [[40.3, -105.4]],
+            'no',
+          ],
+          start: [40, -105],
+        },
+        extra: { lat: 1 },
+      },
+    },
+    'https://b.example.com',
+  );
+  assert.ok(cleaned);
+  assert.deepEqual(cleaned.activity, {
+    details: {
+      streams: { t: [0, 1, 2], dist: [0, 3, null] },
+      elevation_gain_m: 42,
+      laps: [{ index: 1, duration_s: 300, avg_hr: 150 }],
+      best_efforts: [
+        { label: '1 km', meters: 1000, seconds: 240, rank: 1 },
+        { label: '5 km', meters: 5000, seconds: 1300, rank: null },
+      ],
+    },
+    route: {
+      style: 'dark',
+      segments: [
+        [
+          [40.1, -105.2],
+          [40.2, -105.3],
+        ],
+      ],
+    },
+  });
+});
+
+void test('a post from a server that sends no run details has none', () => {
+  const cleaned = cleanRemotePost(
+    { ok: true, post: { post_id: 'p1', post_date: '2026-12-07' } },
+    'https://b.example.com',
+  );
+  assert.ok(cleaned);
+  assert.equal('activity' in cleaned, false);
+  assert.equal(
+    cleanRemoteActivity({ route: { segments: [[[1, 2]]] } }),
+    undefined,
+  );
+  assert.equal(cleanRemoteActivity('nothing'), undefined);
+  // A route never has more than 5,000 points.
+  const long = cleanRemoteActivity({
+    route: {
+      segments: [Array.from({ length: 6000 }, (_, i) => [i / 1000, 0])],
+    },
+  });
+  const segments = (long?.route as { segments: unknown[][] }).segments;
+  assert.equal(segments[0]?.length, 5000);
+});
+
 void test('a full post without an id or date is refused', () => {
   assert.equal(
     cleanRemotePost(
@@ -525,4 +616,25 @@ void test('Saker Cloud follows someone on a self-hosted server', async () => {
     (call) => call.name === 'worker_following_result',
   );
   assert.equal(result?.parameters.p_outcome, 'pulled');
+});
+
+void test('a server API address must be the server itself or its subdomain', () => {
+  const yes: [string, string][] = [
+    ['https://fit.example.com/api/v1', 'https://fit.example.com'],
+    ['https://api.saker.fit/api/v1', 'https://saker.fit'],
+    ['https://fit.example.com:8443/api/v1', 'https://fit.example.com:8443'],
+  ];
+  const no: [string, string][] = [
+    ['https://evil.example.net/api/v1', 'https://fit.example.com'],
+    ['https://fit.example.com.evil.net/api/v1', 'https://fit.example.com'],
+    ['https://notfit.example.com/api/v1', 'https://fit.example.com'],
+    ['http://fit.example.com/api/v1', 'https://fit.example.com'],
+    ['https://fit.example.com:22/api/v1', 'https://fit.example.com'],
+    ['https://fit.example.com/api/v2', 'https://fit.example.com'],
+    ['https://127.0.0.1/api/v1', 'https://fit.example.com'],
+  ];
+  for (const [base, origin] of yes)
+    assert.equal(apiBelongsToOrigin(base, origin), true, base);
+  for (const [base, origin] of no)
+    assert.equal(apiBelongsToOrigin(base, origin), false, base);
 });

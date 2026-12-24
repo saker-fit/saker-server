@@ -25,9 +25,12 @@
 {"key": "swim_open_water", "display_name": "Open Water Swim", "category": "Swimming", "metrics_type": "endurance", "default_svg_asset": "assets/passport/endurance.svg", "is_active": true},
 {"key": "swim_pool", "display_name": "Pool Swim", "category": "Swimming", "metrics_type": "endurance", "default_svg_asset": "assets/passport/endurance.svg", "is_active": true},
 {"key": "swimming", "display_name": "Swimming", "category": "endurance", "metrics_type": "endurance", "default_svg_asset": null, "is_active": true},
-{"key": "tri_70_3", "display_name": "70.3 Triathlon", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
+{"key": "tri_70_3", "display_name": "Half Distance Triathlon", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
+{"key": "tri_aquabike", "display_name": "Aquabike", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
+{"key": "tri_duathlon", "display_name": "Duathlon", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
 {"key": "tri_full_distance", "display_name": "Full Distance Triathlon", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
 {"key": "tri_olympic", "display_name": "Olympic Triathlon", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
 {"key": "tri_sprint", "display_name": "Sprint Triathlon", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
+{"key": "tri_swimrun", "display_name": "Swim-Run", "category": "Triathlon", "metrics_type": "multisport", "default_svg_asset": "assets/passport/multisport.svg", "is_active": true},
 {"key": "triathlon", "display_name": "Triathlon", "category": "endurance", "metrics_type": "multisport", "default_svg_asset": null, "is_active": true},
 {"key": "weightlifting", "display_name": "Weightlifting", "category": "strength", "metrics_type": "generic", "default_svg_asset": null, "is_active": true}]

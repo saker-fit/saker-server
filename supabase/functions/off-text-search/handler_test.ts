@@ -8,6 +8,7 @@ import {
   normalizeQuery,
   REFUSED_TOKEN_TTL_MS,
   SEARCHES_PER_MINUTE,
+  SHARES_PER_MINUTE,
 } from './handler.ts';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -232,4 +233,94 @@ Deno.test('a refused caller never reaches the restaurant lookup', async () => {
   });
   assertEquals((await handler(search('nuggets', 'bad'))).status, 401);
   assertEquals(calls, 0);
+});
+
+const OATS = {
+  code: '4000000000010',
+  product_name: 'Oats',
+  nutriments: { 'energy-kcal_100g': 380, proteins_100g: 13, carbohydrates_100g: 60, fat_100g: 7 },
+};
+
+function sharing(upstream: FetchLike, wanted = true) {
+  const stored: Record<string, unknown>[] = [];
+  const urls: string[] = [];
+  const handler = createOffTextSearchHandler({
+    authenticate: (token) => Promise.resolve(token === 'good' ? USER : null),
+    now: () => 1_000_000,
+    fetch: (input, init) => {
+      urls.push(input);
+      return upstream(input, init);
+    },
+    sharedFoods: {
+      wants: () => Promise.resolve(wanted),
+      store: (rows) => {
+        stored.push(...rows);
+        return Promise.resolve();
+      },
+    },
+  });
+  const share = (barcode: unknown, token = 'good', extra = {}) =>
+    handler(
+      new Request('http://x/off-text-search', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ share_barcode: barcode, ...extra }),
+      }),
+    );
+  return { handler, share, stored, urls };
+}
+
+const product = (value: unknown) => () =>
+  Promise.resolve(new Response(JSON.stringify({ product: value })));
+
+Deno.test('a scanned barcode is shared with the numbers Open Food Facts gave the server', async () => {
+  const s = sharing(product(OATS));
+  // Numbers a phone adds to the request are ignored.
+  const res = await s.share(OATS.code, 'good', { calories_100g: 1, name: 'Planted' });
+  assertEquals(await res.json(), { shared: true });
+  assertEquals(new URL(s.urls[0]).pathname, `/api/v2/product/${OATS.code}`);
+  assertEquals(s.stored.length, 1);
+  assertEquals(s.stored[0].name, 'Oats');
+  assertEquals(s.stored[0].calories_100g, 380);
+});
+
+Deno.test('sharing needs a session, a plain barcode and a food that is not shared yet', async () => {
+  const s = sharing(product(OATS));
+  assertEquals((await s.share(OATS.code, 'bad')).status, 401);
+  for (const bad of ['rest:x:y', '../search', '123', 5, null]) {
+    assertEquals((await s.share(bad)).status, 400);
+  }
+  const known = sharing(product(OATS), false);
+  assertEquals(await (await known.share(OATS.code)).json(), { shared: false });
+  assertEquals([...s.urls, ...known.urls], []);
+});
+
+Deno.test('an unknown product or an outage shares nothing', async () => {
+  const unknown = sharing(() => Promise.resolve(new Response('', { status: 404 })));
+  assertEquals(await (await unknown.share(OATS.code)).json(), { shared: false });
+  const down = sharing(() => Promise.reject(new Error('internal.host')));
+  const res = await down.share(OATS.code);
+  assertEquals([res.status, await res.json()], [502, { error: 'off_unavailable' }]);
+  assertEquals([...unknown.stored, ...down.stored], []);
+});
+
+Deno.test('shares are limited per minute and apart from searches', async () => {
+  const s = sharing(product(OATS));
+  for (let i = 0; i < SHARES_PER_MINUTE; i++) assertEquals((await s.share(OATS.code)).status, 200);
+  assertEquals((await s.share(OATS.code)).status, 429);
+  assertEquals((await s.handler(search('oats'))).status, 200);
+});
+
+Deno.test('a search shares what it found, and a failing cache does not break it', async () => {
+  const hits = () => Promise.resolve(new Response(JSON.stringify({ hits: [OATS, { code: '1' }] })));
+  const s = sharing(hits);
+  assertEquals((await (await s.handler(search('oats'))).json()).products.length, 2);
+  assertEquals(s.stored.map((row) => row.barcode), [OATS.code]);
+
+  const broken = createOffTextSearchHandler({
+    authenticate: () => Promise.resolve(USER),
+    fetch: hits,
+    sharedFoods: { wants: () => Promise.resolve(true), store: () => Promise.reject(new Error('db')) },
+  });
+  assertEquals((await broken(search('oats'))).status, 200);
 });

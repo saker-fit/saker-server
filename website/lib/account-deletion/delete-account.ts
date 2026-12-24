@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { forgetGarminLink } from "./garmin";
 import { readAccountAiManifest, retireAccountAi } from "./cleanup-ai";
 import { billingCustomerFromEnv, type BillingCustomerDeleter, type BillingCustomerResult } from "./revenuecat";
 
@@ -31,6 +32,8 @@ export const EXTERNAL_SYSTEMS_UNTOUCHED = [
 type JsonObject = Record<string, unknown>;
 
 type DeleteSakerAccountInput = {
+  /** The person's own session, to end the Garmin link; absent when an admin retries a deletion. */
+  accessToken?: string | null;
   /** Defaults to REVENUECAT_SECRET_API_KEY; null records `not_configured`. */
   billingCustomer?: BillingCustomerDeleter | null;
   client?: SupabaseClient;
@@ -413,6 +416,7 @@ export async function billingCustomerIds(client: SupabaseClient, userId: string,
 }
 
 export async function deleteSakerAccount({
+  accessToken,
   billingCustomer,
   client,
   idempotencyKey,
@@ -547,6 +551,10 @@ export async function deleteSakerAccount({
       partialSummary.billing_customer = { provider: "revenuecat", result: "not_configured" };
     }
 
+    // Before the marker, because the Saker API refuses a locked account. Never
+    // a reason to fail the deletion.
+    if (accessToken) partialSummary.garmin = await forgetGarminLink(accessToken);
+
     // Persisted before the first irreversible step, not only on failure: a
     // run that is cut off later (platform time limit, deploy, crash) still
     // leaves the request marked, so the database keeps the account locked
@@ -635,7 +643,7 @@ export async function deleteSakerAccount({
 
     try {
       await markDeletionFailed(admin, userId, failureMessage, failureSummary);
-    } catch (markError) {
+    } catch {
       console.error("[delete-account] failure audit record failed", {
         requestId,
         stage: failureStage,

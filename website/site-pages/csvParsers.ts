@@ -1,5 +1,24 @@
+import { columnKey } from '../lib/imports/csv.ts';
+import { isFitNotes, parseFitNotes } from '../lib/imports/fitnotes.ts';
+import {
+    isCronometerBiometrics,
+    isCronometerServings,
+    isMyFitnessPalExercise,
+    isMyFitnessPalMeasurements,
+    isMyFitnessPalNutrition,
+    isOtherCronometerFile,
+    parseCronometerBiometrics,
+    parseCronometerServings,
+    parseMyFitnessPalMeasurements,
+    parseMyFitnessPalNutrition,
+    type HistoryFile,
+    type NutritionHistoryRow,
+    type WeightHistoryRow,
+} from '../lib/imports/nutrition-history.ts';
+
 /**
- * CSV Parsers for Hevy, Strong, and MacroFactor exports.
+ * CSV Parsers for Hevy, Strong, FitNotes, MacroFactor, Cronometer and
+ * MyFitnessPal exports.
  *
  * Each parser returns rows ready for Supabase `insert()`.
  * Auto-detection inspects the header row to pick the right parser.
@@ -108,7 +127,15 @@ function csvToObjects(raw: string): Record<string, string>[] {
 
 // ─── Source Detection ────────────────────────────────────────────
 
-export type CsvSource = 'hevy' | 'strong' | 'macrofactor' | 'unknown';
+export type CsvSource = 'hevy' | 'strong' | 'fitnotes' | 'macrofactor' | 'cronometer' | 'myfitnesspal' | 'unknown';
+
+function headerKeys(raw: string): Set<string> {
+    try {
+        return new Set((parseCSVRows(raw.split(/\r?\n/, 1)[0] ?? '')[0] ?? []).map(columnKey));
+    } catch {
+        return new Set();
+    }
+}
 
 export function detectSource(raw: string): CsvSource {
     const firstLine = raw.split(/\r?\n/)[0]?.toLowerCase() ?? '';
@@ -118,6 +145,12 @@ export function detectSource(raw: string): CsvSource {
 
     // Strong: has "Workout Name" and "Exercise Name"
     if (firstLine.includes('workout name') && firstLine.includes('exercise name')) return 'strong';
+
+    // These come before MacroFactor, whose looser check would also claim them.
+    const keys = headerKeys(raw);
+    if (isCronometerServings(keys) || isCronometerBiometrics(keys) || isOtherCronometerFile(keys)) return 'cronometer';
+    if (isMyFitnessPalNutrition(keys) || isMyFitnessPalExercise(keys) || isMyFitnessPalMeasurements(keys)) return 'myfitnesspal';
+    if (isFitNotes(keys)) return 'fitnotes';
 
     // MacroFactor: has "Calories" or "kcal" with food-related cols
     if (
@@ -496,11 +529,45 @@ export interface ParseResult {
     rowCount: number;
     workouts?: ParsedWorkouts;
     foodLogs?: FoodLogRow[];
+    /** Cronometer and MyFitnessPal food. */
+    nutrition?: NutritionHistoryRow[];
+    weights?: WeightHistoryRow[];
+    /** The file's weights have no unit; the person picks one before importing. */
+    needsWeightUnit?: boolean;
     warnings?: string[];
     error?: string;
 }
 
 const MAX_ROWS = 500_000;
+
+function historyResult(source: CsvSource, fileName: string, data: HistoryFile): ParseResult {
+    const rowCount = (data.nutrition?.length ?? 0) + (data.weights?.length ?? 0);
+    return { source, fileName, rowCount, ...data, ...(rowCount ? {} : { error: 'This file has no food entries or weigh-ins to import.' }) };
+}
+
+/** Several files of one export (a ZIP) as one result; files Saker does not use are named. */
+export function mergeResults(fileName: string, results: ParseResult[]): ParseResult {
+    const used = results.filter((result) => !result.error);
+    const source = used[0]?.source ?? 'unknown';
+    if (!used.length || used.some((result) => result.source !== source)) {
+        return {
+            source: 'unknown', fileName, rowCount: 0,
+            error: used.length
+                ? 'This ZIP holds exports from more than one app. Unzip it and choose the files one by one.'
+                : results[0]?.error ?? 'This ZIP has no CSV file Saker can import.',
+        };
+    }
+    const unused = results.filter((result) => result.error).map((result) => `${result.fileName} was not imported: ${result.error}`);
+    if (used.length === 1) return { ...used[0]!, fileName, warnings: [...(used[0]!.warnings ?? []), ...unused] };
+    return {
+        source, fileName,
+        rowCount: used.reduce((total, result) => total + result.rowCount, 0),
+        nutrition: used.flatMap((result) => result.nutrition ?? []),
+        weights: used.flatMap((result) => result.weights ?? []),
+        needsWeightUnit: used.some((result) => result.needsWeightUnit),
+        warnings: [...used.flatMap((result) => result.warnings ?? []), ...unused],
+    };
+}
 
 export function parseFile(fileName: string, raw: string): ParseResult {
     const source = detectSource(raw);
@@ -537,8 +604,27 @@ export function parseFile(fileName: string, raw: string): ParseResult {
                 const data = parseMacroFactor(raw);
                 return { source, fileName, rowCount: data.length, foodLogs: data };
             }
+            case 'fitnotes': {
+                const { needsWeightUnit, ...data } = parseFitNotes(csvToObjects(raw));
+                return {
+                    source, fileName, rowCount: data.exercises.length, workouts: data, needsWeightUnit, warnings: data.warnings,
+                    ...(data.exercises.length ? {} : { error: 'This FitNotes file has no sets to import.' }),
+                };
+            }
+            case 'cronometer': {
+                const keys = headerKeys(raw);
+                if (isCronometerServings(keys)) return historyResult(source, fileName, parseCronometerServings(csvToObjects(raw)));
+                if (isCronometerBiometrics(keys)) return historyResult(source, fileName, parseCronometerBiometrics(csvToObjects(raw)));
+                return { source, fileName, rowCount: 0, error: 'Saker imports Cronometer\'s "Food & Recipe Entries" (servings.csv) and "Biometrics" files. Choose one of those.' };
+            }
+            case 'myfitnesspal': {
+                const keys = headerKeys(raw);
+                if (isMyFitnessPalNutrition(keys)) return historyResult(source, fileName, parseMyFitnessPalNutrition(csvToObjects(raw)));
+                if (isMyFitnessPalMeasurements(keys)) return historyResult(source, fileName, parseMyFitnessPalMeasurements(csvToObjects(raw)));
+                return { source, fileName, rowCount: 0, error: 'Saker imports the Nutrition and Measurement files from MyFitnessPal, not the Exercise file.' };
+            }
             default:
-                return { source: 'unknown', fileName, rowCount: 0, error: 'Could not detect CSV format. Expected Hevy, Strong, or MacroFactor export.' };
+                return { source: 'unknown', fileName, rowCount: 0, error: 'Saker does not recognize this file. It reads exports from Hevy, Strong, FitNotes, MacroFactor, Cronometer and MyFitnessPal, in English.' };
         }
     } catch (err: any) {
         return { source, fileName, rowCount: 0, error: err.message || 'Failed to parse CSV.' };

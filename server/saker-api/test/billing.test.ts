@@ -1889,6 +1889,31 @@ void test('a self-hosted purchase needs no saker.fit login', async () => {
   await h.app.close();
 });
 
+void test('made-up self-hosted ids cannot spend RevenueCat calls without limit', async () => {
+  const h = await selfHostHarness();
+  const refresh = (id: string) =>
+    h.app.inject({
+      method: 'POST',
+      url: selfHostProRefreshPath,
+      headers: { authorization: `Bearer ${id}` },
+    });
+  const now = Date.now();
+  h.replies.set(
+    selfHostId,
+    reply(subscriberReply(now, { expires: now + day })),
+  );
+  assert.deepEqual((await refresh(selfHostId)).json(), { is_pro: true });
+  let refused = 0;
+  for (let i = 0; i < 620; i++) {
+    const made = `sh_${i.toString(16).padStart(32, '0')}`;
+    if ((await refresh(made)).statusCode === 429) refused++;
+  }
+  assert.equal(refused, 21);
+  // Someone whose purchase was seen is not held up by it.
+  assert.deepEqual((await refresh(selfHostId)).json(), { is_pro: true });
+  await h.app.close();
+});
+
 void test('the webhook makes the stand-in account for a self-hosted purchase', async () => {
   const h = await selfHostHarness();
   const now = Date.now();

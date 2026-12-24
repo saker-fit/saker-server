@@ -43,7 +43,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 function createExportResponse(status = 200) {
-  return new Response(new Blob(["{}"], { type: "application/json" }), {
+  // A string body: Node 22's Response cannot read jsdom's Blob.
+  return new Response("{}", {
     status,
     headers: {
       "Content-Disposition": 'attachment; filename="saker-athlete-profile-2026-04-25.json"',

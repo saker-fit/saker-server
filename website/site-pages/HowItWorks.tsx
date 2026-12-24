@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Bot, Download, Upload, Sparkles, ShieldCheck, Smartphone, BrainCircuit } from 'lucide-react';
@@ -273,7 +275,7 @@ const HowItWorks: React.FC = () => {
                 <a href="https://github.com/saker-fit/saker-server" className="text-primary hover:underline" rel="noopener noreferrer" target="_blank">
                   Saker Community Server
                 </a>
-                . In the app, tap <span className="text-white font-medium">Use my own server</span> on the sign-in screen. People on
+                . The <Link href="/self-host" className="text-primary hover:underline">self-hosting page</Link> explains how. In the app, tap <span className="text-white font-medium">Use my own server</span> on the sign-in screen. People on
                 different servers can follow each other and join each other&apos;s clubs. Some features, such as the Garmin Connect
                 link, work only on Saker Cloud.
               </p>

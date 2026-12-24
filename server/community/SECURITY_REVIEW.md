@@ -1,6 +1,7 @@
-# Security review of following across servers
+# Security review of following across servers and of this kit
 
-As of December 8, 2026. An independent reviewer, who had not seen how the
+First written December 8, 2026; the third review, of December 24, 2026, is
+at the end. An independent reviewer, who had not seen how the
 feature was designed, read the code and attacked two test servers. This file
 lists what was found and what was done about it. It has not been reviewed a
 second time after the fixes, and the feature has never run on the open
@@ -87,17 +88,56 @@ The fixes were re-tested. They have not had a third review.
   it, because this server calls back only for real people.
 - **A comment's "mine" flag comes from the other server.** A hostile server
   could mark any comment on its own posts as yours. It is display only.
-- **A server can make the worker send its fixed request to any public
-  address** by naming it in its discovery document. The request carries only
-  that follow's own token.
 - Two unroutable IPv6 ranges (`2001:10::/28`, `3fff::/20`) pass the public
-  address check in `federation-public-fetch.ts`.
+  address check.
 
 ## Not checked
 
 Real TLS and DNS rebinding outside the test network, behaviour under real
 load, moderation-hidden posts through a pull, account deletion on the
 followed side, and applying the rules to a database with large existing data.
+
+## Third review (December 24, 2026)
+
+Three new reviewers, given the code and not earlier conclusions, read
+following and clubs across servers, account moves, personal access keys, the
+AI settings and this kit (scripts, Caddy, Docker Compose, backups and the
+guides). Each finding was checked by hand before it was fixed. The reviewers
+found no critical or high problem; testing the restore found one high one.
+
+| | Problem | What was done |
+|---|---|---|
+| High | Restoring a backup re-opened hundreds of database functions to signed-out callers, because the empty database grants new objects to the app's roles by default and a backup cannot take back grants it never had (found while testing restores) | `restore.sh` clears those defaults before restoring; tested: a restored server has exactly the grants it had before. A server that was restored with an earlier version keeps the wider grants (its backups carry them too); setting up a new server and moving the accounts to it fixes that |
+| Medium | A club's server could turn a member's "share my activity" on by saying so in an answer | Only the member, on their own server, turns it on; the club's server can only report it off |
+| Medium | Every request to the Saker API looked as if it came from Caddy, so all visitors shared one rate limit | Caddy passes the visitor's address and the API trusts it only from Caddy itself |
+| Medium | Account moves had no volume limit, so a made-up move could fill the disk | At most 16 MB a page and 250,000 rows or 1 GB an account a day |
+| Medium | New passwords had no minimum on the server | At least 10 characters with upper and lower case and a number, as in the app; temporary passwords meet it |
+| Medium | `restore.sh` replaced everything without a safety backup when the database was stopped, and without asking when run from a script | It starts the database for the backup and stops if it cannot; a script must set `SAKER_RESTORE_CONFIRM=yes` |
+| Medium | The guide suggested `OLLAMA_HOST=0.0.0.0`, which on a rented server opens the model to everyone | It now says to bind Ollama to Docker's address and never to `0.0.0.0` on a server with a public address |
+| Medium | The Caddy image was not pinned, and release images could be rebuilt from a branch | Caddy is pinned by digest; release images are built only from a release tag, and `update.sh` prints the commit it moves to |
+| Low | A flooded rate-limit table was emptied all at once, resetting every limit | Only windows that have ended are removed, then the oldest |
+| Low | A server's API address could be another host | It must be the server itself or one of its subdomains (also in the Home Assistant add-on) |
+| Low | Personal access keys survived a password change | A new password ends every key |
+| Low | No HSTS, no log size limit, and containers could gain privileges | HSTS on your own domain, 30 MB of logs per service, `no-new-privileges` |
+| Low | The database description was served to anyone; `users.sh` used a predictable temporary file; the export did not check the website copy was clean | All three fixed |
+
+Left as they are, and why:
+
+- **Many subdomains of one hostile domain** can still use up the daily limit
+  on new stand-in accounts. Blocking the domain blocks every name under it.
+- **The JWT secret in the database** and **plain follow tokens**: see above;
+  both are readable only by the server's own database roles. Treat backups as
+  secret.
+- **Backups are encrypted with a passphrase (AES-256-CBC with PBKDF2)**, not
+  signed. Keep off-site copies where they cannot be overwritten.
+- **Quick-try servers allow open sign-ups** by default, on purpose; the guide
+  says how to close them.
+- **The edge functions load their libraries by version, not by a locked
+  hash.** This is shared with Saker Cloud and tracked there.
+
+Tested on local test servers only: a fresh install, an upgrade from 0.10.2,
+two servers following each other, clubs across servers and account moves.
+Nothing was attacked on the internet.
 
 ## Blocking a server
 

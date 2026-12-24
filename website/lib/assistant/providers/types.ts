@@ -141,6 +141,3 @@ export function isProviderId(value: unknown): value is ProviderId {
   if (value === "saker") return sakerProEnabled();
   return PROVIDERS.some((provider) => provider.id === value);
 }
-export function isHostedProvider(id: ProviderId | null | undefined): id is "saker" {
-  return id === "saker";
-}

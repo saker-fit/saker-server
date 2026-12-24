@@ -74,7 +74,8 @@ export async function loadRaceReview(): Promise<RaceReview> {
   const today = new Date().toISOString().slice(0, 10);
   const [pending, recent, upcoming, lastImport] = await Promise.all([
     supabase.from("event_instances").select(COLUMNS).eq("approval_status", "pending").is("duplicate_of_event_instance_id", null).order("created_at", { ascending: true }).limit(100),
-    supabase.from("event_instances").select(COLUMNS).neq("approval_status", "pending").order("created_at", { ascending: false }).limit(25),
+    // "private": only the person who added it may see it, so it is not shown here either.
+    supabase.from("event_instances").select(COLUMNS).neq("approval_status", "pending").neq("approval_status", "private").order("created_at", { ascending: false }).limit(25),
     supabase.from("race_catalog").select("id", { count: "exact", head: true }).eq("is_published", true).gte("date", today),
     supabase.from("race_catalog").select("imported_at").order("imported_at", { ascending: false, nullsFirst: false }).limit(1),
   ]);

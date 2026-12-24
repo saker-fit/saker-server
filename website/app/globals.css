@@ -100,6 +100,10 @@ body {
 
 a {
   color: inherit;
+}
+
+/* Unlayered, so it would beat Tailwind: links that ask for an underline keep it. */
+a:not([class*="underline"]) {
   text-decoration: none;
 }
 

@@ -160,105 +160,6 @@ export const TYPE_OPTIONS: readonly string[] = [...GENERIC_WORKOUT_TYPES];
 /** Display-friendly labels for the type dropdown */
 export const TYPE_OPTION_LABELS: Readonly<Record<string, string>> = GENERIC_WORKOUT_TYPE_LABELS;
 
-export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
-    {
-        id: 'tpl-strength',
-        label: 'Strength',
-        icon: 'Dumbbell',
-        color: '#EF4444',
-        defaults: {
-            genericWorkoutType: 'strength',
-            type: 'strength',
-            phase: 'Base',
-            duration: 60,
-            exercise: 'Strength',
-            protocol: '',
-            notes: '',
-            sessionTypeKey: 'strength.full_body',
-            sessionTypeLabel: 'Strength: Full Body',
-        },
-        templateKind: 'workout',
-        genericWorkoutType: 'strength',
-        templateType: 'strength',
-        origin: 'system',
-        lifecycleState: 'active',
-        visibilityState: 'visible',
-        canEditDefaults: true,
-    },
-    {
-        id: 'tpl-run',
-        label: 'Run',
-        icon: 'Footprints',
-        color: '#22C55E',
-        defaults: {
-            genericWorkoutType: 'run',
-            type: 'run',
-            phase: 'Base',
-            duration: 45,
-            exercise: 'Run',
-            protocol: '',
-            notes: '',
-            sessionTypeKey: 'run.easy',
-            sessionTypeLabel: 'Cardio: Easy Run',
-        },
-        templateKind: 'workout',
-        genericWorkoutType: 'run',
-        templateType: 'run',
-        origin: 'system',
-        lifecycleState: 'active',
-        visibilityState: 'visible',
-        canEditDefaults: true,
-    },
-    {
-        id: 'tpl-bike',
-        label: 'Bike',
-        icon: 'Bike',
-        color: '#F59E0B',
-        defaults: {
-            genericWorkoutType: 'bike',
-            type: 'bike',
-            phase: 'Base',
-            duration: 60,
-            exercise: 'Bike',
-            protocol: '',
-            notes: '',
-            sessionTypeKey: 'bike.endurance',
-            sessionTypeLabel: 'Cardio: Bike',
-        },
-        templateKind: 'workout',
-        genericWorkoutType: 'bike',
-        templateType: 'bike',
-        origin: 'system',
-        lifecycleState: 'active',
-        visibilityState: 'visible',
-        canEditDefaults: true,
-    },
-    {
-        id: 'tpl-swim',
-        label: 'Swim',
-        icon: 'Waves',
-        color: '#06B6D4',
-        defaults: {
-            genericWorkoutType: 'swim',
-            type: 'swim',
-            phase: 'Base',
-            duration: 45,
-            exercise: 'Swim',
-            protocol: '',
-            notes: '',
-            sessionTypeKey: 'swim.endurance',
-            sessionTypeLabel: 'Cardio: Swim',
-        },
-        templateKind: 'workout',
-        genericWorkoutType: 'swim',
-        templateType: 'swim',
-        origin: 'system',
-        lifecycleState: 'active',
-        visibilityState: 'visible',
-        canEditDefaults: true,
-    },
-];
-
 // ─── Strength Exercise Library ──────────────────────────────────
 
 export interface ExerciseSet {
@@ -282,8 +183,6 @@ export interface ExerciseEntry {
     effortMode?: ExerciseEffortMode;
     exerciseIdentity?: ExerciseMatchIdentity;
 }
-
-export type BuilderExerciseSourceType = 'official' | 'user';
 
 export interface BuilderExerciseSelection extends ExerciseMatchIdentity {
     lineIndex: number;

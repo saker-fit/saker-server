@@ -26,10 +26,13 @@ These files must be served over HTTPS with `200 OK`, `Content-Type: application/
   a release certificate. The debug certificate `8B:2E:58:9D:…:E2:44:AA` (the Nov 12 2026 test
   exception) was removed. Add the Play Console App Signing certificate (App integrity) next to the
   upload key after the first Play upload; Play installs are signed with that key.
-- The app's manifest verifies only `/connect-ai/review/` and `/event/`. It never claims `/oauth/*`,
+- The app's manifest verifies only `/connect-ai/review/`, `/event/`, `/club/` (club invites) and `/recipe/`. It never claims `/oauth/*`,
   `/login`, or `/auth/*`, so assistant sign-in and password reset stay in the browser.
 - The obsolete `com.sakerfit.saker_fit` entry was removed on Nov 14 2026; no build uses that package.
 - A link the app does not open lands on a web page: `/connect-ai/review/<id>` is the review page and
-  `/event/<id>` (`app/event/[id]/page.tsx`) points the visitor to the app. Event details stay private.
-- The iOS AASA still needs the Apple Team ID. Once it is known, set `appID` to
-  `<TEAM_ID>.com.sakerpro.sakerPro` with components `/connect-ai/review/*`, `/event/*` and `/join/*` (a self-hosted server's join link).
+  `/event/<id>` (`app/event/[id]/page.tsx`) names the race when it is in Saker's published listings
+  (never who shared it or their result, and never a RunSignup race) and points the visitor to the app. `/club/<code>`
+  (`app/club/[code]/page.tsx`) shows the invite code, never the club.
+  `/recipe/<token>` (`app/recipe/[token]/page.tsx`) points the visitor to the app.
+  `/join/<host>[/<code>]` (`app/join/`) explains a self-hosted server's join link.
+- The iOS AASA lists the same five paths for `STAMVBUJRB.com.sakerpro.sakerPro`.

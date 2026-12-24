@@ -59,33 +59,38 @@ check_email() {
   }
 }
 
-temporary_password() { # 20 letters and digits
+temporary_password() { # 20 letters and digits, with upper and lower case and a digit
   local pw=""
-  while ((${#pw} < 20)); do
-    pw+="$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9')"
+  until [[ ${#pw} -eq 20 && "$pw" =~ [a-z] && "$pw" =~ [A-Z] && "$pw" =~ [0-9] ]]; do
+    pw=""
+    while ((${#pw} < 20)); do
+      pw+="$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9')"
+    done
+    pw="${pw:0:20}"
   done
-  printf '%s' "${pw:0:20}"
+  printf '%s' "$pw"
 }
 
 admin() { # admin METHOD PATH JSON: call the sign-in service's admin API
-  local bind key status
+  local bind key status out
   bind="$(env_value SAKER_LOCAL_BIND)"
   key="$(env_value SERVICE_ROLE_KEY)"
   [[ -n "$bind" && -n "$key" ]] || { echo ".env has no SAKER_LOCAL_BIND or SERVICE_ROLE_KEY." >&2; exit 1; }
+  out="$(mktemp)"
   # The key goes to curl on stdin, so it never shows in the process list.
   status="$(printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$key" "$key" |
-    curl -sS -K - -o /tmp/saker-users.$$ -w '%{http_code}' -X "$1" \
+    curl -sS -K - -o "$out" -w '%{http_code}' -X "$1" \
       -H 'Content-Type: application/json' --data "$3" "http://$bind/auth/v1$2")" || {
-    rm -f /tmp/saker-users.$$
+    rm -f "$out"
     echo "Could not reach the server at http://$bind. Is it running? Try ./start.sh" >&2
     exit 1
   }
   if [[ "$status" != 2* ]]; then
-    echo "The sign-in service refused ($status): $(head -c 300 /tmp/saker-users.$$)" >&2
-    rm -f /tmp/saker-users.$$
+    echo "The sign-in service refused ($status): $(head -c 300 "$out")" >&2
+    rm -f "$out"
     exit 1
   fi
-  rm -f /tmp/saker-users.$$
+  rm -f "$out"
 }
 
 command="${1:-}"
