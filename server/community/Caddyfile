@@ -2,6 +2,15 @@
 # by itself when SAKER_SITE_ADDRESS is a public domain name.
 {
 	admin off
+	# The plain listener is reached only through this computer: a tunnel, Tailscale or
+	# your own HTTPS proxy, which add the visitor's address to X-Forwarded-For. Read
+	# from the right, the first address that is not one of those hops is the visitor.
+	# The public listener (your own domain) never trusts such headers.
+	servers :8000 {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
 }
 
 (saker_routes) {
@@ -11,8 +20,14 @@
 		Referrer-Policy no-referrer
 		-Server
 	}
+	# The sign-in service limits password attempts, sign-ups and codes per visitor
+	# address, read from this header (GOTRUE_RATE_LIMIT_HEADER). It is always set
+	# here, so a visitor cannot choose their own.
 	handle_path /auth/v1/* {
-		reverse_proxy auth:9999
+		reverse_proxy auth:9999 {
+			header_up X-Saker-Client-IP {client_ip}
+			header_up -Sb-Forwarded-For
+		}
 	}
 	handle_path /rest/v1/* {
 		reverse_proxy rest:3000
@@ -28,8 +43,12 @@
 	# The API also answers every other /.well-known/ path (with 404), so the
 	# website never advertises Saker Cloud's assistant sign-in here.
 	@saker_api path /.well-known/* /api/v1 /api/v1/* /v1/ai/* /healthz /readyz
+	# The API limits requests per visitor address too. It shares this container's
+	# network, so it is told the visitor's address here, and trusts it only from here.
 	handle @saker_api {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# Everything else is the website, when this server runs it (SAKER_WEBSITE_DIR).
 	# It runs behind this gateway, so it is told plain http and takes its
@@ -46,6 +65,9 @@
 
 # Public address: https://your.domain (or http://127.0.0.1 for a local trial).
 {$SAKER_SITE_ADDRESS} {
+	# Browsers that have visited once keep using HTTPS for this name for a year.
+	# They ignore the header on plain http, so the local trial is not affected.
+	header Strict-Transport-Security "max-age=31536000"
 	import saker_routes
 }
 

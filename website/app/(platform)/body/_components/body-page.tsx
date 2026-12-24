@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import {
   Card,
   Empty,
@@ -7,6 +9,7 @@ import {
   formatNumber as number,
   formatSigned as signed,
 } from "@/app/(platform)/_components/analysis-ui";
+import WeightLog from "@/app/(platform)/body/_components/weight-log";
 import TimeSeriesChart, { type ChartSeries } from "@/components/charts/TimeSeriesChart";
 import type { BodyPageData, SectionState } from "@/lib/body/body-data";
 import { BODY_RANGES, type BodyRange, type RecentVsBaseline } from "@/lib/body/model";
@@ -116,7 +119,7 @@ export default function BodyPage({ data }: { data: BodyPageData }) {
         <Card id="body-weight" eyebrow="Weight" title="Weight over time" aside={per}>
           {unavailable(weight.state) ??
             (weight.state === "empty" ? (
-              <Empty>No weigh-ins in this range. Log your weight in the Saker app, or connect a scale through your phone’s health data.</Empty>
+              <Empty>No weigh-ins in this range. Log one below, or connect a scale through your phone’s health data.</Empty>
             ) : (
               <TimeSeriesChart
                 title={`Weight in ${weightUnit}`}
@@ -128,6 +131,7 @@ export default function BodyPage({ data }: { data: BodyPageData }) {
                 reference={weight.goal !== null ? { value: weight.goal, label: `Goal ${number(weight.goal, 1)} ${weightUnit}` } : null}
               />
             ))}
+          <WeightLog unit={weightUnit} today={data.today} recent={data.recentWeights} />
         </Card>
 
         <Card id="body-energy" eyebrow="Energy" title="Intake and expenditure" aside={per}>
@@ -149,7 +153,7 @@ export default function BodyPage({ data }: { data: BodyPageData }) {
           ) : (
             unavailable(energy.state) ??
             (energy.state === "empty" ? (
-              <Empty>No food logged in this range. Log meals in the Saker app and they appear here.</Empty>
+              <Empty>No food logged in this range. Log meals on the <Link href="/food" prefetch={false} className="text-blue-300 underline-offset-4 hover:underline">Food page</Link> or in the Saker app and they appear here.</Empty>
             ) : (
               <>
                 <TimeSeriesChart title="Energy in kilocalories a day" labels={labels} bucket={bucket} series={energySeries} unit="kcal" zeroBased />

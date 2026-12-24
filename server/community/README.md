@@ -31,6 +31,7 @@ root of the public repository.
 ## What you need
 
 - A computer with Docker: 4 GB memory free, 2 cores and 40 GB of disk or more.
+  A 64-bit Raspberry Pi 4 or 5 with 8 GB and an SSD works too.
   - **Linux:** Docker Engine with the Docker Compose plugin, git and openssl.
   - **Windows:** Docker Desktop (WSL 2 engine) and Git for Windows. Run the
     scripts in **Git Bash**.
@@ -62,6 +63,9 @@ Then, in the Saker app, on the sign-in screen:
 3. Check the name and address shown, then tap **Use this server**.
 4. Close Saker and open it again.
 5. Tap **Sign Up** and create your account. It exists only on your server.
+   If sign-ups are by invite (the default), first run `./users.sh invite` and
+   enter the code it prints; or scan its QR code under **Use my own server**
+   (**Scan the server's QR code**), which fills in the address and the code.
 
 To go back, tap **Server: … · Change** on the sign-in screen and choose
 **Switch back to Saker Cloud**.
@@ -85,9 +89,47 @@ Anthropic for the usage.
 that much. The count is kept in memory and starts again when the server
 restarts, so also set a spend limit in your Anthropic account.
 
+## AI with your own model (Ollama)
+
+The built-in AI can use a model you run yourself, so nothing goes to an AI
+company and there is no bill. Any server that answers Anthropic's Messages
+API works; [Ollama](https://ollama.com) 0.14 or newer does.
+
+1. Install Ollama and download a model that supports tools, for example
+   `ollama pull qwen3:14b`. Meal photos also need a model that can see
+   pictures, such as one of the `qwen3-vl` models.
+2. Give it room. Ollama's normal context is too short for the assistant, so
+   set `OLLAMA_CONTEXT_LENGTH=32768` (or more) for the Ollama service.
+3. Ollama asks for no password, so it must never be reachable from the
+   internet. On Linux, let only this server reach it: set
+   `OLLAMA_HOST=172.17.0.1` (Docker's address on this computer) rather than
+   `0.0.0.0`. When Ollama runs on another computer at home, set `OLLAMA_HOST`
+   to that computer's home address (such as `192.168.1.20`) and keep port 11434
+   closed on the router. On a rented server (VPS) that has a public address,
+   never use `0.0.0.0`: anyone could use your graphics card and read what is
+   sent to it. Check from another network that port 11434 does not answer.
+4. Set these in `.env` and run `./start.sh`:
+
+```
+SAKER_OPERATOR_AI_ENABLED="true"
+SAKER_LOCAL_AI_URL="http://host.docker.internal:11434"
+SAKER_LOCAL_AI_MODEL="qwen3:14b"
+```
+
+`host.docker.internal` is the computer this server runs on. For another
+computer use its address, such as `http://192.168.1.20:11434`. If your model
+server needs a key, add `SAKER_LOCAL_AI_KEY`. While `SAKER_LOCAL_AI_URL` is
+set, the Anthropic key and the daily budget are not used.
+
+Everyone on the server shares that one model, and a small one makes more
+mistakes than Claude. Plan for a graphics card with at least 16 GB of memory.
+
+One person can also use a model at home without any of this, on Saker Cloud
+too: in the app, **Settings → AI assistant → My API key → Home AI**.
+
 ## Saker Pro without operator AI
 
-If you do not set an Anthropic key, people on your server can still buy
+If you set up neither an Anthropic key nor your own model, people on your server can still buy
 Saker Pro in the app, with no Saker Cloud account. The phone keeps a random
 store id for the account, the purchase is checked by Saker Cloud with the
 store, and the built-in AI then runs on Saker Cloud for that id. Saker Cloud
@@ -126,7 +168,37 @@ website repository. The first build takes a few minutes.
 | See what is running | `docker compose ps` |
 | Read the logs | `docker compose logs --tail 100` |
 | Stop | `docker compose stop` |
-| Stop new sign-ups | set `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh` |
+| Stop or allow new sign-ups | set `SAKER_DISABLE_SIGNUP="true"` (or `"false"`) in `.env`, then `./start.sh` |
+| List accounts | `./users.sh list` |
+| Add an account | `./users.sh add EMAIL` (prints a temporary password, shown once) |
+| Forgotten password | `./users.sh reset EMAIL` (a new temporary password) |
+| Suspend or restore an account | `./users.sh suspend EMAIL`, `./users.sh unsuspend EMAIL` |
+| Invite someone | `./users.sh invite` (a code, a link and a QR code; see below) |
+| Make someone an admin of the website | `./users.sh admin EMAIL` (`./users.sh unadmin EMAIL` undoes it) |
+
+`setup.sh` asks how people sign up:
+
+- **invite** (the default, except for the quick try): anyone with an invite
+  code from you. `./users.sh invite` makes a code for one person, valid for 14
+  days, and prints a link (`https://saker.fit/join/<your address>/<code>`)
+  and, when `qrencode` is installed, a QR code. Send the link, or let them scan
+  the QR code with **Scan the server's QR code** under **Use my own server**:
+  the app fills in your address and the code. Options: `--uses N` for a code
+  several people can use, `--days N`, and a note for yourself, for example
+  `./users.sh invite --uses 5 --days 30 family`. `./users.sh invites` lists
+  the codes still open, `./users.sh uninvite CODE` withdraws one.
+- **open**: anyone who knows the address, who then also uses your AI key if
+  you set one.
+- **closed**: only accounts you add with `./users.sh add`.
+
+To change it later, set `SAKER_INVITE_ONLY` and `SAKER_DISABLE_SIGNUP` in
+`.env` (invite: `"true"` and `"false"`; open: both `"false"`; closed:
+`SAKER_DISABLE_SIGNUP="true"`), then `./start.sh`. People change a temporary
+password in the app under **Settings > Account**. Password sign-ins, sign-ups and codes are
+limited per visitor address (sign-ins: 60 per 5 minutes after a burst of 30;
+change it with `SAKER_SIGNIN_RATE_LIMIT` in `.env`). Behind a tunnel,
+Tailscale or your own proxy, the visitor's address comes from
+`X-Forwarded-For`, so your proxy must add it.
 
 A second copy of the kit on the same computer, in another folder, gets its
 own Docker project name (`COMPOSE_PROJECT_NAME` in `.env`), data and local
@@ -134,6 +206,39 @@ ports from `setup.sh`, so the two never mix.
 
 Never delete `.env` or change the values under "Secrets and identity" in it.
 They are this server's keys. New ones lock every account out.
+
+## Home Assistant and your own tools
+
+Each person can make personal access keys in the app under **Settings →
+Personal access keys**. A key reads a short daily summary of that person's own
+account and nothing else. `HOME_ASSISTANT.md` at the top of the public
+repository explains the Home Assistant integration. To switch keys off for the
+whole server, set `SAKER_PERSONAL_KEYS_ENABLED="false"` in `.env` and run
+`./start.sh`.
+
+## Moving an account to or from this server
+
+Anyone can take their account with them: from Saker Cloud to this server, back
+again, or between two servers.
+
+1. In the app, signed in to the old account: **Settings → Data → Move to
+   another server**. Enter the new server's address, or choose Saker Cloud.
+2. Close Saker and open it again. Create an account on the new server, or sign
+   in to one.
+3. Saker offers to bring everything in. It can also be found under **Settings →
+   Data → Bring in your old account**.
+
+The phone copies the account, photos included; the two servers never talk to
+each other, so it also works with a server that only your own network can reach.
+If it stops halfway, start it again: nothing arrives twice. A few years of
+training and food take a few minutes.
+
+What stays behind: anything that came from Garmin (Garmin does not allow
+passing it on), followers, likes, comments, clubs and challenges. XP, badges and
+records are worked out again from the workouts. The old account stays on its
+server until its owner deletes it.
+
+Both servers need this version or newer.
 
 ## Backups
 
@@ -143,9 +248,47 @@ version, with checksums. `./backup.sh --schedule` adds a nightly backup at
 03:15 (through cron). Only the newest 14 are kept; set `SAKER_BACKUP_KEEP` in
 `.env` to change that.
 
-A backup holds everyone's data and this server's keys. Copy it somewhere off
-the machine that only you can read. A backup that stays on the same disk does
-not survive that disk failing.
+A backup holds everyone's data and this server's keys. A backup that stays on
+the same disk does not survive that disk failing, so let the kit copy each one
+somewhere else, encrypted.
+
+### Off-site copies, encrypted
+
+Add these to `.env`:
+
+```
+SAKER_BACKUP_OFFSITE="/mnt/nas/saker"
+SAKER_BACKUP_PASSPHRASE="a long passphrase only you know"
+```
+
+`SAKER_BACKUP_OFFSITE` is a folder on another disk (a NAS, a USB disk) or a
+cloud storage place. For cloud storage run `./backup.sh --offsite-setup` once:
+it opens rclone's setup (in Docker, nothing to install), where you add your
+account (Backblaze B2, Amazon S3, Google Drive, Dropbox, OneDrive, SFTP and
+many more) under a name of your choice. Then write it as name:folder, for
+example `SAKER_BACKUP_OFFSITE="b2:my-bucket/saker"`. The account's settings
+stay in the `rclone` folder next to `.env`.
+
+After every backup the kit packs it into one file, encrypts it with the
+passphrase (AES-256, the key made from the passphrase with 600,000 rounds of
+PBKDF2), copies it there, checks the copy and keeps the newest 30
+(`SAKER_BACKUP_OFFSITE_KEEP`). The cloud storage only ever sees encrypted
+files. Keep the passphrase in your password manager as well: without it no
+copy can be opened, by you or anyone else. It needs at least 12 characters.
+
+### Hearing when a backup fails
+
+```
+SAKER_BACKUP_ALERT_URL="https://ntfy.sh/<a topic only you know>"
+SAKER_BACKUP_PING_URL="https://hc-ping.com/<your check's id>"
+```
+
+`SAKER_BACKUP_ALERT_URL` gets a message whenever a backup or its off-site
+copy fails; with ntfy.sh you see it on your phone in the ntfy app.
+`SAKER_BACKUP_PING_URL` is a healthchecks.io check (free): the kit pings it
+after each good backup and at `/fail` after a bad one, so you are also told
+when backups stop running at all, for example after the computer was off.
+`./backup.sh --test-alert` sends a test.
 
 ## Restoring
 
@@ -153,12 +296,59 @@ not survive that disk failing.
 ./restore.sh backups/saker-20261209-031500
 ```
 
+From an off-site copy: get the `saker-<time>.tar.enc` file back onto the
+machine, run `./backup.sh --decrypt saker-<time>.tar.enc` (it asks for the
+passphrase when `.env` doesn't have it), then `./restore.sh` the folder it
+names.
+
 This replaces everything on the server with the backup. It first saves the
-server as it is now, checks the backup's checksums, refuses a backup made by a
+server as it is now (starting the database for that if it is stopped; it stops
+without changing anything if that fails), checks the backup's checksums, refuses a backup made by a
 newer version of the kit, and refuses one made with different keys. To move to
 a new machine, copy the repository and the backup there and run
 `./restore.sh --use-backup-env backups/saker-...`, which also takes the old
 server's `.env`, then point the address at the new machine.
+
+In a script, where nobody can type `yes`, set `SAKER_RESTORE_CONFIRM=yes`.
+Only if the database cannot start at all and you are sure, add
+`SAKER_RESTORE_SKIP_SAFETY_BACKUP=yes` to restore without that first backup.
+
+## Admin pages and reports
+
+When someone reports a post or a comment in the app, the report waits for you.
+`./start.sh` says how many are open. With the website on, make your own
+account an admin once:
+
+```bash
+./users.sh admin you@example.com
+```
+
+Then sign in on your server's website and open `/ops`. The first visit asks you
+to turn on two-step sign-in (an authenticator app). You get the reports from
+your own people and from other servers, the word filter, accounts (suspend,
+restore), the other servers yours talks to, and a log of what admins did.
+Saker Cloud's own pages (foods, challenges, races, Arena and so on) are left
+out. Without the website, act on a report with `./users.sh suspend`.
+
+## Ready-made images (PCs and Raspberry Pi)
+
+`./start.sh` first tries to download the two Saker images for this version
+(`ghcr.io/saker-fit/saker-community-api` and `saker-community-storage`), made
+for both ordinary PCs (amd64) and 64-bit ARM computers such as a Raspberry Pi
+4 or 5 with 8 GB. That skips the slow build. When they are not available it
+builds them on the machine as before. Set `SAKER_IMAGES="build"` in `.env` to
+always build, or `SAKER_IMAGES="prebuilt"` to refuse building. The website,
+when turned on, is always built on the machine because it carries your
+server's address.
+
+On a Raspberry Pi use a 64-bit OS (Raspberry Pi OS 64-bit or Ubuntu), 8 GB of
+memory and an SSD rather than an SD card; the database writes a lot.
+
+Someone running their own copy of this repository can publish the images
+with the `Release images` workflow in `.github/workflows/`: it runs on a
+`community-server-v*` tag and pushes to the repository owner's GitHub
+packages; make the two packages public once, then set
+`SAKER_IMAGE_REGISTRY="ghcr.io/<owner>"`.
 
 ## Versions and updates
 
@@ -200,12 +390,30 @@ seven days.
 
 - **Expected to work the same** (it is the same database and app code as
   Saker Cloud, but it has not been checked screen by screen yet): accounts, workouts, routines, the exercise library,
-  planner, nutrition and food logging, weight, water, fasting, recovery,
-  health imports, photos, and the social feed between people on your server.
+  planner, nutrition and food logging (including restaurant chain items),
+  weight, water, fasting, recovery, health imports, photos, profiles (with
+  "PRs (12 mo)" and Compare badges), monthly challenges, clubs, Year in
+  Review, share images, and the social feed between people on your server.
+- **Splits, graphs, best efforts and route maps** on activities and posts
+  come from Garmin's GPS samples, so for now they appear only on Saker Cloud.
+  The database parts are in the kit and simply stay empty. Heart rate that
+  the phone reads from Apple Health or Health Connect is still drawn on the
+  phone, for the owner only. Where a map is drawn, its tiles come from
+  OpenFreeMap straight to the phone.
+- **Basic AI on the phone** (Apple Intelligence or Gemini Nano, where the
+  phone has it) works the same, because it never uses a server.
 - **AI:** included for everyone when you set a key. Without a key, people can
   still enter their own key in the app's AI settings.
-- **Race list and medals:** the US race list and the medals already drawn
-  for it are included. New medal art is not drawn on a self-hosted server.
+- **Race list and medals:** the public kit starts with an empty race list,
+  because the race data Saker Cloud uses cannot be passed on. People can
+  still add their own races to Event Passport. New medal art is not drawn
+  on a self-hosted server.
+- **Garmin Connect:** Saker Cloud only. Garmin's terms allow it only on
+  servers that Saker runs, so the app hides it on your server. Garmin data
+  from Saker Cloud is never sent to other servers either: posts that carry
+  it are not shared across servers, and it is left out of club totals and
+  leaderboards that other servers see. Activities that reach Apple Health
+  or Health Connect (from any watch) still come in through those.
 - **Weather:** the app uses Saker Cloud's weather by default. People can
   choose another source in **Settings > Weather settings**: Apple Weather,
   Open-Meteo (free, no key), OpenWeatherMap with their own key, a custom
@@ -217,7 +425,7 @@ seven days.
 - **Not available:** Saker Cloud's leaderboards, and connecting an outside AI
   app (Connect AI).
 - **Separate accounts:** an account on your server is not a Saker Cloud
-  account. Nothing moves between them yet.
+  account. See "Moving an account to or from this server".
 
 ## Try it on one machine first
 

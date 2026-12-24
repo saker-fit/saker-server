@@ -68,7 +68,40 @@ if [[ -n "$(env_value SAKER_CLOUDFLARE_TUNNEL_TOKEN)" ]]; then
 fi
 export COMPOSE_PROFILES="$(IFS=,; echo "${profiles[*]:-}")"
 
-docker compose up -d --build --remove-orphans --quiet-pull
+# Each release has ready-made images of the two parts that are otherwise built
+# here (the Saker API and the file storage), for PCs (amd64) and Raspberry Pi
+# and other ARM computers (arm64). They save the 10 to 20 minute first build.
+# SAKER_IMAGES in .env: "auto" (the default) uses them when they can be
+# downloaded and builds otherwise, "build" always builds here (use it when you
+# change the code), "prebuilt" stops if they cannot be downloaded.
+images_mode="$(env_value SAKER_IMAGES)"
+images_mode="${images_mode:-auto}"
+registry="$(env_value SAKER_IMAGE_REGISTRY)"
+registry="${registry:-ghcr.io/saker-fit}"
+kit_version="$(tr -d '[:space:]' < VERSION)"
+build_flag=--build
+case "$images_mode" in
+  auto|prebuilt)
+    echo "Looking for the ready-made images of version $kit_version..."
+    if docker pull -q "$registry/saker-community-api:$kit_version" >/dev/null 2>&1 &&
+       docker pull -q "$registry/saker-community-storage:$kit_version" >/dev/null 2>&1; then
+      export SAKER_API_IMAGE="$registry/saker-community-api:$kit_version"
+      export SAKER_STORAGE_IMAGE="$registry/saker-community-storage:$kit_version"
+      build_flag=--no-build
+      # The website is built for this server's own address, so it is always built here.
+      if [[ -n "$website_dir" ]]; then docker compose build web; fi
+    elif [[ "$images_mode" == prebuilt ]]; then
+      echo "The ready-made images of version $kit_version could not be downloaded from $registry." >&2
+      echo "Check the internet connection, or set SAKER_IMAGES=\"auto\" in .env to build them here." >&2
+      exit 1
+    else
+      echo "None found; building them on this computer (the first time takes 10 to 20 minutes)."
+    fi ;;
+  build) ;;
+  *) echo "SAKER_IMAGES in .env must be auto, build or prebuilt." >&2; exit 1 ;;
+esac
+
+docker compose up -d "$build_flag" --remove-orphans --quiet-pull
 
 # Caddy reads its Caddyfile only when it starts. When the file changed since
 # the last start, restart Caddy, then the containers that share its network
@@ -100,6 +133,19 @@ for _ in $(seq 1 90); do
     fi
     if [[ -n "$website_dir" ]]; then
       echo "The website is at ${origin} (it can take a minute longer the first time)."
+    fi
+    # Content reports reach nobody but the operator: say when some are waiting.
+    open_reports="$(docker compose exec -T db psql -U supabase_admin -d postgres -X -Atq -c \
+      "SELECT (SELECT count(*) FROM public.content_reports WHERE status = 'open')
+            + (SELECT count(*) FROM saker_fed.reports WHERE status = 'open')" 2>/dev/null || true)"
+    if [[ "$open_reports" =~ ^[1-9][0-9]*$ ]]; then
+      echo
+      if [[ -n "$website_dir" ]]; then
+        echo "$open_reports content report(s) are waiting: ${origin}/ops/reports (an admin account; ./users.sh admin EMAIL)."
+      else
+        echo "$open_reports content report(s) are waiting. Review them on this server's website at /ops/reports"
+        echo "(turn the website on with SAKER_WEBSITE_DIR, see the README, and ./users.sh admin EMAIL)."
+      fi
     fi
     exit 0
   fi

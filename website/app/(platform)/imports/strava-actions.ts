@@ -1,5 +1,6 @@
 "use server";
 
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { revalidatePath } from "next/cache";
 
 import { getSessionUser } from "@/lib/auth/session";
@@ -34,6 +35,8 @@ function failure(message: string): StravaBatchResult {
 export async function importStravaBatchAction(input: unknown): Promise<StravaBatchResult> {
   const user = await getSessionUser();
   if (!user) return failure("Sign in again to import from Strava.");
+  if (!(await checkRateLimit(RATE_LIMITS.stravaImport, user.id)).allowed)
+    return failure("Too many batches at once. Wait a minute and retry.");
 
   const drafts = validateStravaBatch(input);
   if (typeof drafts === "string") return failure(drafts);

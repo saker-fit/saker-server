@@ -1,3 +1,4 @@
+import PageHeader from "@/app/ops/_components/page-header";
 import { Panel, StatusBadge, formatUtc } from "@/app/ops/_components/status";
 import { loadSystemHealth } from "@/lib/admin/health";
 import type { CheckState } from "@/lib/admin/health-model";
@@ -19,14 +20,13 @@ export default async function AdminHealthPage() {
 
   return (
     <>
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8" aria-live="polite">
-        <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">System health</p>
-        <h1 className="mt-3 text-3xl font-semibold">{HEADLINE[health.overall]}</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-builder-muted">
-          Checked {formatUtc(health.checkedAt)}, when this page loaded. Reload to check again. This page asks each service once; it is not a monitor and
-          does not alert anyone.
-        </p>
-      </section>
+      <div aria-live="polite">
+        <PageHeader
+          eyebrow="System health"
+          title={HEADLINE[health.overall]}
+          description={`Checked ${formatUtc(health.checkedAt)}, when this page loaded. Reload to check again. This page asks each service once; it is not a monitor and alerts nobody.`}
+        />
+      </div>
 
       <Panel title="Checked now">
         <ul className="divide-y divide-builder-border">

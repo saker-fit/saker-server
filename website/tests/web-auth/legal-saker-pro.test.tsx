@@ -23,10 +23,11 @@ describe("Saker Pro legal copy", () => {
     expect(page).toContain("Saker stores no prompt, reply or photo from the built-in AI");
     expect(page).toContain("does not use the data to train its models");
     expect(page).toContain("RevenueCat");
-    expect(page).toContain("Stripe");
+    // Web checkout is off (owner decision, 2026-12-06): no Stripe, no saker.fit/pro sale.
+    expect(page).not.toContain("Stripe");
+    expect(page).toContain("Saker Pro is not sold on saker.fit");
     expect(page).toContain("Saker never receives your card or bank details");
     expect(page).not.toContain("There is no checkout on saker.fit");
-    expect(page).toContain("or at saker.fit/pro if you bought it there");
     // The app bundles its typeface (Space Grotesk) and no longer contacts Google Fonts.
     expect(page).not.toContain("Google Fonts");
     expect(page).toContain("Apple Weather (WeatherKit)");
@@ -46,9 +47,9 @@ describe("Saker Pro legal copy", () => {
       "7-day free trial",
       "renews automatically",
       "Cancel in your App Store or Google Play account settings",
-      "for a saker.fit subscription, at saker.fit/pro",
       "refunds follow their rules",
-      "We refund saker.fit purchases ourselves",
+      "You must be at least 13 years old",
+      "Other Saker servers",
       "monthly allowance",
       "We may change the allowance",
       "It is not identity verification",
@@ -66,7 +67,8 @@ describe("Saker Pro legal copy", () => {
       "https://support.google.com/googleplay/answer/2479637",
     );
     expect(page).toContain("We cannot issue a store refund ourselves");
-    expect(page).toContain("If you ask within 14 days of a charge, we refund that charge in full");
+    expect(page).toContain("Saker Pro is not sold on saker.fit");
+    expect(page).not.toContain("Stripe");
     expect(screen.getAllByRole("link", { name: "support@saker.fit" }).length).toBeGreaterThan(0);
     expect(page).toContain("Deleting the app or your Saker account does not cancel it");
   });

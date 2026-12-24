@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
-const LAST_UPDATED = 'December 11, 2026';
+const LAST_UPDATED = 'December 21, 2026';
 
 const TermsOfService: React.FC = () => {
   return (
@@ -42,9 +42,10 @@ const TermsOfService: React.FC = () => {
               2. Accounts and Access
             </h2>
             <p>
-              Some parts of Saker require an account and an internet connection. You are responsible
-              for keeping your login credentials secure and for activity that happens under your
-              account. You must provide accurate information and keep it reasonably up to date.
+              You must be at least 13 years old to use Saker. Some parts of Saker require an account and an
+              internet connection. You are responsible for keeping your login credentials secure and for activity
+              that happens under your account. You must provide accurate information and keep it reasonably up to
+              date. Saker is offered in the United States.
             </p>
           </section>
 
@@ -53,14 +54,25 @@ const TermsOfService: React.FC = () => {
               3. Service Scope
             </h2>
             <p>
-              Saker is a cloud-backed mobile and web ecosystem for training, planning, supported
-              imports, event sharing, and community features. Features may differ across iOS,
-              Android, and web, and some features may be limited, changed, or removed as the
-              product evolves.
+              Saker is a fitness app for iPhone and Android, with the saker.fit website, for training,
+              nutrition, planning, imports, the Event Passport, and community features such as follows,
+              posts, clubs and challenges. Features may differ across iOS, Android, and web, and some
+              features may be limited, changed, or removed as the product evolves. We are not obligated
+              to keep any particular feature available forever.
             </p>
             <p>
-              Some experiences may still be launch-scope, beta, or admin-managed. We are not
-              obligated to keep any particular feature available forever.
+              <strong className="text-white">Other Saker servers.</strong> Anyone can run their own Saker server,
+              and you can follow people and join clubs on other servers. Those servers are run by other people or
+              organizations, not by Saker LLC; their operators decide their own rules and are responsible for them,
+              and we cannot control or delete what another server keeps. If you use the app with a server someone
+              else runs, these Terms cover only the app and any Saker Pro subscription you buy, and that
+              server&apos;s own terms cover your account and data there.
+            </p>
+            <p>
+              <strong className="text-white">Services from other companies.</strong> Some features connect to
+              services Saker does not run, such as Apple Health, Health Connect, Garmin Connect, Open Food Facts,
+              weather providers and AI providers you choose. Their own terms apply to them, and we are not
+              responsible for their availability or the accuracy of the data they provide.
             </p>
           </section>
 
@@ -70,25 +82,26 @@ const TermsOfService: React.FC = () => {
             </h2>
             <p>
               Saker Pro is an optional paid subscription. It adds built-in AI that needs no API key, a larger photo
-              storage allowance, and a Pro badge. Everything that is free in Saker stays free without it, including
-              using the assistant with your own API key and Connect AI.
+              storage allowance, Pro extras for personalising the app (such as colour themes, home screen icons,
+              medal frames and rest-timer sounds), and a Pro badge. Everything that is free in Saker stays free
+              without it, including Basic AI on your phone, using the assistant with your own API key, and Connect AI.
             </p>
             <ul className="list-disc list-inside space-y-2 ml-4">
               <li>
                 <strong className="text-white">Where you buy it.</strong> Saker Pro is sold in the iPhone app through
-                the Apple App Store, in the Android app through Google Play when Saker is available there, and on
-                saker.fit/pro, where RevenueCat and Stripe take the payment for us. A store purchase is billed to your
-                store account. Whichever way you buy, Saker Pro works wherever you sign in with the same Saker
-                account.
+                the Apple App Store, and in the Android app through Google Play once Saker is available there. It is
+                billed to your store account. Saker Pro works wherever you sign in with the same Saker account. If you
+                use the app with a Saker server someone else runs, a subscription you buy there is tied to your store
+                account on that phone, not to your account on that server.
               </li>
               <li>
                 <strong className="text-white">Price.</strong> The store sets and shows the price, the billing period
-                and any taxes in your currency before you confirm; on saker.fit, the checkout page shows them. If the price changes, the store (or, for saker.fit, we) tells you first and,
+                and any taxes in your currency before you confirm. If the price changes, the store tells you first and,
                 where its rules or the law require, asks for your consent.
               </li>
               <li>
                 <strong className="text-white">Free trial.</strong> New subscribers may get a 7-day free trial when it
-                is offered; the store, or on saker.fit the checkout, decides who is eligible. Unless you cancel before the trial ends (on the App
+                is offered; the store decides who is eligible. Unless you cancel before the trial ends (on the App
                 Store, at least 24 hours before), the subscription starts and you are charged.
               </li>
               <li>
@@ -98,14 +111,13 @@ const TermsOfService: React.FC = () => {
               </li>
               <li>
                 <strong className="text-white">Cancelling.</strong> Cancel in your App Store or Google Play account
-                settings, or, for a saker.fit subscription, at saker.fit/pro. Deleting the app or your Saker account
+                settings. Deleting the app or your Saker account
                 does not cancel the subscription. After you cancel,
                 Saker Pro stays on until the end of the period you paid for.
               </li>
               <li>
                 <strong className="text-white">Refunds.</strong> For a store purchase, Apple or Google processed the
-                payment, so refunds follow their rules, and we cannot issue a store refund ourselves. We refund
-                saker.fit purchases ourselves. Our{' '}
+                payment, so refunds follow their rules, and we cannot issue a store refund ourselves. Our{' '}
                 <Link href="/refund-policy" className="text-primary hover:underline">
                   refund policy
                 </Link>{' '}

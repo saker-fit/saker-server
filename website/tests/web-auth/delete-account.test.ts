@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { resetRateLimitMemory } from "@/lib/security/rate-limit";
 import { render, screen } from "@testing-library/react";
 import AccountDeletion from "@/site-pages/AccountDeletion";
 import { createElement } from "react";
@@ -539,6 +541,7 @@ describe("createRevenueCatCustomerDeleter", () => {
 
 describe("deleteAccountAction", () => {
   beforeEach(() => {
+    resetRateLimitMemory();
     vi.clearAllMocks();
     createSupabaseServerClient.mockResolvedValue({
       auth: {

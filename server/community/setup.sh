@@ -163,6 +163,22 @@ ask SAKER_SUPPORT_CONTACT "How people on this server can reach you (email or lin
 ask SAKER_PRIVACY_NOTICE "One line on who can see data on this server" "This server is run privately. Its operator can access the data stored on it."
 
 echo
+echo "Who may create an account here?"
+echo "  open:   anyone who knows this server's address (and they use your AI key, if you set one)"
+echo "  invite: people with an invite code you make with ./users.sh invite, and accounts you add"
+echo "  closed: only accounts you add with ./users.sh add EMAIL"
+signups_default=invite
+if $local_trial || $quick_tunnel; then signups_default=open; fi
+ask SAKER_SIGNUPS "Sign-ups (open, invite or closed)" "$signups_default"
+SAKER_INVITE_ONLY=false
+case "$(printf '%s' "$SAKER_SIGNUPS" | tr 'A-Z' 'a-z')" in
+  open|o) SAKER_DISABLE_SIGNUP=false ;;
+  invite|i) SAKER_DISABLE_SIGNUP=false; SAKER_INVITE_ONLY=true ;;
+  closed|c) SAKER_DISABLE_SIGNUP=true ;;
+  *) echo "Please answer open, invite or closed." >&2; exit 1 ;;
+esac
+
+echo
 echo "Email is optional. Without it, new accounts work at once, but password reset by email is unavailable."
 ask SMTP_HOST "SMTP server (leave empty to skip email)"
 SMTP_PORT="${SMTP_PORT:-}"; SMTP_USER="${SMTP_USER:-}"; SMTP_PASS="${SMTP_PASS:-}"; SMTP_SENDER="${SMTP_SENDER:-}"
@@ -178,7 +194,7 @@ fi
 echo
 echo "AI is optional. With your own Anthropic API key, everyone on this server gets Saker's built-in AI."
 echo "The key stays on this server and is never sent to the app. You pay Anthropic for the usage."
-ask_secret ANTHROPIC_API_KEY "Anthropic API key (leave empty for no AI)"
+ask_secret ANTHROPIC_API_KEY "Anthropic API key (leave empty for none)"
 SAKER_OPERATOR_AI_ENABLED=false
 SAKER_AI_DAILY_BUDGET_USD="${SAKER_AI_DAILY_BUDGET_USD:-}"
 if [[ -n "$ANTHROPIC_API_KEY" ]]; then
@@ -192,7 +208,23 @@ if [[ -n "$ANTHROPIC_API_KEY" ]]; then
     exit 1
   fi
   SAKER_OPERATOR_AI_ENABLED=true
+else
+  # AI from a model the operator runs, such as Ollama (README).
+  ask SAKER_LOCAL_AI_URL "Address of your own AI model server, such as http://host.docker.internal:11434 (leave empty for no AI)"
+  if [[ -n "$SAKER_LOCAL_AI_URL" ]]; then
+    if [[ ! "$SAKER_LOCAL_AI_URL" =~ ^https?://[A-Za-z0-9._:/-]+$ ]]; then
+      echo "The address must start with http:// or https://." >&2
+      exit 1
+    fi
+    ask SAKER_LOCAL_AI_MODEL "Name of the model on it" "qwen3:14b"
+    if [[ ! "$SAKER_LOCAL_AI_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]]; then
+      echo "That is not the name of a model." >&2
+      exit 1
+    fi
+    SAKER_OPERATOR_AI_ENABLED=true
+  fi
 fi
+SAKER_LOCAL_AI_URL="${SAKER_LOCAL_AI_URL:-}"; SAKER_LOCAL_AI_MODEL="${SAKER_LOCAL_AI_MODEL:-}"
 SAKER_AI_DAILY_BUDGET_USD="${SAKER_AI_DAILY_BUDGET_USD:-5}"
 
 echo
@@ -304,7 +336,8 @@ SAKER_PRIVACY_NOTICE="$SAKER_PRIVACY_NOTICE"
 
 # --- Accounts ---
 # Set to true once your own accounts exist to stop anyone else signing up.
-SAKER_DISABLE_SIGNUP="false"
+SAKER_DISABLE_SIGNUP="$SAKER_DISABLE_SIGNUP"
+SAKER_INVITE_ONLY="$SAKER_INVITE_ONLY"
 SAKER_EMAIL_AUTOCONFIRM="$SAKER_EMAIL_AUTOCONFIRM"
 SMTP_HOST="$SMTP_HOST"
 SMTP_PORT="${SMTP_PORT:-587}"
@@ -316,6 +349,9 @@ SMTP_SENDER="${SMTP_SENDER:-noreply@example.invalid}"
 SAKER_OPERATOR_AI_ENABLED="$SAKER_OPERATOR_AI_ENABLED"
 ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
 SAKER_AI_DAILY_BUDGET_USD="$SAKER_AI_DAILY_BUDGET_USD"
+# Or AI from your own model server, such as Ollama; used instead of the key.
+SAKER_LOCAL_AI_URL="$SAKER_LOCAL_AI_URL"
+SAKER_LOCAL_AI_MODEL="$SAKER_LOCAL_AI_MODEL"
 SAKER_WEATHER_PROXY_ENABLED="$SAKER_WEATHER_PROXY_ENABLED"
 OWM_API_KEY="$OWM_API_KEY"
 
@@ -358,4 +394,14 @@ elif $cloudflare_tunnel; then
   echo "$SAKER_DOMAIN -> http://caddy:8000"
 else
   echo "Saved .env. Next: ./start.sh"
+fi
+if [[ "$SAKER_INVITE_ONLY" == true ]]; then
+  echo "Sign-ups need an invite. After ./start.sh, make one with ./users.sh invite"
+  echo "(it prints a link and code to send), or add an account with ./users.sh add EMAIL."
+elif [[ "$SAKER_DISABLE_SIGNUP" == true ]]; then
+  echo "Sign-ups are closed. After ./start.sh, add each account with ./users.sh add EMAIL"
+  echo "(it prints a temporary password)."
+else
+  echo "Sign-ups are open. Once your own accounts exist, you can make them invite-only:"
+  echo "SAKER_INVITE_ONLY=\"true\" in .env, then ./start.sh"
 fi

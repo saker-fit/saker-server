@@ -201,3 +201,16 @@ describe("FIT activity import", () => {
     expect(match).toBeNull();
   });
 });
+
+it("finds best efforts in a very long recording quickly", () => {
+  const records = Array.from({ length: 100_000 }, (_, i) => ({
+    timestamp: new Date(1_700_000_000_000 + i * 1000),
+    distance: i * 0.00001,
+    power: 200,
+  }));
+  const started = performance.now();
+  const efforts = deriveFitPerformanceEfforts(records);
+  // The old way compared every sample with every later one and took minutes.
+  expect(performance.now() - started).toBeLessThan(3000);
+  expect(efforts.find((effort) => effort.key === "60s_power")?.value).toBe(200);
+});

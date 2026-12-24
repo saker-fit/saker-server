@@ -76,6 +76,10 @@ const bodyRows = {
   })),
   "/rest/v1/food_logs": Array.from({ length: 50 }, (_, i) => ({
     id: i + 1,
+    food_name: "Fixture meal " + (i % 6),
+    quantity: 1,
+    quantity_unit: "serving",
+    log_source: "manual",
     logged_at: fixtureDay(i) + "T12:00:00.000Z",
     calories: 2300 + ((i * 37) % 9) * 70,
     protein_g: 165 + ((i * 3) % 7) * 4,

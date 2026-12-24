@@ -16,7 +16,10 @@ export function semanticDatabaseOptions(
   } catch {
     throw new Error('Invalid semantic database configuration');
   }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  // "db" is the database's name inside the community kit's own Docker network.
+  const local = ['localhost', '127.0.0.1', '[::1]', 'db'].includes(
+    url.hostname,
+  );
   let username: string;
   try {
     username = decodeURIComponent(url.username);

@@ -1,5 +1,5 @@
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import 'jsr:@supabase/functions-js@2.120.0/edge-runtime.d.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0';
 import { DEFAULT_TARGETS, handleRequest } from './handler.ts';
 
 // Function secrets (set with `supabase secrets set`, never in the repo):

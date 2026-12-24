@@ -630,14 +630,6 @@ function resolutionMatchesIdentity(
   return resolution.status === "resolved" && exerciseSourceMatches(resolution, identity);
 }
 
-export function formatExerciseImportLabel(parts: ExerciseLabelParts): string {
-  return formatExerciseDeterministicLabel(parts);
-}
-
-export function formatUserExerciseImportLabel(parts: ExerciseLabelParts): string {
-  return formatExerciseDeterministicLabel(parts);
-}
-
 export function formatStableExerciseProtocolLabel(
   catalog: ApprovedExerciseCatalog,
   identity: ExerciseMatchIdentity,
@@ -754,11 +746,6 @@ export function buildApprovedExerciseCatalog(input: {
     option.searchableText = buildSearchableText(option.exactImportKeys);
     options.push(option);
     optionByKey.set(buildOptionKey(option.sourceType, option.sourceId), option);
-    const displayKeys = new Set([
-      option.displayLabel,
-      formatExerciseCombinedDisplayLabel(option),
-      formatExerciseLegacyDisplayLabel(option),
-    ]);
 
     for (const exactKey of option.exactImportKeys) {
       pushLookupEntry(exactKey, {

@@ -8,7 +8,6 @@ import type { SakerApiConfig } from '../src/config.js';
 import { UnavailableSyncStore } from '../src/store.js';
 import {
   FdcBrandedClient,
-  HourlyBudget,
   PgFoodCatalogStore,
   brandedNutrientMap,
   brandedNutrients,
@@ -22,6 +21,7 @@ import {
   type FoodCatalogRuntime,
   type FoodCatalogStore,
 } from '../src/food-catalog.js';
+import { HourlyBudget } from '../src/load-limits.js';
 
 const owner = '11111111-2222-4333-8444-555555555555';
 const other = '11111111-2222-4333-8444-555555555556';

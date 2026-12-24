@@ -1,7 +1,7 @@
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import React, { useEffect, useMemo, useState, useRef, useId } from 'react';
 import { useDialogFocus } from '../components/ui/use-dialog-focus';
-import { X, Clipboard, Check, Save, AlertCircle, LogIn, ChevronRight } from 'lucide-react';
+import { X, Clipboard, Check, Save, AlertCircle, LogIn, ChevronRight, Bot } from 'lucide-react';
 import { TYPE_OPTIONS, TYPE_OPTION_LABELS } from './types';
 import type { ExerciseEntry, Session } from './types';
 import { useBuilderStore } from './store';
@@ -810,11 +810,23 @@ const SessionEditor: React.FC = () => {
 interface AIModalProps {
     open: boolean;
     onClose: () => void;
+    /** Hands a plan request to the Builder's assistant drawer. */
+    onAskAssistant?: (prompt: string) => void;
+}
+
+/** The request the assistant receives; the athlete sees and can edit it before sending. */
+export function buildAssistantPlanRequest(weeks: number, goal: string, effortMode: 'none' | 'rpe' | 'rir'): string {
+    const effort = effortMode === 'rpe'
+        ? 'Give lifting sets RPE targets.'
+        : effortMode === 'rir'
+            ? 'Give lifting sets RIR targets.'
+            : 'Leave out effort targets.';
+    return `Create a new ${weeks}-week training plan for me. My goal: ${goal.trim()}. ${effort} Use exercises from the Saker catalog and propose it as a new plan for me to approve.`;
 }
 
 const GOAL_MAX_LENGTH = 200;
 
-const AIModal: React.FC<AIModalProps> = ({ open, onClose }) => {
+const AIModal: React.FC<AIModalProps> = ({ open, onClose, onAskAssistant }) => {
     const { user } = useAuth();
     const builderSettings = useBuilderStore((s) => s.builderSettings);
     const [copied, setCopied] = useState(false);
@@ -911,7 +923,10 @@ const AIModal: React.FC<AIModalProps> = ({ open, onClose }) => {
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-4">
                         <p className="text-sm text-builder-text-secondary font-builder leading-relaxed">
-                            Set your plan duration and goal below, then copy the prompt and paste it into ChatGPT (or any LLM). Import the JSON output using the Import button.
+                            Set how long the plan runs and what it is for.{' '}
+                            {onAskAssistant
+                                ? 'The Saker assistant drafts it as a new plan you approve. Or copy a prompt for your own ChatGPT or Claude and bring the result back with Import.'
+                                : 'Copy the prompt into ChatGPT (or any LLM), then bring the result back with Import.'}
                         </p>
 
                         <div className="flex flex-col sm:flex-row gap-3">
@@ -956,10 +971,10 @@ const AIModal: React.FC<AIModalProps> = ({ open, onClose }) => {
                                     <LogIn className="mt-0.5 h-4 w-4 shrink-0 text-builder-accent" />
                                     <div className="space-y-1">
                                         <p className="text-sm font-builder font-semibold text-builder-text">
-                                            Sign in to generate an approved exercise prompt
+                                            Sign in to build a plan with AI
                                         </p>
                                         <p className="text-xs font-builder text-builder-muted">
-                                            Prompt generation is catalog-backed. Sign in first so the prompt can include your live approved exercise list.
+                                            The assistant and the copy-a-prompt option both use your account&apos;s exercise list, so sign in first.
                                         </p>
                                     </div>
                                 </div>
@@ -988,19 +1003,36 @@ const AIModal: React.FC<AIModalProps> = ({ open, onClose }) => {
                             </>
                         )}
                     </div>
-                    <div className="px-6 py-4 border-t border-builder-border flex justify-end">
+                    <div className="px-6 py-4 border-t border-builder-border flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <button
                             onClick={handleCopy}
                             disabled={!goalFilled || !catalogReady}
-                            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-builder font-semibold transition-all ${
+                            className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-builder font-semibold transition-all ${
                                 goalFilled && catalogReady
-                                    ? 'bg-builder-accent hover:bg-builder-accent-hover text-white cursor-pointer'
+                                    ? onAskAssistant
+                                        ? 'border border-builder-border text-builder-text hover:bg-builder-surface cursor-pointer'
+                                        : 'bg-builder-accent hover:bg-builder-accent-hover text-white cursor-pointer'
                                     : 'bg-builder-surface text-builder-muted border border-builder-border cursor-not-allowed'
                             }`}
                         >
                             {copied ? <Check className="w-4 h-4" /> : <Clipboard className="w-4 h-4" />}
-                            <span>{copied ? 'Copied!' : 'Copy to Clipboard'}</span>
+                            <span>{copied ? 'Copied!' : 'Copy prompt'}</span>
                         </button>
+                        {onAskAssistant ? (
+                            <button
+                                type="button"
+                                onClick={() => onAskAssistant(buildAssistantPlanRequest(weeks, goal, preferredEffortMode))}
+                                disabled={!goalFilled || !user}
+                                className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-builder font-semibold transition-all ${
+                                    goalFilled && user
+                                        ? 'bg-builder-accent hover:bg-builder-accent-hover text-white cursor-pointer'
+                                        : 'bg-builder-surface text-builder-muted border border-builder-border cursor-not-allowed'
+                                }`}
+                            >
+                                <Bot className="w-4 h-4" />
+                                <span>Build with the assistant</span>
+                            </button>
+                        ) : null}
                     </div>
                 </div>
             </div>

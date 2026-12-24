@@ -1,9 +1,15 @@
 // Open Food Facts text search proxy for the app. Signed-in callers only.
+//
+// It also fills the shared food cache: the foods a search returns, and, for
+// {"share_barcode": "..."}, one scanned product. The numbers are always the ones
+// this server read from Open Food Facts, never numbers a phone sent.
 
 import { withCors } from '../_shared/cors.ts';
 import { BodyTooLargeError, readBodyText } from '../_shared/body.ts';
+import { foodRowFromProduct } from './food_row.ts';
 
 export const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search';
+export const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product';
 const OFF_FIELDS =
   'code,product_name,brands,nutriscore_grade,nova_group,' +
   'nutriments,serving_size,image_front_small_url,categories_tags';
@@ -14,6 +20,8 @@ const DEFAULT_USER_AGENT = 'SakerApp/1.0 (dev@saker.fit)';
 export const MAX_QUERY_CHARS = 100;
 /** Searches per account per minute, per function instance. */
 export const SEARCHES_PER_MINUTE = 30;
+/** Scanned products shared per account per minute, per function instance. */
+export const SHARES_PER_MINUTE = 30;
 const WINDOW_MS = 60 * 1000;
 const MAX_TRACKED_ACCOUNTS = 5000;
 /**
@@ -40,6 +48,73 @@ export interface OffTextSearchDeps {
   fetch?: FetchLike;
   userAgent?: string;
   now?: () => number;
+  /**
+   * Saker's own restaurant items (food_cache rows keyed 'rest:...') that
+   * loosely match the query, as rows of public.search_restaurant_foods.
+   * Best effort: a failure or a slow answer only drops these results.
+   */
+  searchRestaurants?(accessToken: string, query: string): Promise<unknown[]>;
+  /** The shared food cache. Without it nothing is shared; search still works. */
+  sharedFoods?: {
+    /** False when everyone already has recent or approved numbers for it. */
+    wants(barcode: string): Promise<boolean>;
+    /** Stores food_cache rows for everyone. */
+    store(rows: Record<string, unknown>[]): Promise<void>;
+  };
+  /** Keeps the function alive for work that outlives the response. */
+  waitUntil?(work: Promise<unknown>): void;
+}
+
+const RESTAURANT_TIMEOUT_MS = 3000;
+export const MAX_RESTAURANT_RESULTS = 20;
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
+}
+
+/**
+ * One search_restaurant_foods row in the Open Food Facts product shape the
+ * app already parses: exact per-serving numbers in *_serving, per-100 g
+ * values where the chain publishes a serving weight. Returns null for a row
+ * that is not a restaurant item.
+ */
+export function restaurantProductFromRow(row: unknown): OffSearchProduct | null {
+  if (typeof row !== 'object' || row === null) return null;
+  const r = row as Record<string, unknown>;
+  const code = typeof r.barcode === 'string' ? r.barcode : '';
+  const name = typeof r.name === 'string' ? r.name : '';
+  if (!code.startsWith('rest:') || name === '') return null;
+  const serving = typeof r.serving_nutrition === 'object' && r.serving_nutrition !== null
+    ? r.serving_nutrition as Record<string, unknown>
+    : {};
+  const nutriments: Record<string, number> = {};
+  const put = (key: string, value: unknown) => {
+    const n = finiteNumber(value);
+    if (n !== undefined) nutriments[key] = n;
+  };
+  put('energy-kcal_serving', serving.calories);
+  put('proteins_serving', serving.protein_g);
+  put('carbohydrates_serving', serving.carbs_g);
+  put('fat_serving', serving.fat_g);
+  put('fiber_serving', serving.fiber_g);
+  put('sugars_serving', serving.sugar_g);
+  put('energy-kcal_100g', r.calories_100g);
+  put('proteins_100g', r.protein_100g);
+  put('carbohydrates_100g', r.carbs_100g);
+  put('fat_100g', r.fat_100g);
+  put('fiber_100g', r.fiber_100g);
+  put('sugars_100g', r.sugar_100g);
+  put('sodium_100g', r.sodium_100g);
+  return {
+    code,
+    product_name: name,
+    brands: typeof r.brand === 'string' ? r.brand : undefined,
+    nutriments,
+    serving_size: typeof r.serving_description === 'string' ? r.serving_description : '1 serving',
+    categories_tags: [],
+  };
 }
 
 /**
@@ -156,6 +231,7 @@ function bearerToken(req: Request): string | null {
 export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
   const fetchImpl: FetchLike = deps.fetch ?? ((input, init) => fetch(input, init));
   const limiter = new AccountRateLimiter(SEARCHES_PER_MINUTE, deps.now);
+  const shareLimiter = new AccountRateLimiter(SHARES_PER_MINUTE, deps.now);
   const refused = new RefusedTokenCache(deps.now);
 
   function jsonResponse(status: number, body: Record<string, unknown>): Response {
@@ -163,6 +239,75 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
       status,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
+  }
+
+  /** Never rejects: restaurant results are an extra, not a dependency. */
+  async function searchRestaurantProducts(
+    accessToken: string,
+    query: string,
+  ): Promise<OffSearchProduct[]> {
+    if (!deps.searchRestaurants) return [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const rows = await Promise.race([
+        deps.searchRestaurants(accessToken, query),
+        new Promise<unknown[]>((resolve) => {
+          timer = setTimeout(() => resolve([]), RESTAURANT_TIMEOUT_MS);
+        }),
+      ]);
+      if (!Array.isArray(rows)) return [];
+      return rows
+        .map(restaurantProductFromRow)
+        .filter((product): product is OffSearchProduct => product !== null)
+        .slice(0, MAX_RESTAURANT_RESULTS);
+    } catch (_) {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Never rejects: sharing is an extra, not part of the search. */
+  async function storeShared(products: OffSearchProduct[]): Promise<boolean> {
+    const rows = products.map(foodRowFromProduct).filter((row) => row !== null);
+    if (!deps.sharedFoods || rows.length === 0) return false;
+    try {
+      await deps.sharedFoods.store(rows);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function shareBarcode(account: string, value: unknown): Promise<Response> {
+    const barcode = typeof value === 'string' ? value.trim() : '';
+    if (!/^[0-9]{6,24}$/.test(barcode)) return jsonResponse(400, { error: 'invalid_barcode' });
+    if (!shareLimiter.take(account)) return jsonResponse(429, { error: 'rate_limited' });
+    try {
+      if (!deps.sharedFoods || !(await deps.sharedFoods.wants(barcode))) {
+        return jsonResponse(200, { shared: false });
+      }
+      const response = await fetchImpl(`${OFF_PRODUCT_URL}/${barcode}?fields=${OFF_FIELDS}`, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': deps.userAgent || DEFAULT_USER_AGENT,
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(OFF_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        if (response.status === 404) return jsonResponse(200, { shared: false });
+        return jsonResponse(502, { error: 'off_unavailable' });
+      }
+      const product = (await response.json())?.product;
+      const found = typeof product === 'object' && product !== null;
+      return jsonResponse(200, {
+        shared: found && await storeShared(normalizeProducts([{ code: barcode, ...product }])),
+      });
+    } catch (_) {
+      return jsonResponse(502, { error: 'off_unavailable' });
+    }
   }
 
   return withCors(async (req: Request): Promise<Response> => {
@@ -189,11 +334,8 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
     if (!account) {
       return jsonResponse(401, { error: 'unauthorized' });
     }
-    if (!limiter.take(account)) {
-      return jsonResponse(429, { error: 'rate_limited' });
-    }
 
-    let payload: { query?: unknown };
+    let payload: { query?: unknown; share_barcode?: unknown };
     try {
       payload = JSON.parse(await readBodyText(req, 16 * 1024));
     } catch (error) {
@@ -201,6 +343,13 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
         return jsonResponse(413, { error: 'too_large' });
       }
       return jsonResponse(400, { error: 'invalid_json' });
+    }
+
+    if (payload?.share_barcode !== undefined) {
+      return shareBarcode(account, payload.share_barcode);
+    }
+    if (!limiter.take(account)) {
+      return jsonResponse(429, { error: 'rate_limited' });
     }
 
     const query = normalizeQuery(payload?.query);
@@ -214,6 +363,8 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
       page_size: '24',
       page: '1',
     });
+
+    const restaurants = searchRestaurantProducts(token!, query);
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), OFF_TIMEOUT_MS);
@@ -230,6 +381,8 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
 
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
+        const own = await restaurants;
+        if (own.length > 0) return jsonResponse(200, { products: own });
         const status = response.status === 429 ? 429 : 502;
         return jsonResponse(status, {
           error: response.status === 429 ? 'rate_limited' : 'off_unavailable',
@@ -244,9 +397,19 @@ export function createOffTextSearchHandler(deps: OffTextSearchDeps) {
         ? data.hits
         : [];
 
-      return jsonResponse(200, { products: normalizeProducts(rawProducts) });
+      const own = await restaurants;
+      const ownCodes = new Set(own.map((product) => product.code));
+      const off = normalizeProducts(rawProducts).filter(
+        (product) => !ownCodes.has(product.code),
+      );
+      const sharing = storeShared(off);
+      if (deps.waitUntil) deps.waitUntil(sharing);
+      else await sharing;
+      return jsonResponse(200, { products: [...own, ...off] });
     } catch (_) {
       // Upstream exception text (host names, TLS details) stays here.
+      const own = await restaurants;
+      if (own.length > 0) return jsonResponse(200, { products: own });
       return jsonResponse(502, { error: 'off_unavailable' });
     } finally {
       clearTimeout(timeout);

@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-const LAST_UPDATED = "December 12, 2026";
+const LAST_UPDATED = "December 21, 2026";
 
 export default function AccountDeletion({ deleted = false, receiptPending = false, requestReference = null }: { deleted?: boolean; receiptPending?: boolean; requestReference?: string | null }) {
   return (
@@ -77,8 +77,11 @@ export default function AccountDeletion({ deleted = false, receiptPending = fals
             <ul className="ml-4 list-disc list-inside space-y-2">
               <li>Apple Health data stored inside Apple Health.</li>
               <li>Health Connect data stored inside Health Connect.</li>
-              <li>Data copies or exports held by Hevy, Strong, MacroFactor, or other third-party systems.</li>
+              <li>Data copies or exports held by Hevy, Strong, MacroFactor, Strava, or other third-party systems.</li>
+              <li>Your Garmin Connect account, and planned workouts you sent there. Deleting your Saker account does delete the Garmin data Saker received and your Garmin sign-in at Saker.</li>
               <li>Data an AI assistant you connected with Connect AI already received, and your separate Auth0 connection sign-in.</li>
+              <li>Data the AI provider you chose with your own API key already received.</li>
+              <li>Copies of your posts, comments and profile that other Saker servers already received. Saker tells those servers you left, but cannot delete what they keep.</li>
               <li>Browser-local drafts or files you previously downloaded.</li>
             </ul>
           </section>
@@ -118,7 +121,7 @@ export default function AccountDeletion({ deleted = false, receiptPending = fals
             </ul>
             <p>
               Deleting your account or the app does not cancel a Saker Pro subscription. Cancel it in your App Store
-              or Google Play account, or at saker.fit/pro if you bought it there.
+              or Google Play account.
             </p>
           </section>
 

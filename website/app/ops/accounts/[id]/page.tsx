@@ -97,13 +97,13 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
 
   return (
     <>
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+      <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
         <p className="text-sm">
           <Link href="/ops/accounts" prefetch={false} className="text-builder-muted underline-offset-4 hover:text-builder-text hover:underline">
             ← Accounts
           </Link>
         </p>
-        <h1 className="mt-3 break-words text-3xl font-semibold">{summary?.email ?? summary?.displayName ?? "Deleted account"}</h1>
+        <h1 className="mt-3 break-words font-headline text-3xl font-bold tracking-tight">{summary?.email ?? summary?.displayName ?? "Deleted account"}</h1>
         <p className="mt-2 break-all font-mono text-xs text-builder-muted">{id}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {!account.exists ? <StatusBadge tone="unknown">Account no longer exists</StatusBadge> : null}

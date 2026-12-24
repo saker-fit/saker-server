@@ -13,6 +13,9 @@
 // Anthropic's JSON reply is returned byte for byte, with Saker-AI-Allowance (percent used)
 // and Saker-AI-Allowance-Tier headers.
 //
+// On a self-hosted server the operator can point the same routes at their own model server
+// instead of Anthropic (SAKER_LOCAL_AI_URL); see createLocalUpstream.
+//
 // The Anthropic key (ANTHROPIC_API_KEY) is held only here and sent only to api.anthropic.com.
 // Nothing here logs or returns a prompt, reply, image, key or account id: counts, model,
 // status and latency only.
@@ -37,6 +40,7 @@ import {
   warnIfSemanticRoleReachesNet,
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
+import { ByteGate, UnknownCallerLimit } from './load-limits.js';
 import { ApiError, authenticationRequired } from './errors.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
@@ -72,6 +76,60 @@ export const maximumPromptTokens = 98_000;
  * (16 MiB decoded is 21.3 MiB of base64) plus the conversation text.
  */
 export const maximumAiRequestBytes = 24 * 1024 * 1024;
+/**
+ * Bodies held in memory at once, for everyone and for one account. A request keeps its body
+ * until it is answered, so without this a few accounts sending many large requests together
+ * would run the server out of memory. The app sends one request at a time, up to a few MiB.
+ */
+export const maximumAiBytesInFlight = 2 * maximumAiRequestBytes;
+const maximumAiRequestsInFlight = 200;
+const maximumAiRequestsWaiting = 200;
+const aiGateWaitMilliseconds = 10_000;
+export const maximumAiRequestsPerAccount = 4;
+
+/** Admits AI requests before their body is read. One per server, shared by both route sets. */
+export class AiRequestGate {
+  readonly #all = new ByteGate(
+    maximumAiRequestsInFlight,
+    maximumAiBytesInFlight,
+    aiGateWaitMilliseconds,
+    maximumAiRequestsWaiting,
+  );
+  readonly #accounts = new Map<string, { requests: number; bytes: number }>();
+
+  /** A function that ends the request, to be called once it is answered or gone. */
+  public async enter(account: string, bytes: number): Promise<() => void> {
+    const mine = this.#accounts.get(account) ?? { requests: 0, bytes: 0 };
+    if (
+      mine.requests >= maximumAiRequestsPerAccount ||
+      mine.bytes + bytes > maximumAiRequestBytes
+    )
+      throw new ApiError(
+        429,
+        'ai_requests_in_progress',
+        'retryable_transport',
+        'Wait for your other AI requests to finish.',
+        { retryAfterSeconds: 10 },
+      );
+    mine.requests++;
+    mine.bytes += bytes;
+    this.#accounts.set(account, mine);
+    const leave = () => {
+      mine.requests--;
+      mine.bytes -= bytes;
+      if (mine.requests === 0) this.#accounts.delete(account);
+    };
+    const release = await this.#all.enter(bytes);
+    if (release === null) {
+      leave();
+      throw upstreamUnavailable('ai_busy', 10);
+    }
+    return () => {
+      release();
+      leave();
+    };
+  }
+}
 /**
  * Images per request, counting photos replayed from earlier turns of the same chat: a photo
  * food chat sends its photos again with every follow-up, at most 3 per turn
@@ -226,6 +284,57 @@ export interface HostedAiSettings {
    * daily budget.
    */
   readonly operatorKey?: boolean;
+  /**
+   * The operator runs their own model instead (SAKER_LOCAL_AI_URL and SAKER_LOCAL_AI_MODEL):
+   * nothing is sent to Anthropic, nothing costs money and no Anthropic key is needed.
+   */
+  readonly local?: LocalAiSettings;
+}
+
+/** A model server that speaks the Anthropic Messages API, such as Ollama, LM Studio or vLLM. */
+export interface LocalAiSettings {
+  /** Its address without /v1, for example http://host.docker.internal:11434. */
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly apiKey?: string;
+}
+
+function loadLocalAiSettings(
+  env: NodeJS.ProcessEnv,
+): LocalAiSettings | undefined {
+  const address = env.SAKER_LOCAL_AI_URL?.trim() ?? '';
+  const model = env.SAKER_LOCAL_AI_MODEL?.trim() ?? '';
+  const apiKey = env.SAKER_LOCAL_AI_KEY?.trim() ?? '';
+  if (address === '' && model === '') return undefined;
+  let url: URL | undefined;
+  try {
+    url = new URL(address);
+  } catch {
+    url = undefined;
+  }
+  if (
+    url === undefined ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.search !== '' ||
+    url.hash !== ''
+  )
+    throw new Error(
+      'SAKER_LOCAL_AI_URL must be an address such as http://host.docker.internal:11434.',
+    );
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(model))
+    throw new Error(
+      'SAKER_LOCAL_AI_MODEL must be the name of a model on that server, such as qwen3:14b.',
+    );
+  if (apiKey !== '' && !/^[\x21-\x7e]{1,512}$/.test(apiKey))
+    throw new Error('SAKER_LOCAL_AI_KEY is not usable.');
+  return Object.freeze({
+    // The path of an OpenAI-style address (".../v1") is accepted too.
+    baseUrl: url.origin + url.pathname.replace(/\/+$/, '').replace(/\/v1$/, ''),
+    model,
+    ...(apiKey === '' ? {} : { apiKey }),
+  });
 }
 
 export function loadHostedAiSettings(
@@ -247,6 +356,9 @@ export function loadHostedAiSettings(
       'Set SAKER_OPERATOR_AI_ENABLED or SAKER_HOSTED_AI_ENABLED, not both.',
     );
   if (flag !== 'true' && !operatorKey) return Object.freeze({ enabled: false });
+  const local = operatorKey ? loadLocalAiSettings(env) : undefined;
+  if (local !== undefined)
+    return Object.freeze({ enabled: true, operatorKey: true, local });
   const key = env.ANTHROPIC_API_KEY?.trim() ?? '';
   // Never echo the value in an error.
   if (!/^sk-ant-[A-Za-z0-9_-]{16,256}$/.test(key))
@@ -682,6 +794,76 @@ export function createAnthropicUpstream(
         return await response.text();
       } catch {
         throw new UpstreamBodyError();
+      }
+    },
+  };
+}
+
+/** Rough prompt size for a model server without a token-counting endpoint. */
+export function estimatePromptTokens(body: Record<string, unknown>): number {
+  let images = 0;
+  const text = JSON.stringify(body, (key, value: unknown) => {
+    if (key === 'data' && typeof value === 'string' && value.length > 1_000) {
+      images += 1;
+      return '';
+    }
+    return value;
+  });
+  return Math.ceil(text.length / 4) + images * 1_500;
+}
+
+/**
+ * The operator's own model server. The app keeps sending what it sends to Claude; this
+ * changes only what such servers do not support (docs.ollama.com/api/anthropic-compatibility):
+ * the model name is the operator's, prompt-cache markers and tool_choice are dropped, and the
+ * model's thinking is left out of the reply, because it carries no signature to send back.
+ */
+export function createLocalUpstream(
+  settings: LocalAiSettings,
+  fetch: HostedAiFetch,
+): HostedAiUpstream {
+  const client = new Anthropic({
+    // Local servers ignore the key, but the SDK requires one.
+    apiKey: settings.apiKey ?? 'local',
+    baseURL: settings.baseUrl,
+    fetch: (input, init) => fetch(input, { ...init, redirect: 'error' }),
+    logLevel: 'off',
+    maxRetries: 0,
+    timeout: upstreamTimeoutMilliseconds,
+  });
+  return {
+    countTokens: (body) => Promise.resolve(estimatePromptTokens(body)),
+    async createMessage(body) {
+      const { tool_choice: choice, tools, ...rest } = body;
+      const noTools = asRecord(choice)?.type === 'none';
+      const request = JSON.parse(
+        JSON.stringify(
+          {
+            ...rest,
+            model: settings.model,
+            ...(tools === undefined || noTools ? {} : { tools }),
+          },
+          (key, value: unknown) =>
+            key === 'cache_control' || key === 'strict' ? undefined : value,
+        ),
+      ) as Anthropic.MessageCreateParamsNonStreaming;
+      const response = await client.messages.create(request).asResponse();
+      let raw: string;
+      try {
+        raw = await response.text();
+      } catch {
+        throw new UpstreamBodyError();
+      }
+      try {
+        const reply = asRecord(JSON.parse(raw));
+        if (reply === null || !Array.isArray(reply.content)) return raw;
+        reply.content = (reply.content as unknown[]).filter((block) => {
+          const type = asRecord(block)?.type;
+          return type !== 'thinking' && type !== 'redacted_thinking';
+        });
+        return JSON.stringify(reply);
+      } catch {
+        return raw;
       }
     },
   };
@@ -1254,6 +1436,8 @@ export interface HostedAiRuntime {
   readonly now?: () => Date;
   /** True on a self-hosted server with its operator's key: no Saker Pro check. */
   readonly everyoneEntitled?: boolean;
+  /** True when the operator runs their own model: requests cost nothing. */
+  readonly localModel?: boolean;
 }
 
 export function createHostedAiRuntime(
@@ -1261,6 +1445,15 @@ export function createHostedAiRuntime(
   store: HostedAiStore,
   fetch: HostedAiFetch,
 ): HostedAiRuntime {
+  if (settings.enabled && settings.local !== undefined)
+    return {
+      store,
+      upstream: createLocalUpstream(settings.local, fetch),
+      // Nothing is ever charged against it; it only has to be more than zero.
+      dailyBudgetMicroUsd: 1,
+      everyoneEntitled: true,
+      localModel: true,
+    };
   if (
     !settings.enabled ||
     settings.anthropicApiKey === undefined ||
@@ -1324,6 +1517,7 @@ export const selfHostAiMessagesPath = '/v1/ai/selfhost/messages';
 export const selfHostAiAllowancePath = '/v1/ai/selfhost/allowance';
 
 interface HostedAiRouteSet {
+  readonly gate: AiRequestGate;
   readonly messagesPath: string;
   readonly allowancePath: string;
   /** The account the request is for; throws when there is none. */
@@ -1340,7 +1534,9 @@ export function registerHostedAiRoutes(
     readonly billing?: BillingRuntime;
   },
 ): void {
+  const gate = new AiRequestGate();
   registerHostedAiRouteSet(app, options, {
+    gate,
     messagesPath: hostedAiMessagesPath,
     allowancePath: hostedAiAllowancePath,
     sessions: true,
@@ -1364,7 +1560,9 @@ export function registerHostedAiRoutes(
     billing.store.resolveCustomer !== undefined
   ) {
     const resolve = billing.store.resolveCustomer.bind(billing.store);
+    const unknownIds = new UnknownCallerLimit(3000);
     registerHostedAiRouteSet(app, options, {
+      gate,
       messagesPath: selfHostAiMessagesPath,
       allowancePath: selfHostAiAllowancePath,
       sessions: false,
@@ -1373,8 +1571,10 @@ export function registerHostedAiRoutes(
           request.headers.authorization,
         );
         if (id === null) throw authenticationRequired('invalid_token');
+        unknownIds.check(id);
         const user = await resolve(id);
         if (user === null) throw proRequired();
+        unknownIds.learn(id);
         return user;
       },
     });
@@ -1408,6 +1608,7 @@ function registerHostedAiRouteSet(
             max,
             timeWindow: '1 minute',
             keyGenerator: selfHostRateKey,
+            hook: 'onRequest' as const,
           },
         };
 
@@ -1458,10 +1659,11 @@ function registerHostedAiRouteSet(
   // (up to maximumAiRequestBytes) is read and parsed. Order: the signature check
   // (app-level onRequest), then this route's per-account rate limit (route-level
   // onRequest, so it runs after authentication and is keyed by the verified account),
-  // then, in preParsing, first-party, header, content-type and Saker Pro checks.
+  // then, in preParsing, first-party, header, content-type and Saker Pro checks,
+  // and last the limit on bodies held in memory.
   const refuseBeforeBody = async (
     request: FastifyRequest,
-    _reply: FastifyReply,
+    reply: FastifyReply,
     payload: unknown,
   ): Promise<unknown> => {
     const userId = await auth(request);
@@ -1480,8 +1682,22 @@ function registerHostedAiRouteSet(
         'permanent_request',
         'Content-Type must be application/json.',
       );
+    const admitted = async (): Promise<unknown> => {
+      const declared = Number(request.headers['content-length']);
+      const leave = await set.gate.enter(
+        userId,
+        // Without a declared length the body may be as large as the limit allows.
+        Number.isSafeInteger(declared) && declared >= 0
+          ? Math.min(declared, maximumAiRequestBytes)
+          : maximumAiRequestBytes,
+      );
+      // Closes after the answer is sent, and also when the caller hangs up.
+      if (reply.raw.destroyed) leave();
+      else reply.raw.once('close', leave);
+      return payload;
+    };
     // A self-hosted server with its operator's key has no Saker Pro: everyone may use it.
-    if (runtime.everyoneEntitled === true) return payload;
+    if (runtime.everyoneEntitled === true) return admitted();
     const isPro = options.billing?.isPro;
     if (isPro === undefined)
       throw new ApiError(
@@ -1492,7 +1708,7 @@ function registerHostedAiRouteSet(
       );
     // Storage failures throw 503 billing_store_unavailable and pass through unchanged.
     if (!(await isPro(userId))) throw proRequired();
-    return payload;
+    return admitted();
   };
 
   app.post(
@@ -1556,7 +1772,10 @@ function registerHostedAiRouteSet(
         );
       }
 
-      const worst = worstCaseMicroUsd(model, promptTokens, maxTokens);
+      const worst =
+        runtime.localModel === true
+          ? 0
+          : worstCaseMicroUsd(model, promptTokens, maxTokens);
       const reservation = await runtime.store.reserve(
         userId,
         model,
@@ -1611,7 +1830,10 @@ function registerHostedAiRouteSet(
       }
 
       const usage = replyUsage(raw);
-      const cost = usage === null ? worst : feeMicroUsd(model, usage);
+      const cost =
+        usage === null || runtime.localModel === true
+          ? worst
+          : feeMicroUsd(model, usage);
       let state: AllowanceState = reservation;
       try {
         state = await withRetries(() =>

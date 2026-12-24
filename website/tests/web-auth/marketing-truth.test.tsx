@@ -20,7 +20,7 @@ describe("marketing copy matches what exists", () => {
     render(<><Hero /><Ecosystem /><FinalCTA /></>);
 
     expect(screen.getByText("App in early access")).toBeInTheDocument();
-    expect(screen.getByText("The app is coming soon")).toBeInTheDocument();
+    expect(screen.getAllByText(/coming soon to the App Store/).length).toBeGreaterThan(0);
     expect(screen.getByText("Early access")).toBeInTheDocument();
     expect(screen.queryByText(/Free on iOS/)).not.toBeInTheDocument();
     expect(screen.queryByAltText("Download Saker on the App Store")).not.toBeInTheDocument();
@@ -55,5 +55,30 @@ describe("marketing copy matches what exists", () => {
 
     const blog = JSON.stringify(getBlogPosts());
     expect(blog).not.toMatch(/SAKER PRO|\$49|desktop|local AI|licen[sc]e|subscription/i);
+  });
+});
+
+describe("first screen", () => {
+  it("says what Saker does, that it is free, and what to do next", () => {
+    vi.stubEnv("NEXT_PUBLIC_SAKER_APP_STORE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SAKER_PLAY_STORE_URL", "");
+    render(<Hero />);
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toMatch(/lift, run and eat.*in one app, free/i);
+    expect(screen.getByText(/lifting log, a food diary and a training plan/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create a free account" })).toHaveAttribute("href", "/login?mode=create");
+    expect(screen.getByRole("link", { name: "Bring your history" })).toHaveAttribute("href", "/help/import-history");
+  });
+});
+
+describe("free and pro section", () => {
+  it("keeps tracking free and names only AI as paid, with no price on the page", async () => {
+    const { default: FreeVsPro } = await import("@/components/FreeVsPro");
+    const { container } = render(<FreeVsPro />);
+
+    expect(screen.getByText("Tracking is free. AI is optional.")).toBeInTheDocument();
+    expect(screen.getByText("Built-in AI with nothing to set up")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\$\d/);
   });
 });

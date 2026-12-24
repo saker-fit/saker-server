@@ -11,7 +11,6 @@ import {
   type ClubFederationWorker,
 } from './club-federation.js';
 import { createLocalPrivateSyncAdmission } from './local-private-sync-runtime.js';
-import { createLocalPublicationStore } from './local-publication-runtime.js';
 import { PostgrestRpcClient } from './postgrest-rpc.js';
 import { PostgrestSemanticStore } from './semantic.js';
 import { createPostgrestProgressionStore } from './progression.js';
@@ -21,6 +20,11 @@ import { loadConfig } from './config.js';
 import { createConfiguredSyncStore } from './runtime-store.js';
 import { DelegatingAuthVerifier } from './delegation.js';
 import { SemanticConnectStore } from './connect-store.js';
+import {
+  createPgPersonalKeyStore,
+  personalKeysWanted,
+  type PgPersonalKeyStore,
+} from './personal-keys.js';
 import { createDelegatedExecutor } from './connect-runtime.js';
 import {
   FdcBrandedClient,
@@ -44,19 +48,21 @@ import {
   type BillingRuntime,
 } from './billing.js';
 import {
+  createGarminRuntime,
+  createPgGarminStore,
+  loadGarminSettings,
+  type GarminRuntime,
+} from './garmin.js';
+import {
   createHostedAiRuntime,
   createPgHostedAiStore,
   loadHostedAiSettings,
   OperatorKeyAiStore,
   type HostedAiRuntime,
 } from './hosted-ai.js';
-import { registerFederationRoutes } from './federation-routes.js';
-import { publicFederationSettings } from './federation-runtime-entry.js';
-import { createPostgrestFederationStore } from './postgrest-federation-store.js';
 
 const config = loadConfig();
 const store = createConfiguredSyncStore(config);
-const publicationStore = createLocalPublicationStore(config);
 const localPrivateSync = createLocalPrivateSyncAdmission(config);
 const delegated =
   config.delegation === undefined
@@ -187,6 +193,21 @@ if (billingSettings.enabled) {
     globalThis.fetch(input, init),
   );
 }
+// Garmin Connect: off unless SAKER_GARMIN_ENABLED=true. When it is on, missing Garmin secrets or
+// a database without migration 20261220100000 stop startup.
+const garminSettings = loadGarminSettings(process.env);
+let garminClose: (() => Promise<void>) | undefined;
+let garmin: GarminRuntime | undefined;
+if (garminSettings.enabled) {
+  const opened = await createPgGarminStore(
+    process.env.SAKER_SEMANTIC_DATABASE_URL,
+    config.authIssuer,
+  );
+  garminClose = opened.close;
+  garmin = createGarminRuntime(garminSettings, opened.store, (input, init) =>
+    globalThis.fetch(input, init),
+  );
+}
 // ADR-0009: off unless SAKER_HOSTED_AI_ENABLED=true. When it is on, a missing or malformed
 // ANTHROPIC_API_KEY or SAKER_AI_DAILY_BUDGET_USD, billing being off (no isPro), or a ledger
 // database without migration 20261121110000 stops startup.
@@ -194,7 +215,7 @@ const hostedAiSettings = loadHostedAiSettings(process.env);
 let hostedAiClose: (() => Promise<void>) | undefined;
 let hostedAi: HostedAiRuntime | undefined;
 if (hostedAiSettings.enabled && hostedAiSettings.operatorKey === true) {
-  // A self-hosted server paying Anthropic with its operator's own key: no billing, no
+  // A self-hosted server with its operator's own Anthropic key or own model: no billing, no
   // ledger database, and the daily budget is counted in memory.
   hostedAi = createHostedAiRuntime(
     hostedAiSettings,
@@ -216,6 +237,24 @@ if (hostedAiSettings.enabled && hostedAiSettings.operatorKey === true) {
     opened.store,
     (input, init) => globalThis.fetch(input, init),
   );
+}
+// Personal access keys: on wherever the restricted database is set up. A database without
+// migration 20261223110000 leaves the API up without personal_keys_v1.
+let personalKeysClose: (() => Promise<void>) | undefined;
+let personalKeys: PgPersonalKeyStore | undefined;
+if (personalKeysWanted(process.env)) {
+  try {
+    const opened = await createPgPersonalKeyStore(
+      process.env.SAKER_SEMANTIC_DATABASE_URL,
+      config.authIssuer,
+    );
+    personalKeysClose = opened.close;
+    personalKeys = opened.store;
+  } catch {
+    process.stderr.write(
+      'Personal keys unavailable; personal_keys_v1 is off.\n',
+    );
+  }
 }
 const rpc =
   config.syncStore.kind === 'supabase_postgrest'
@@ -255,10 +294,11 @@ const app = await buildApp({
         ),
   config,
   ...(localPrivateSync === undefined ? {} : { localPrivateSync }),
-  ...(publicationStore === undefined ? {} : { publicationStore }),
   ...(foodCatalog === undefined ? {} : { foodCatalog }),
+  ...(personalKeys === undefined ? {} : { personalKeys }),
   ...(weather === undefined ? {} : { weather }),
   ...(billing === undefined ? {} : { billing }),
+  ...(garmin === undefined ? {} : { garmin }),
   ...(hostedAi === undefined ? {} : { hostedAi }),
   ...(followFederationDatabase === undefined || followFederation === undefined
     ? {}
@@ -314,31 +354,13 @@ const app = await buildApp({
     ? {}
     : { semanticStore: semantic, connectStore: semantic }),
 });
-// Off unless the operator set SAKER_PUBLIC_FEDERATION exactly. Absent, this server
-// registers no federation route at all, as before.
-const federation = publicFederationSettings(config);
-if (federation !== undefined) {
-  registerFederationRoutes(
-    app,
-    createPostgrestFederationStore({
-      restUrl: federation.restUrl,
-      publishableKey: federation.publishableKey,
-      fetch: globalThis.fetch,
-      executorToken: federation.executorToken,
-    }),
-    primary,
-    {
-      canonicalOrigin: federation.canonicalOrigin,
-      instanceId: federation.instanceId,
-      origins: [],
-    },
-  );
-}
 app.addHook('onClose', async () => {
   await delegated?.close();
   await foodCatalogClose?.();
   await billingClose?.();
+  await garminClose?.();
   await hostedAiClose?.();
+  await personalKeysClose?.();
 });
 
 app.addHook('onClose', async () => {

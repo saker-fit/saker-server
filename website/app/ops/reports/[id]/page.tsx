@@ -6,16 +6,18 @@ import ReportActionForm from "@/app/ops/reports/[id]/ReportActionForm";
 import {
   dismissReportAction,
   hideCommentAction,
+  hideMemberEventAction,
   hidePostAction,
   liftSocialSuspensionAction,
   markReportUnderReviewAction,
   resolveReportNoActionAction,
   restoreCommentAction,
   restorePostAction,
+  showMemberEventAction,
   suspendSocialAccountAction,
 } from "@/app/ops/reports/actions";
 import { requireAdminPage } from "@/lib/auth/admin";
-import { getReportDetail, type AdminReport } from "@/lib/admin/reports";
+import { getReportDetail, reportTargetLabel, type AdminReport } from "@/lib/admin/reports";
 
 type SnapshotValue = string | number | boolean | null | SnapshotValue[] | { [key: string]: SnapshotValue };
 
@@ -137,6 +139,16 @@ function getPreviewFieldDefinitions(targetType: string) {
     ];
   }
 
+  if (targetType === "member_event") {
+    return [
+      { label: "Event", keys: ["name"] },
+      { label: "Date", keys: ["date"] },
+      { label: "Place", keys: ["location"] },
+      { label: "Kind", keys: ["sport_key"] },
+      { label: "Event page", keys: ["official_url"] },
+    ];
+  }
+
   return [
     { label: "Title", keys: ["title", "headline"] },
     { label: "Body", keys: ["body", "text", "content", "caption", "message", "description"] },
@@ -194,10 +206,10 @@ export default async function ReportDetailPage({
 
   return (
     <>
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+      <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
         <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">Ops / Reports</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold capitalize">{report.targetType} report</h1>
+          <h1 className="font-headline text-3xl font-bold tracking-tight capitalize">{reportTargetLabel(report.targetType)} report</h1>
           {statusBadge(report.status)}
           <span className="inline-block rounded-full border border-builder-border px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-builder-muted">
             {report.reason}
@@ -405,6 +417,24 @@ export default async function ReportDetailPage({
                 title="Restore Comment"
                 description="Restore a previously hidden comment."
                 action={restoreCommentAction}
+                report={report}
+                noteRequired={true}
+              />
+            </>
+          ) : null}
+          {report.targetType === "member_event" ? (
+            <>
+              <ReportActionForm
+                title="Hide Event"
+                description="Take the event out of everyone's search. People who logged it keep it in their Passport."
+                action={hideMemberEventAction}
+                report={report}
+                noteRequired={true}
+              />
+              <ReportActionForm
+                title="Show Event Again"
+                description="Put back an event that reports or an admin hid. Reports made before now stop counting. Do not use it when the person who added the event took it down."
+                action={showMemberEventAction}
                 report={report}
                 noteRequired={true}
               />

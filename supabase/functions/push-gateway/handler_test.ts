@@ -1,7 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import { base64UrlEncode } from '../_shared/push/encoding.ts';
 import type { PushContent } from '../_shared/push/types.ts';
-import { DEFAULT_LIMITS, type GatewayDependencies, handleRequest, RateLimiter } from './handler.ts';
+import { addressKey, DEFAULT_LIMITS, type GatewayDependencies, handleRequest, RateLimiter } from './handler.ts';
 import { importSealingKey, open, seal } from './seal.ts';
 
 const APNS_TOKEN = 'AB'.repeat(32);
@@ -215,7 +215,7 @@ Deno.test('notify: per-phone gap and hourly cap, per-server and per-address limi
   assertEquals(await once(), 'sent');
   h.advance(10_000);
   assertEquals(await once(), 'rate_limited'); // 3 an hour
-  // Per server: 5 notices a minute counted before the phone limit.
+  // Per server: 5 notices a minute.
   h.advance(3600_000);
   const handles = await Promise.all([1, 2, 3, 4, 5, 6].map((i) =>
     registerHandle(h.deps, { provider: 'fcm', token: `${FCM_TOKEN}${i}`, server: SERVER })
@@ -224,7 +224,8 @@ Deno.test('notify: per-phone gap and hourly cap, per-server and per-address limi
     server: SERVER,
     notices: handles.map((x) => ({ handle: x, count: 1, type: 'activity' })),
   }), h.deps)).json();
-  assertEquals(res.results.map((r: { outcome: string }) => r.outcome), ['sent', 'sent', 'sent', 'sent', 'sent', 'rate_limited']);
+  assertEquals(res.results.map((r: { outcome: string }) => r.outcome), ['sent', 'sent', 'sent', 'sent', 'sent', 'retry']);
+  assertEquals(res.results[5].retry_after_seconds, 60);
   // Per address: 8 notify calls a minute (6 used above in this window? no: new window after the hour).
   let status = 200;
   for (let i = 0; i < 9 && status === 200; i++) {
@@ -255,4 +256,54 @@ Deno.test('rate limiter stays bounded', () => {
   const limiter = new RateLimiter(10);
   for (let i = 0; i < 100; i++) assertEquals(limiter.hit(`k${i}`, 1, 60_000, 0), true);
   assertEquals(limiter.hit('k99', 1, 60_000, 0), false);
+});
+
+Deno.test('notify: repeating one phone does not use up the server allowance of the others', async () => {
+  const h = harness({ limits: { ...DEFAULT_LIMITS, noticesPerServerPerMinute: 5 } });
+  h.deps.sealingKeys = [await key(1)];
+  const one = await registerHandle(h.deps, { provider: 'fcm', token: FCM_TOKEN, server: SERVER });
+  const two = await registerHandle(h.deps, { provider: 'fcm', token: `${FCM_TOKEN}2`, server: SERVER });
+  const send = async (handle: string, times: number) =>
+    (await (await handleRequest(req('/notify', {
+      server: SERVER,
+      notices: Array(times).fill({ handle, count: 1, type: 'activity' }),
+    }), h.deps)).json()).results.map((r: { outcome: string }) => r.outcome);
+  assertEquals((await send(one, 50)).filter((o: string) => o === 'sent').length, 1);
+  assertEquals(await send(two, 1), ['sent']);
+});
+
+Deno.test('register: refused calls do not use up the ceiling for everyone', async () => {
+  const h = harness({ limits: { ...DEFAULT_LIMITS, registerAllPerHour: 1 } });
+  h.deps.sealingKeys = [await key(1)];
+  for (let i = 0; i < 5; i++) {
+    assertEquals((await handleRequest(req('/register', {}, `203.0.113.${i}`), h.deps)).status, 400);
+  }
+  await registerHandle(h.deps, { provider: 'fcm', token: FCM_TOKEN, server: SERVER });
+  const more = await handleRequest(req('/register', { provider: 'fcm', token: FCM_TOKEN, server: SERVER }, '203.0.113.99'), h.deps);
+  assertEquals(more.status, 429);
+});
+
+Deno.test('a body without a length is read only up to the cap', async () => {
+  const h = harness();
+  h.deps.sealingKeys = [await key(1)];
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled++;
+      if (pulled > 1000) controller.close();
+      else controller.enqueue(new Uint8Array(64 * 1024));
+    },
+  });
+  const res = await handleRequest(new Request('https://gw.test/push-gateway/notify', { method: 'POST', body }), h.deps);
+  assertEquals(res.status, 413);
+  assertEquals(pulled < 10, true);
+});
+
+Deno.test('limits count an IPv6 caller by its /64', () => {
+  assertEquals(addressKey('203.0.113.7'), '203.0.113.7');
+  assertEquals(addressKey('2001:db8:1:2:3:4:5:6'), '2001:db8:1:2::/64');
+  assertEquals(addressKey('2001:DB8:1:2::9'), '2001:db8:1:2::/64');
+  assertEquals(addressKey('2001:db8::1'), '2001:db8:0:0::/64');
+  assertEquals(addressKey('::ffff:192.0.2.1') === addressKey('::ffff:192.0.2.2'), false);
+  assertEquals(addressKey('bad:address'), 'unknown');
 });

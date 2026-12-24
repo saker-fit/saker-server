@@ -47,7 +47,7 @@ echo "Backing up before the update..."
 ./backup.sh
 backup="$(find backups -maxdepth 1 -type d -name 'saker-*' | sed 's|.*/||' | sort | tail -1)"
 
-echo "Updating from $current to $target_version..."
+echo "Updating from $current to $target_version (commit $(git rev-parse --short=12 "$tag^{commit}"))..."
 git -c advice.detachedHead=false checkout --quiet "$tag"
 if ! ./start.sh; then
   echo >&2

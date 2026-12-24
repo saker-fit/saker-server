@@ -1063,6 +1063,33 @@ void test('clean Anthropic refusals (4xx, 529 overloaded) release the reservatio
   assert.deepEqual(store.calls, ['reserve', 'release']);
 });
 
+void test('an account waits for its own AI requests before it sends more', async () => {
+  const waiting: ((body: string) => void)[] = [];
+  const h = await harness({
+    upstream: {
+      countTokens: () => Promise.resolve(100),
+      createMessage: () =>
+        new Promise((resolve) => {
+          waiting.push(resolve);
+        }),
+    },
+  });
+  const running = [1, 2, 3, 4].map(() => post(h.app, messageBody()));
+  while (waiting.length < 4) await new Promise((next) => setImmediate(next));
+  const fifth = await post(h.app, messageBody());
+  assert.equal(fifth.statusCode, 429);
+  assert.equal(code(fifth), 'ai_requests_in_progress');
+  for (const answer of waiting.splice(0)) answer(replyText());
+  for (const response of await Promise.all(running))
+    assert.equal(response.statusCode, 200);
+  // Room again once they were answered.
+  const next = post(h.app, messageBody());
+  while (waiting.length < 1) await new Promise((tick) => setImmediate(tick));
+  waiting[0]?.(replyText());
+  assert.equal((await next).statusCode, 200);
+  await h.app.close();
+});
+
 function networkError(code: string): TypeError {
   return Object.assign(new TypeError('fetch failed'), {
     cause: Object.assign(new Error('socket'), { code }),

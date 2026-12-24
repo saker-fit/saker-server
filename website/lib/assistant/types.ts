@@ -30,13 +30,6 @@ export interface ApplyReceipt {
   duplicate: boolean;
   change_count: number;
 }
-
-export type ToolRouteResponse =
-  | { ok: true; result: Record<string, unknown>; card?: ApprovalCard }
-  | { ok: false; error: { code: AssistantErrorCode; message: string } };
-export type ApplyRouteResponse =
-  | { ok: true; receipt: ApplyReceipt }
-  | { ok: false; error: { code: AssistantErrorCode; message: string } };
 export type ToolListResponse =
   | { enabled: true; tools: string[] }
   | { enabled: false; tools: [] }

@@ -75,12 +75,13 @@ export default async function ImportsPage() {
         <Source
           id="import-strength"
           eyebrow="Strength history"
-          title="Hevy or Strong"
+          title="Hevy, Strong or FitNotes"
           actions={
             <>
               <Link href="/migrate" prefetch={false} className={linkClass}>Import a file</Link>
               <Link href="/migrate/hevy" prefetch={false} className={linkClass}>Hevy export steps</Link>
               <Link href="/migrate/strong" prefetch={false} className={linkClass}>Strong export steps</Link>
+              <Link href="/migrate/fitnotes" prefetch={false} className={linkClass}>FitNotes export steps</Link>
             </>
           }
         >
@@ -91,15 +92,20 @@ export default async function ImportsPage() {
         <Source
           id="import-nutrition"
           eyebrow="Nutrition history"
-          title="MacroFactor"
+          title="MacroFactor, Cronometer or MyFitnessPal"
           actions={
             <>
               <Link href="/migrate" prefetch={false} className={linkClass}>Import a file</Link>
-              <Link href="/migrate/macrofactor" prefetch={false} className={linkClass}>Export steps</Link>
+              <Link href="/migrate/macrofactor" prefetch={false} className={linkClass}>MacroFactor export steps</Link>
+              <Link href="/migrate/cronometer" prefetch={false} className={linkClass}>Cronometer export steps</Link>
+              <Link href="/migrate/myfitnesspal" prefetch={false} className={linkClass}>MyFitnessPal export steps</Link>
             </>
           }
         >
-          <p>Your food log from MacroFactor&apos;s spreadsheet export, with calories and macros for each entry.</p>
+          <p>
+            Your food log with calories and macros. Cronometer files also bring vitamins and minerals, and Cronometer and MyFitnessPal files
+            bring your weigh-ins. MyFitnessPal exports one total per meal, not each food. Importing the same file twice adds nothing.
+          </p>
           <Imported counts={counts} which="nutrition" noun="food entries" />
         </Source>
 
@@ -153,12 +159,12 @@ export default async function ImportsPage() {
       <Card id="export-all" eyebrow="Your data" title="Download everything">
         <div className="space-y-3 text-sm leading-6 text-zinc-300">
           <p>
-            One JSON file with every record your account holds: workouts, plans, activities, food, weight, body data, settings, and what you
-            posted. A table that could not be read is marked as failed in the file, never left out silently.
+            One ZIP file with your workouts, plans, activities with their charts and routes, food, weight, measurements, settings,
+            progression, Passport and saved races, clubs, challenges, what you posted, and your photos. A table that could not be read is
+            marked in the file, never left out silently. Untick photos to get only the data, as one JSON file.
           </p>
           <p className="text-zinc-400">
-            Not included: uploaded photos as files (their addresses are), who follows you, and what others wrote on your posts. Up to two
-            downloads a minute.
+            Not included: who follows you, what others wrote on your posts, and sign-in and purchase records. Up to two downloads a minute.
           </p>
         </div>
         <div className="mt-4">

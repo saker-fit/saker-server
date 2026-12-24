@@ -15,8 +15,11 @@ import { getSessionTypeMetaFromLabel } from '../lib/templates/sessionTypes.ts';
 const DISTANCE_UNITS: DistanceUnit[] = ['mi', 'km', 'm', 'yd'];
 const DAY_COUNT_PER_WEEK = 7;
 const WORKING_SET_ESTIMATE_PER_EXERCISE = 3;
-const HARD_DAY_STREAK_THRESHOLD = 3;
+// Four hard days in a row. Three (a push/pull/legs block, or lift, tempo, lift)
+// is ordinary programming and used to flag Saker's own starter plans.
+const HARD_DAY_STREAK_THRESHOLD = 4;
 const STRENGTH_JUMP_WARNING_THRESHOLD = 8;
+const LIGHT_WEEK_PHASES = new Set(['Deload', 'Recovery']);
 const CARDIO_TIME_JUMP_WARNING_THRESHOLD = 45;
 const PLANNED_MINUTES_JUMP_WARNING_THRESHOLD = 75;
 const CALORIE_CHANGE_WARNING_THRESHOLD = 300;
@@ -26,6 +29,10 @@ const PULL_MUSCLES = new Set(['upper_back', 'lats', 'biceps', 'forearms', 'traps
 const LOWER_MUSCLES = new Set(['quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors']);
 const CORE_MUSCLES = new Set(['abdominals', 'obliques', 'lower_back', 'core']);
 const PULL_NAME_PATTERN = /\b(row|pull|pulldown|chin|curl|shrug|rear delt|dead hang)\b/i;
+// Fallbacks by name for rows with no catalog match (signed out, or typed by hand).
+const CORE_NAME_PATTERN = /\b(plank|dead ?bug|pallof|crunch|sit-?ups?|hollow|bird ?dog|russian twist|leg raise|ab wheel|wood ?chop|v-?ups?|mountain climbers?)\b/i;
+const LEGS_NAME_PATTERN = /\b(squat|lunge|deadlift|rdl|leg press|leg curl|leg extension|calf|hip thrust|glute|step-?ups?|good morning|hamstring|nordic|hack squat|adductor|abductor)\b/i;
+const PUSH_NAME_PATTERN = /\b(press|bench|push-?ups?|fly|flye|dips?|raise|pushdown|tricep|triceps|skull ?crusher|pec deck|extension)\b/i;
 
 const OFFICIAL_HEVY_TITLE_BY_SOURCE_ID = new Map<string, string>(
     Object.entries(HEVY_EXERCISE_RESOLUTION_MAP)
@@ -189,10 +196,6 @@ function formatSignedValue(value: number): string {
     return '0';
 }
 
-export function formatNumericStat(value: number, estimated = false): string {
-    return `${estimated ? '~' : ''}${value}`;
-}
-
 function formatDistanceValue(value: number, unit: DistanceUnit): string {
     if (unit === 'm' || unit === 'yd') {
         return `${Math.round(value)} ${unit}`;
@@ -206,7 +209,8 @@ export function formatDistanceTotals(
     const parts = DISTANCE_UNITS
         .filter((unit) => (totals[unit] ?? 0) > 0)
         .map((unit) => formatDistanceValue(totals[unit] ?? 0, unit));
-    return parts.length > 0 ? parts.join(' + ') : '0';
+    // Time-based sessions have no distance; a dash reads better than "0".
+    return parts.length > 0 ? parts.join(' + ') : '—';
 }
 
 export function formatDistanceDelta(
@@ -462,12 +466,20 @@ function resolveHevyMeta(
     return null;
 }
 
+function classifyFromName(rowName: string): DistributionBuckets | null {
+    if (CORE_NAME_PATTERN.test(rowName)) return { core: true };
+    if (LEGS_NAME_PATTERN.test(rowName)) return { lower: true, legs: true };
+    if (PULL_NAME_PATTERN.test(rowName)) return { upper: true, pull: true };
+    if (PUSH_NAME_PATTERN.test(rowName)) return { upper: true, push: true };
+    return null;
+}
+
 function classifyFromHevyMeta(
     meta: HevyExerciseMeta | null,
     rowName: string,
 ): DistributionBuckets | null {
     if (!meta) {
-        return null;
+        return classifyFromName(rowName);
     }
 
     const primary = meta.primaryMuscleGroup.trim().toLowerCase();
@@ -852,8 +864,18 @@ export function buildWeekSummaries(input: BuildWeekSummariesInput): WeekSummary[
         nutritionTargets,
     ));
 
+    // Coming back from a deload or recovery week is not a jump: compare with
+    // the last full week before it instead.
+    const isLightWeek = (index: number) => {
+        const weekSessions = sessionsByWeek[index] ?? [];
+        return weekSessions.length > 0 && weekSessions.every((session) => LIGHT_WEEK_PHASES.has(session.phase));
+    };
+
     return baseSummaries.map((summary, index) => {
         const previous = baseSummaries[index - 1];
+        let referenceIndex = index - 1;
+        while (referenceIndex > 0 && isLightWeek(referenceIndex) && !isLightWeek(index)) referenceIndex -= 1;
+        const jumpReference = baseSummaries[referenceIndex];
         const next = baseSummaries[index + 1];
         const warnings = cloneWarnings(summary.warnings);
 
@@ -862,7 +884,11 @@ export function buildWeekSummaries(input: BuildWeekSummariesInput): WeekSummary[
         const cardioDistanceDelta = previous ? compareDistanceTotals(summary.cardioDistance, previous.cardioDistance) : null;
         const plannedMinutesDelta = previous ? summary.plannedMinutes - previous.plannedMinutes : null;
 
-        if (strengthDelta != null && strengthDelta > STRENGTH_JUMP_WARNING_THRESHOLD) {
+        const strengthJump = jumpReference ? summary.strengthSets - jumpReference.strengthSets : null;
+        const cardioTimeJump = jumpReference ? summary.cardioTimeMinutes - jumpReference.cardioTimeMinutes : null;
+        const plannedMinutesJump = jumpReference ? summary.plannedMinutes - jumpReference.plannedMinutes : null;
+
+        if (strengthJump != null && strengthJump > STRENGTH_JUMP_WARNING_THRESHOLD) {
             warnings.push({
                 key: `strength-jump-${summary.weekNum}`,
                 message: 'Large week-over-week jump in strength sets.',
@@ -870,7 +896,7 @@ export function buildWeekSummaries(input: BuildWeekSummariesInput): WeekSummary[
             });
         }
 
-        if (cardioTimeDelta != null && cardioTimeDelta > CARDIO_TIME_JUMP_WARNING_THRESHOLD) {
+        if (cardioTimeJump != null && cardioTimeJump > CARDIO_TIME_JUMP_WARNING_THRESHOLD) {
             warnings.push({
                 key: `cardio-jump-${summary.weekNum}`,
                 message: 'Large week-over-week jump in cardio time.',
@@ -878,7 +904,7 @@ export function buildWeekSummaries(input: BuildWeekSummariesInput): WeekSummary[
             });
         }
 
-        if (plannedMinutesDelta != null && plannedMinutesDelta > PLANNED_MINUTES_JUMP_WARNING_THRESHOLD) {
+        if (plannedMinutesJump != null && plannedMinutesJump > PLANNED_MINUTES_JUMP_WARNING_THRESHOLD) {
             warnings.push({
                 key: `planned-minutes-jump-${summary.weekNum}`,
                 message: 'Large week-over-week jump in planned minutes.',

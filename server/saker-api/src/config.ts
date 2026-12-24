@@ -95,6 +95,11 @@ export interface SakerApiConfig {
   readonly syncStore?: SyncStoreConfig;
   readonly minimumClientVersion: number;
   readonly trustedProxyAddresses: readonly string[] | false;
+  /**
+   * A self-hosted server whose sign-ups need an invite code. The app then asks
+   * for the code on its sign-up screen (capability signup_invite_v1).
+   */
+  readonly signupInviteRequired?: boolean;
 }
 
 export type SyncStoreConfig =
@@ -136,8 +141,14 @@ export function loadConfig(
 
   const accountSetup = parseAccountSetup(environment);
 
+  const signupInvite = environment.SAKER_SIGNUP_INVITE_ONLY?.trim() ?? 'false';
+  if (!['true', 'false', ''].includes(signupInvite)) {
+    throw new Error('SAKER_SIGNUP_INVITE_ONLY must be true or false.');
+  }
+
   return Object.freeze({
     ...(accountSetup ? { accountSetup } : {}),
+    ...(signupInvite === 'true' ? { signupInviteRequired: true } : {}),
     host: nonEmptyOrDefault(environment.SAKER_API_HOST, '0.0.0.0'),
     port: parsePort(environment.SAKER_API_PORT),
     instanceId,
@@ -324,6 +335,7 @@ export function discoveryDocument(
       ...(config.plannerWritesEnabled === true ? ['planner_changes_v1'] : []),
       ...(config.changesEnabled === true ? ['changes_v1'] : []),
       ...(config.accountSetup ? ['account_setup_v1'] : []),
+      ...(config.signupInviteRequired === true ? ['signup_invite_v1'] : []),
       ...additionalCapabilities,
     ]),
     minimum_client_version: config.minimumClientVersion,

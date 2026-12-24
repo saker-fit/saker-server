@@ -16,7 +16,7 @@ import { isIP } from 'node:net';
 
 import { Pool, type PoolConfig } from 'pg';
 
-import { isPublicFederationAddress } from './federation-public-fetch.js';
+import { isPublicAddress } from './public-address.js';
 
 export const followFederationCapability = 'follow_federation_v1';
 
@@ -272,7 +272,7 @@ export function createGuardedTransport(allowPrivate: boolean): JsonTransport {
         ])
       ).map((entry) => entry.address);
     if (addresses.length === 0) throw new Error('resolution_failed');
-    if (!allowPrivate && !addresses.every(isPublicFederationAddress))
+    if (!allowPrivate && !addresses.every(isPublicAddress))
       throw new Error('address_refused');
     const [address] = addresses;
     if (address === undefined) throw new Error('resolution_failed');
@@ -361,6 +361,29 @@ export interface UnverifiedWork {
   readonly target: string;
 }
 
+/**
+ * Whether a server's API address belongs to it: the same scheme, and its
+ * own host or a subdomain of it (Saker Cloud answers at api.saker.fit for
+ * saker.fit). Otherwise a hostile discovery document could send this
+ * server's requests, with a follow's token, to any address it likes.
+ */
+export function apiBelongsToOrigin(base: string, origin: string): boolean {
+  if (!/^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?\/api\/v1$/.test(base))
+    return false;
+  let api: URL;
+  let home: URL;
+  try {
+    api = new URL(base);
+    home = new URL(origin);
+  } catch {
+    return false;
+  }
+  return (
+    api.protocol === home.protocol &&
+    (api.host === home.host || api.hostname.endsWith(`.${home.hostname}`))
+  );
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -440,7 +463,7 @@ export function createFollowFederationWorker(
     if (
       body.canonical_origin !== origin ||
       typeof base !== 'string' ||
-      !/^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?\/api\/v1$/.test(base) ||
+      !apiBelongsToOrigin(base, origin) ||
       !Array.isArray(body.capabilities) ||
       !body.capabilities.includes(followFederationCapability)
     )
@@ -783,8 +806,10 @@ export function cleanRemotePost(
   )
     return undefined;
   const comments = Array.isArray(answer.comments) ? answer.comments : [];
+  const activity = cleanRemoteActivity(answer.activity);
   return {
     post: cleaned,
+    ...(activity === undefined ? {} : { activity }),
     comments: comments
       .filter(isRecord)
       .slice(0, 200)
@@ -818,4 +843,120 @@ export function cleanRemotePost(
       }))
       .filter((comment) => comment.id !== '' && comment.created_at !== null),
   };
+}
+
+/** Most samples per series a run from another server may carry. */
+const remoteSamplesPerSeries = 5000;
+
+/**
+ * Keeps the map and the numbers under an activity post from another server
+ * (splits, graphs, laps and records), each by name and shape. Anything else,
+ * and any series or point of the wrong kind, is dropped. Undefined when
+ * nothing usable is left, as from a server that sends none.
+ */
+export function cleanRemoteActivity(
+  value: unknown,
+): Record<string, unknown> | undefined {
+  if (!isRecord(value)) return undefined;
+  const number = (item: unknown): number | undefined =>
+    typeof item === 'number' && Number.isFinite(item) ? item : undefined;
+  const out: Record<string, unknown> = {};
+
+  const details = value.details;
+  if (isRecord(details)) {
+    const cleaned: Record<string, unknown> = {};
+    const streams = details.streams;
+    if (isRecord(streams)) {
+      const series: Record<string, number[]> = {};
+      for (const key of ['t', 'dist', 'speed', 'elev', 'hr']) {
+        const raw = streams[key];
+        if (!Array.isArray(raw) || raw.length > remoteSamplesPerSeries)
+          continue;
+        // A gap in a series is kept as a gap, so the series stay aligned.
+        series[key] = raw.map((item) => number(item) ?? null) as number[];
+      }
+      if (Object.keys(series).length > 0) cleaned.streams = series;
+    }
+    const gain = number(details.elevation_gain_m);
+    if (gain !== undefined) cleaned.elevation_gain_m = gain;
+    if (Array.isArray(details.laps)) {
+      cleaned.laps = details.laps
+        .filter(isRecord)
+        .slice(0, 500)
+        .map((lap) => {
+          const kept: Record<string, number> = {};
+          for (const key of [
+            'index',
+            'start_offset_s',
+            'duration_s',
+            'distance_m',
+            'avg_speed_mps',
+            'elevation_gain_m',
+            'avg_hr',
+            'max_hr',
+          ]) {
+            const item = number(lap[key]);
+            if (item !== undefined) kept[key] = item;
+          }
+          return kept;
+        });
+    }
+    if (Array.isArray(details.best_efforts)) {
+      cleaned.best_efforts = details.best_efforts
+        .filter(isRecord)
+        .slice(0, 50)
+        .flatMap((effort) => {
+          const meters = number(effort.meters);
+          const seconds = number(effort.seconds);
+          if (typeof effort.label !== 'string' || meters === undefined)
+            return [];
+          if (seconds === undefined) return [];
+          const rank = number(effort.rank);
+          return [
+            {
+              label: effort.label.slice(0, 40),
+              meters,
+              seconds,
+              rank:
+                rank !== undefined && rank >= 1 && rank <= 3
+                  ? Math.trunc(rank)
+                  : null,
+            },
+          ];
+        });
+    }
+    if (Object.keys(cleaned).length > 0) out.details = cleaned;
+  }
+
+  const route = value.route;
+  if (isRecord(route) && Array.isArray(route.segments)) {
+    let points = 0;
+    const segments: number[][][] = [];
+    for (const raw of route.segments.slice(0, 100)) {
+      if (!Array.isArray(raw)) continue;
+      const segment: number[][] = [];
+      for (const point of raw) {
+        if (points >= 5000) break;
+        if (!Array.isArray(point) || point.length !== 2) continue;
+        const lat = number(point[0]);
+        const lng = number(point[1]);
+        if (lat === undefined || lng === undefined) continue;
+        if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+        segment.push([lat, lng]);
+        points += 1;
+      }
+      if (segment.length >= 2) segments.push(segment);
+    }
+    if (segments.length > 0) {
+      out.route = {
+        style:
+          typeof route.style === 'string' &&
+          /^[a-z][a-z0-9_]{0,31}$/.test(route.style)
+            ? route.style
+            : null,
+        segments,
+      };
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }

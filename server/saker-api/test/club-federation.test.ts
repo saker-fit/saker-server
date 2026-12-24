@@ -515,6 +515,19 @@ void test('a member reaches their club elsewhere through this server, with conse
       /^\{"2026-12-01T00:00:00.000Z",/,
     );
     assert.ok(db.calls.some((call) => call.name === 'club_viewer_after'));
+    // The club's expedition is read the same way.
+    const expedition = await app.inject({
+      method: 'POST',
+      url: '/api/v1/club-federation-viewer/call',
+      headers: {
+        authorization: await bearer(),
+        'content-type': 'application/json',
+      },
+      payload: JSON.stringify({ membership_id: clubId, op: 'expedition' }),
+    });
+    assert.equal(expedition.statusCode, 200);
+    assert.equal(remote.asked.length, 2);
+    assert.equal(remote.asked[1]?.parameters.p_op, 'expedition');
     // Without a sign-in nothing is forwarded.
     const anonymous = await app.inject({
       method: 'POST',
@@ -523,7 +536,7 @@ void test('a member reaches their club elsewhere through this server, with conse
       payload: JSON.stringify({ membership_id: clubId, op: 'members' }),
     });
     assert.equal(anonymous.statusCode, 401);
-    assert.equal(remote.asked.length, 1);
+    assert.equal(remote.asked.length, 2);
   } finally {
     await app.close();
   }

@@ -3,7 +3,7 @@ import { afterEach, describe, test } from 'node:test';
 
 import type { FastifyInstance } from 'fastify';
 
-import { buildApp } from '../src/app.js';
+import { buildApp, dropEndedWindows } from '../src/app.js';
 import type { AuthVerifier } from '../src/auth.js';
 import type { SakerApiConfig } from '../src/config.js';
 import { ApiError, authenticationRequired } from '../src/errors.js';
@@ -825,3 +825,17 @@ class CountingReadyStore extends RecordingStore {
     return super.isReady();
   }
 }
+
+void test('a flooded rate-limit table is never emptied', () => {
+  const now = 1_000_000;
+  const windows = new Map<string, { count: number; startedAt: number }>();
+  windows.set('honest-server', { count: 30, startedAt: now - 1_000 });
+  for (let i = 0; i < 60_000; i += 1)
+    windows.set(`junk-${String(i)}`, { count: 1, startedAt: now - 500 });
+  windows.set('ended', { count: 9, startedAt: now - 120_000 });
+  dropEndedWindows(windows, now, 50_000);
+  assert.equal(windows.size, 50_000);
+  assert.equal(windows.has('ended'), false);
+  // The newest windows stay, so a flood only pushes out what is older than it.
+  assert.equal(windows.has('junk-59999'), true);
+});

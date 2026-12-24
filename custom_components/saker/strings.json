@@ -1,0 +1,101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Saker",
+        "description": "In the Saker app, open Settings, then Personal access keys, and make a key for Home Assistant.",
+        "data": {
+          "server": "Server",
+          "api_key": "Personal access key"
+        },
+        "data_description": {
+          "server": "saker.fit, or the address of your own Saker server.",
+          "api_key": "Starts with skr_. It can only read a short summary of your day."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Enter a new key",
+        "description": "The key for {server} no longer works. Make a new one in the Saker app under Settings, Personal access keys.",
+        "data": {
+          "api_key": "Personal access key"
+        },
+        "data_description": {
+          "api_key": "Starts with skr_."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "That key does not work. Copy it again, or make a new one in Saker.",
+      "cannot_connect": "The server did not answer. Check the address and try again.",
+      "unsupported": "There is no Saker server with personal access keys at that https address. If it is your own server, it may need an update."
+    },
+    "abort": {
+      "already_configured": "This account is already connected. Its key was updated.",
+      "reauth_successful": "The new key works.",
+      "wrong_account": "That key belongs to another account. Use a key from the account you connected first."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "calories": {
+        "name": "Calories eaten"
+      },
+      "calorie_target": {
+        "name": "Calorie target"
+      },
+      "calories_left": {
+        "name": "Calories left"
+      },
+      "protein": {
+        "name": "Protein"
+      },
+      "protein_target": {
+        "name": "Protein target"
+      },
+      "carbs": {
+        "name": "Carbs"
+      },
+      "fat": {
+        "name": "Fat"
+      },
+      "water": {
+        "name": "Water"
+      },
+      "weight": {
+        "name": "Weight"
+      },
+      "weighed_at": {
+        "name": "Last weigh-in"
+      },
+      "steps": {
+        "name": "Steps"
+      },
+      "sessions_this_week": {
+        "name": "Sessions this week"
+      },
+      "training_time_this_week": {
+        "name": "Training time this week"
+      },
+      "week_streak": {
+        "name": "Week streak"
+      },
+      "last_workout": {
+        "name": "Last workout"
+      },
+      "next_workout": {
+        "name": "Next workout"
+      },
+      "fasting_since": {
+        "name": "Fasting since"
+      }
+    },
+    "binary_sensor": {
+      "trained_today": {
+        "name": "Trained today"
+      },
+      "fasting": {
+        "name": "Fasting"
+      }
+    }
+  }
+}

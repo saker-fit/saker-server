@@ -100,7 +100,7 @@ export default async function ProPage({
   const notOnSale = (
     <div className={card}>
       <p className="text-sm leading-6 text-builder-muted">
-        Saker Pro is not on sale on saker.fit yet.
+        Saker Pro is sold in the Saker app, not on saker.fit.
         {appDownloadLinks().appStoreUrl ? " On iPhone, you can subscribe in the Saker app." : ""}
       </p>
     </div>
@@ -128,9 +128,10 @@ export default async function ProPage({
             <li>Log food by typing, speaking or taking a photo</li>
             <li>Import recipes and build training plans</li>
             <li>A monthly AI allowance; Saker shows how much is used</li>
+            <li>More photo storage, plus colour themes, home screen icons, medal frames and rest-timer sounds</li>
           </ul>
           <p className="mt-4 text-sm leading-6 text-builder-muted">
-            Your own API key and Connect AI stay free, with every feature they have today.
+            Basic AI on your phone, your own API key and Connect AI stay free, with every feature they have today.
           </p>
         </div>
 

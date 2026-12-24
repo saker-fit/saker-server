@@ -198,11 +198,6 @@ export function hostedProfileAvatarPath(url: string | null | undefined) {
   const rawPath = url.slice(markerIndex + marker.length).split("?")[0];
   try { return rawPath ? decodeURIComponent(rawPath) : null; } catch { return null; }
 }
-
-// The per-account photo quota (post-images plus private-post-passport-media)
-// is enforced by a database trigger that raises SQLSTATE 53400. Storage passes
-// it on as an HTTP 500 whose message reads "database error, code: 53400".
-export const MEDIA_QUOTA_SQLSTATE = "53400";
 export const MEDIA_QUOTA_FULL_MESSAGE =
   "Your photo storage is full. Delete some posts with photos in the Saker app to free up space, then try again.";
 
@@ -216,11 +211,4 @@ export function isMediaQuotaExceededError(error: unknown) {
     if (typeof value === "string" && MEDIA_QUOTA_PATTERN.test(value)) return true;
   }
   return false;
-}
-
-export function fileExtensionForAvatarMimeType(mimeType: string) {
-  if (mimeType === "image/png") return "png";
-  if (mimeType === "image/jpeg") return "jpg";
-  if (mimeType === "image/webp") return "webp";
-  return null;
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { identityKey } from "../../lib/connect-ai/store.ts";
 import { verifyExternal } from "../../lib/connect-ai/identity.ts";
 import { createRuntime } from "../../lib/connect-ai/runtime.ts";
-import { PERMISSIONS, readConfig, linkTargets, type ConnectConfig } from "../../lib/connect-ai/config.ts";
+import { PERMISSIONS, readConfig, linkTargets } from "../../lib/connect-ai/config.ts";
 import { classifyRedirects, createClientLookup, displayName, type ClientLookup } from "../../lib/connect-ai/dcr.ts";
 import { createEndpoint, protectedResourceMetadata, authorizationServerMetadata } from "../../lib/mcp/endpoint.ts";
 import { accountA, instanceId } from "./fixtures.ts";

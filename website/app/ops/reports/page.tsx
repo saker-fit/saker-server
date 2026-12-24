@@ -1,11 +1,12 @@
 import Link from "next/link";
 
 import FilterBar from "@/app/ops/_components/filter-bar";
+import PageHeader from "@/app/ops/_components/page-header";
 import OpsPagination from "@/app/ops/_components/pagination";
 import { opsPage, OPS_PAGE_SIZE } from "@/lib/admin/pagination";
 import FormField from "@/app/ops/_components/form-field";
 import { requireAdminPage } from "@/lib/auth/admin";
-import { getReportsQueue } from "@/lib/admin/reports";
+import { getReportsQueue, reportTargetLabel } from "@/lib/admin/reports";
 import { createGuardedAdminClient } from "@/lib/admin/client";
 import { readFederationReports, type FederationReport } from "@/lib/admin/federation-reports";
 import FederationReportForm from "@/app/ops/reports/FederationReportForm";
@@ -36,7 +37,9 @@ export default async function ReportsPage({
   const resolvedSearchParams = await searchParams;
   const page = opsPage(resolvedSearchParams.page);
 
-  const status = typeof resolvedSearchParams.status === "string" ? resolvedSearchParams.status : "";
+  // The queue opens on what needs a decision; "All statuses" shows the history.
+  const statusParam = typeof resolvedSearchParams.status === "string" ? resolvedSearchParams.status : "open";
+  const status = statusParam === "all" ? "" : statusParam;
   const targetType = typeof resolvedSearchParams.target_type === "string" ? resolvedSearchParams.target_type : "";
   const reason = typeof resolvedSearchParams.reason === "string" ? resolvedSearchParams.reason : "";
 
@@ -49,19 +52,20 @@ export default async function ReportsPage({
 
   return (
     <>
-      <OpsPagination path="/ops/reports" params={resolvedSearchParams} page={page} hasMore={rows.length > OPS_PAGE_SIZE} />
-      <FilterBar
+      <PageHeader
+        eyebrow="Moderation"
         title="Reports"
-        description="Minimal operator queue for social abuse and moderation review."
-      >
+        description="Posts, comments and accounts people reported, on Saker Cloud and from other servers. Open one to see what was reported and decide: hide it, suspend the account, or dismiss the report. Aim to decide within a day."
+      />
+      <FilterBar title="Filter">
         <form className="grid gap-3 md:grid-cols-4">
           <FormField label="Review Status">
             <select
               name="status"
-              defaultValue={status}
+              defaultValue={statusParam}
               className="w-full rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm text-builder-text [color-scheme:dark]"
             >
-              <option value="">All statuses</option>
+              <option value="all">All statuses</option>
               <option value="open">Open</option>
               <option value="under_review">Under review</option>
               <option value="resolved">Resolved</option>
@@ -76,7 +80,10 @@ export default async function ReportsPage({
               <option value="">All target types</option>
               <option value="post">Post</option>
               <option value="comment">Comment</option>
-              <option value="user">User</option>
+              <option value="user_profile">User</option>
+              <option value="club">Club</option>
+              <option value="club_post">Club post</option>
+              <option value="member_event">Event</option>
             </select>
           </FormField>
           <FormField label="Reason">
@@ -99,21 +106,22 @@ export default async function ReportsPage({
         </form>
       </FilterBar>
 
+      <OpsPagination path="/ops/reports" params={resolvedSearchParams} page={page} hasMore={rows.length > OPS_PAGE_SIZE} />
       <section className="space-y-4">
         {reports.length === 0 ? (
-          <div className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8 text-center text-sm text-builder-muted">
-            No reports found for the current filters.
+          <div className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8 text-center text-sm text-builder-muted">
+            {status === "open" ? "No open reports. Nothing is waiting." : "No reports match these filters."}
           </div>
         ) : (
           reports.map((report) => (
             <article
               key={report.id}
-              className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6"
+              className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="text-lg font-semibold capitalize">{report.targetType} report</h2>
+                    <h2 className="text-lg font-semibold capitalize">{reportTargetLabel(report.targetType)} report</h2>
                     {statusBadge(report.status)}
                     <span className="inline-block rounded-full border border-builder-border px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-builder-muted">
                       {report.reason}
@@ -173,15 +181,15 @@ function FederationReportsSection({
         </Link>
       </div>
       {read.kind === "missing" ? (
-        <div className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8 text-center text-sm text-builder-muted">
+        <div className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8 text-center text-sm text-builder-muted">
           Not available until the database update for these reports is applied.
         </div>
       ) : read.kind === "failed" ? (
-        <div className="rounded-3xl border border-red-500/40 bg-builder-surface/70 p-8 text-center text-sm text-red-400">
+        <div className="rounded-2xl border border-red-500/40 bg-builder-surface/40 p-8 text-center text-sm text-red-400">
           Could not load reports from other servers. Please refresh.
         </div>
       ) : read.reports.length === 0 ? (
-        <div className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8 text-center text-sm text-builder-muted">
+        <div className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8 text-center text-sm text-builder-muted">
           {status === "all" ? "No reports from other servers." : "No open reports from other servers."}
         </div>
       ) : (
@@ -193,7 +201,7 @@ function FederationReportsSection({
 
 function FederationReportCard({ report }: { report: FederationReport }) {
   return (
-    <article className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+    <article className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-lg font-semibold">
           {report.targetType === "remote_post" ? "Post" : "Comment"} by {report.handle}

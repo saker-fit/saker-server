@@ -26,7 +26,6 @@ import {
   type ClubOperation,
   type ClubViewerOperation,
 } from './club-federation.js';
-import { publicationCapabilities } from './publication-capabilities.js';
 import { registerSemanticRoutes, type SemanticStore } from './semantic.js';
 import { progressionCapability } from '../client/src/contracts.js';
 import {
@@ -43,10 +42,21 @@ import {
 import { registerChangeRoutes } from './changes.js';
 import { registerWeatherRoutes, type WeatherProxyRuntime } from './weather.js';
 import { registerBillingRoutes, type BillingRuntime } from './billing.js';
+import {
+  garminDaysLookup,
+  garminFilledLookup,
+  registerGarminRoutes,
+  type GarminRuntime,
+} from './garmin.js';
 import { registerHostedAiRoutes, type HostedAiRuntime } from './hosted-ai.js';
 import { authenticateRequest, authenticatedRateKey } from './request-auth.js';
 import type { ConnectStore } from './connect-store.js';
 import rateLimit from '@fastify/rate-limit';
+import {
+  personalKeysCapability,
+  registerPersonalKeyRoutes,
+  type PersonalKeyStore,
+} from './personal-keys.js';
 import Fastify, {
   LogController,
   type FastifyInstance,
@@ -98,10 +108,6 @@ import {
   assertSyncSnapshotReply,
 } from './reply-validation.js';
 import type { SyncStore } from './store.js';
-import type { PublicationStore } from './publication-store.js';
-import type { PublicationModerationStore } from './publication-moderation-store.js';
-import { registerPublicationModerationRoutes } from './publication-moderation-routes.js';
-import { registerPublicationRoutes } from './publication-routes.js';
 import { requireCompatibleClient, validatePushEnvelope } from './validation.js';
 import { registerSecurityHeaders } from './security-headers.js';
 
@@ -119,11 +125,10 @@ export interface BuildAppOptions {
   readonly connectStore?: ConnectStore;
   readonly now?: () => Date;
   readonly logger?: FastifyServerOptions['logger'];
-  readonly publicationStore?: PublicationStore;
   readonly localPrivateSync?: LocalPrivateSyncAdmission;
-  readonly publicationModerationStore?: PublicationModerationStore;
   /** NUT-03b: present only when SAKER_FOOD_CATALOG_ENABLED=true and the catalog database is ready. */
   readonly foodCatalog?: FoodCatalogRuntime;
+  readonly personalKeys?: PersonalKeyStore;
   /** Cost plan 1-D: present only when SAKER_WEATHER_PROXY_ENABLED=true and a provider is set. */
   readonly weather?: WeatherProxyRuntime;
   /** Self-hosted servers: following people on other servers is on. */
@@ -147,6 +152,8 @@ export interface BuildAppOptions {
   readonly clubFederationOrigin?: string;
   /** ADR-0009: present only when SAKER_BILLING_ENABLED=true; otherwise the webhook is 404. */
   readonly billing?: BillingRuntime;
+  /** Garmin Connect (SAKER_GARMIN_ENABLED); Saker Cloud only. */
+  readonly garmin?: GarminRuntime;
   /** ADR-0009: present only when SAKER_HOSTED_AI_ENABLED=true; otherwise /v1/ai/* is 404. */
   readonly hostedAi?: HostedAiRuntime;
 }
@@ -163,11 +170,7 @@ export async function buildApp(
     options.config,
     options.localPrivateSync,
   );
-  const publicationFeatures = [
-    ...publicationCapabilities(
-      options.publicationStore,
-      options.publicationModerationStore,
-    ),
+  const capabilities = [
     ...(localSync
       ? [
           'local_private_sync_v1',
@@ -181,8 +184,11 @@ export async function buildApp(
         ]
       : []),
     ...(options.foodCatalog === undefined ? [] : [foodCatalogCapability]),
+    ...(options.personalKeys === undefined ? [] : [personalKeysCapability]),
     // A self-hosted server whose operator pays for AI with their own key.
     ...(options.hostedAi?.everyoneEntitled === true ? ['operator_ai_v1'] : []),
+    // The operator's AI is a model they run themselves, not Claude.
+    ...(options.hostedAi?.localModel === true ? ['local_ai_v1'] : []),
     ...(options.followFederation === true ? ['follow_federation_v1'] : []),
     ...(options.clubFederationWorker !== undefined &&
     options.followFederationGateway !== undefined &&
@@ -314,7 +320,7 @@ export async function buildApp(
   });
 
   app.get('/.well-known/saker', { schema: discoverySchema }, () =>
-    discoveryDocument(options.config, publicationFeatures),
+    discoveryDocument(options.config, capabilities),
   );
 
   // What other Saker servers may ask of this one. Every rule is in the
@@ -366,7 +372,7 @@ export async function buildApp(
       const now = Date.now();
       const window = windows.get(key);
       if (window === undefined || now - window.startedAt >= 60_000) {
-        if (windows.size > 50_000) windows.clear();
+        if (windows.size > 50_000) dropEndedWindows(windows, now);
         windows.set(key, { count: 1, startedAt: now });
         return true;
       }
@@ -380,7 +386,14 @@ export async function buildApp(
       app.post<{ Body: Record<string, unknown> }>(
         `/api/v1/follow-federation/${operation}`,
         {
-          config: { rateLimit: { max: 3000, timeWindow: '1 minute' } },
+          // A request names its own server, so that name alone cannot be the
+          // limit: per sender it stays well under what all servers share.
+          config: {
+            rateLimit: {
+              max: operation === 'request-follow' ? 60 : 3000,
+              timeWindow: '1 minute',
+            },
+          },
           bodyLimit: 16_384,
           preValidation: requireJsonContentType,
           schema: {
@@ -547,7 +560,7 @@ export async function buildApp(
       const now = Date.now();
       const window = windows.get(key);
       if (window === undefined || now - window.startedAt >= 60_000) {
-        if (windows.size > 50_000) windows.clear();
+        if (windows.size > 50_000) dropEndedWindows(windows, now);
         windows.set(key, { count: 1, startedAt: now });
         return true;
       }
@@ -562,7 +575,18 @@ export async function buildApp(
       app.post<{ Body: Record<string, unknown> }>(
         `/api/v1/club-federation/${operation}`,
         {
-          config: { rateLimit: { max: 3000, timeWindow: '1 minute' } },
+          config: {
+            rateLimit: {
+              // As for request-follow: what all servers share is 300 and 600.
+              max:
+                operation === 'request-join'
+                  ? 60
+                  : operation === 'directory' || operation === 'lookup'
+                    ? 120
+                    : 3000,
+              timeWindow: '1 minute',
+            },
+          },
           bodyLimit: 16_384,
           preValidation: requireJsonContentType,
           schema: {
@@ -701,6 +725,12 @@ export async function buildApp(
               p_user: principal.subject,
               p_membership_id: membershipId,
               p_answer: bounded.result,
+              // Sharing turns on only when the member asked for it here.
+              p_consent:
+                op === 'set_membership' &&
+                typeof args.share_activity === 'boolean'
+                  ? args.share_activity
+                  : null,
             })
             .catch(() => undefined);
           return { ok: true, result: bounded.result, server: route.server };
@@ -813,7 +843,7 @@ export async function buildApp(
   }
 
   app.get('/api/v1/instance', { schema: instanceSchema }, () =>
-    instanceDocument(options.config, now(), publicationFeatures),
+    instanceDocument(options.config, now(), capabilities),
   );
 
   app.put<{
@@ -1161,10 +1191,21 @@ export async function buildApp(
     },
   );
 
-  registerSemanticRoutes(app, options);
+  registerSemanticRoutes(app, {
+    ...options,
+    ...(options.garmin === undefined
+      ? {}
+      : {
+          garminDays: garminDaysLookup(options.garmin),
+          garminFilled: garminFilledLookup(options.garmin),
+        }),
+  });
   registerProgressionRoutes(app, options);
   registerConnectRoutes(app, options);
   registerChangeRoutes(app, options);
+  if (options.personalKeys !== undefined) {
+    registerPersonalKeyRoutes(app, options.personalKeys);
+  }
   if (options.foodCatalog !== undefined) {
     registerFoodCatalogRoutes(app, {
       authVerifier: options.authVerifier,
@@ -1180,27 +1221,15 @@ export async function buildApp(
   if (options.billing !== undefined) {
     registerBillingRoutes(app, options.billing, options.authVerifier);
   }
+  if (options.garmin !== undefined) {
+    registerGarminRoutes(app, options.garmin, options.authVerifier);
+  }
   if (options.hostedAi !== undefined) {
     registerHostedAiRoutes(app, {
       authVerifier: options.authVerifier,
       hostedAi: options.hostedAi,
       ...(options.billing === undefined ? {} : { billing: options.billing }),
     });
-  }
-
-  if (options.publicationModerationStore !== undefined) {
-    registerPublicationModerationRoutes(
-      app,
-      options.publicationModerationStore,
-      options.authVerifier,
-    );
-  }
-  if (options.publicationStore !== undefined) {
-    registerPublicationRoutes(
-      app,
-      options.publicationStore,
-      options.authVerifier,
-    );
   }
 
   app.setNotFoundHandler((_request, reply) => {
@@ -1342,4 +1371,23 @@ function privateDomainUnavailable(): ApiError {
     'retryable_transport',
     'Weight goal and preference delivery is confined to the attested disposable local runtime.',
   );
+}
+
+/**
+ * Makes room in a table of rate-limit windows by dropping those that have
+ * ended, then the oldest. Never empties it, so flooding it with made-up
+ * keys cannot reset everyone else's limits.
+ */
+export function dropEndedWindows(
+  windows: Map<string, { count: number; startedAt: number }>,
+  now: number,
+  keep = 50_000,
+): void {
+  for (const [key, window] of windows)
+    if (now - window.startedAt >= 60_000) windows.delete(key);
+  // Maps keep insertion order: the first keys are the oldest.
+  for (const key of windows.keys()) {
+    if (windows.size <= keep) break;
+    windows.delete(key);
+  }
 }

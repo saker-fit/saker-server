@@ -16,8 +16,8 @@ something here is unclear.
 - Never run `docker compose down -v` or delete Docker volumes: that erases
   every account and all data.
 - Ask the person before you install software, open router ports, change DNS,
-  or answer the optional questions in `setup.sh` (email, AI key, weather key,
-  website). Signing in to accounts (Tailscale, Cloudflare, a domain registrar)
+  or answer the optional questions in `setup.sh` (sign-ups, email, AI key,
+  weather key, website). Signing in to accounts (Tailscale, Cloudflare, a domain registrar)
   is always the person's job.
 - Do not change files in this repository. If a script fails, read its message
   and the logs, fix the cause on the machine (for example start Docker), and
@@ -86,6 +86,12 @@ Pick the line for the choice from step 1. `setup.sh` asks a few questions;
 the defaults are fine for a test server. Ask the person before answering the
 optional ones (email, Anthropic API key, OpenWeatherMap key, website); leave
 them empty if they don't know. For the website, the folder is `../../website`.
+
+`setup.sh` also asks how people sign up: invite, open or closed. Invite means
+only people with a code from `./users.sh invite`; open lets anyone who knows
+the address create an account (and use the AI key, if one is set); closed
+means only accounts added with `./users.sh add EMAIL`. Ask the person. The
+default is open for the quick try and invite for every other choice.
 
 **Quick try:**
 
@@ -172,6 +178,13 @@ Tell the person, with the real address filled in:
 4. Check the name shown, tap **Use this server**, then close Saker and open it
    again.
 5. Tap **Sign Up** and create an account. It exists only on this server.
+   If sign-ups are by invite, first run `./users.sh invite`: it prints a code,
+   a link and (if `qrencode` is installed) a QR code. The person enters the
+   code under Sign Up, or scans the QR code in step 3 with **Scan the
+   server's QR code**, which fills in the address and the code.
+   If sign-ups are closed, first run `./users.sh add <their email>` instead.
+   It prints a temporary password, shown once: tell it to the person, who
+   signs in with it and changes it under **Settings > Account**.
 
 To go back to Saker Cloud later: on the sign-in screen tap **Server: ... ·
 Change**, then **Switch back to Saker Cloud**.
@@ -179,10 +192,27 @@ Change**, then **Switch back to Saker Cloud**.
 ## 7. Afterwards
 
 - If the server will be kept: run `./backup.sh --schedule` (Linux and macOS;
-  on Windows run `./backup.sh` now and then) and remind the person to copy
-  the `backups` folder somewhere off the computer.
-- Once their own accounts exist, offer to stop strangers signing up: set
-  `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh`.
+  on Windows run `./backup.sh` now and then). Offer encrypted off-site copies
+  (README, "Off-site copies, encrypted"): a folder on another disk or cloud
+  storage set up with `./backup.sh --offsite-setup` (the person signs in to
+  their storage account themselves). The person types
+  `SAKER_BACKUP_PASSPHRASE` into `.env` themselves and keeps it in their
+  password manager; never ask for it or repeat it. Offer a failure alert
+  (`SAKER_BACKUP_ALERT_URL`, for example an ntfy.sh topic) and test it with
+  `./backup.sh --test-alert`.
+- Reports: people can report posts; they wait for the person running the
+  server. With the website on, `./users.sh admin <their email>` makes them an
+  admin, and they handle reports at `https://<address>/ops` (it asks them to
+  turn on two-step sign-in first). `./start.sh` prints how many are open.
+- If sign-ups are open, once their own accounts exist offer to stop strangers
+  signing up: set `SAKER_INVITE_ONLY="true"` (invite codes) or
+  `SAKER_DISABLE_SIGNUP="true"` (closed) in `.env`, then `./start.sh`.
+- Accounts: `./users.sh list`, `./users.sh add EMAIL`, `./users.sh reset EMAIL`
+  (a new temporary password, for a forgotten one when the server sends no
+  email), `./users.sh suspend EMAIL` and `./users.sh unsuspend EMAIL`. Show a
+  temporary password only to the person running the server. Invites:
+  `./users.sh invite [--uses N] [--days N] [NOTE]`, `./users.sh invites`,
+  `./users.sh uninvite CODE`.
 - Quick try: after the computer restarts, run `./start.sh` again. It prints
   the new address; each phone enters it under **Server: ... · Change** and
   signs in again.

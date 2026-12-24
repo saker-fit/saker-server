@@ -56,7 +56,7 @@ test.describe("app host hydration", () => {
     expect(baseURL).toBeTruthy();
     await addFixtureAuthCookie(context, baseURL!);
 
-    for (const route of ["/", "/dashboard", "/settings#connections", "/body", "/body?range=364", "/strength", "/strength/ex-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1?range=all", "/activities/logged-workout/513"]) {
+    for (const route of ["/", "/dashboard", "/settings#connections", "/body", "/body?range=364", "/food", "/food?date=2026-04-20", "/strength", "/strength/ex-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1?range=all", "/activities/logged-workout/513"]) {
       const response = await visitWithoutHydrationWarnings(page, route);
       expect(response?.ok(), route).toBe(true);
     }

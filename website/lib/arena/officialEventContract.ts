@@ -167,59 +167,6 @@ const deviceRoleAliases: Record<string, ArenaSupportedDeviceRole> = {
   spectator: "spectator"
 };
 
-export function normalizeArenaOfficialEventRow(value: unknown): ArenaOfficialEventRow | null {
-  if (!isObjectRecord(value)) {
-    return null;
-  }
-
-  const routeProjection = normalizeArenaOfficialRouteProjection(value.route_projection);
-  if (!routeProjection) {
-    return null;
-  }
-
-  const derived = deriveOfficialEventColumnsFromRouteProjection(routeProjection);
-  const worldId = normalizeArenaWorldId(readString(value.world_id) ?? routeProjection.worldId);
-
-  if (!worldId) {
-    return null;
-  }
-
-  return {
-    id: readString(value.id) ?? "",
-    owner_user_id: readNullableString(value.owner_user_id),
-    created_by_user_id: readNullableString(value.created_by_user_id),
-    title: normalizeTitle(value.title),
-    description: readNullableString(value.description),
-    is_official: value.is_official !== false,
-    world_id: worldId,
-    route_projection: {
-      ...routeProjection,
-      worldId,
-      routeId: arenaWorldRegistry[worldId].routeId
-    },
-    distance_meters:
-      readPositiveInteger(value.distance_meters) ?? derived.distance_meters,
-    target_duration_seconds:
-      readPositiveInteger(value.target_duration_seconds) ??
-      derived.target_duration_seconds,
-    scheduled_start_at:
-      readIsoString(value.scheduled_start_at) ?? new Date(0).toISOString(),
-    registration_open_at: readIsoString(value.registration_open_at),
-    lobby_open_at: readIsoString(value.lobby_open_at),
-    visibility: normalizeArenaOfficialEventVisibility(value.visibility),
-    status: normalizeArenaOfficialEventStatus(value.status),
-    max_active_participants:
-      readPositiveInteger(value.max_active_participants ?? value.max_participants) ?? 50,
-    max_spectators: readNonNegativeInteger(value.max_spectators) ?? 25,
-    supported_device_roles: normalizeArenaSupportedDeviceRoles(
-      value.supported_device_roles ?? value.supported_roles
-    ),
-    metadata: isObjectRecord(value.metadata) ? value.metadata : {},
-    created_at: readIsoString(value.created_at) ?? new Date(0).toISOString(),
-    updated_at: readIsoString(value.updated_at) ?? new Date(0).toISOString()
-  };
-}
-
 export function validateArenaOfficialEventPayload<T extends Record<string, unknown>>(
   payload: T
 ): T {
@@ -330,50 +277,12 @@ export function deriveOfficialEventColumnsFromRouteProjection(
   };
 }
 
-export function normalizeArenaOfficialEventStatus(
-  value: unknown
-): ArenaOfficialEventStatus {
-  const normalized = readString(value)?.toLowerCase() ?? "";
-  const aliased = statusAliases[normalized] ?? normalized;
-
-  return ARENA_OFFICIAL_EVENT_STATUSES.includes(aliased as ArenaOfficialEventStatus)
-    ? (aliased as ArenaOfficialEventStatus)
-    : "scheduled";
-}
-
-export function normalizeArenaOfficialEventVisibility(
-  value: unknown
-): ArenaOfficialEventVisibility {
-  const normalized = readString(value)?.toLowerCase() ?? "";
-  const aliased = visibilityAliases[normalized] ?? normalized;
-
-  return ARENA_OFFICIAL_EVENT_VISIBILITIES.includes(
-    aliased as ArenaOfficialEventVisibility
-  )
-    ? (aliased as ArenaOfficialEventVisibility)
-    : "private";
-}
-
 export function normalizeArenaSupportedDeviceRole(
   value: unknown
 ): ArenaSupportedDeviceRole | null {
   const normalized = readString(value)?.toLowerCase() ?? "";
 
   return deviceRoleAliases[normalized] ?? null;
-}
-
-export function normalizeArenaSupportedDeviceRoles(
-  value: unknown
-): ArenaSupportedDeviceRole[] {
-  const roles = Array.isArray(value)
-    ? value.flatMap((role) => {
-        const normalized = normalizeArenaSupportedDeviceRole(role);
-        return normalized ? [normalized] : [];
-      })
-    : [];
-  const uniqueRoles = Array.from(new Set(roles));
-
-  return uniqueRoles.length > 0 ? uniqueRoles : [...ARENA_SUPPORTED_DEVICE_ROLES];
 }
 
 function normalizeArenaOfficialRouteProjection(value: unknown): ArenaRouteProjection | null {
@@ -500,12 +409,6 @@ function getLapProjection(
   };
 }
 
-function normalizeTitle(value: unknown): string {
-  const title = readString(value);
-
-  return title ? title.slice(0, 160) : "Saker Arena Event";
-}
-
 function readString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -529,12 +432,6 @@ function readPositiveInteger(value: unknown): number | null {
   const parsed = readPositiveNumber(value);
 
   return parsed === null ? null : Math.max(1, Math.round(parsed));
-}
-
-function readNonNegativeInteger(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : Number(value);
-
-  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
 }
 
 function readPositiveNumber(value: unknown): number | null {

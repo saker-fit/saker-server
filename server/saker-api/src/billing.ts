@@ -30,6 +30,7 @@ import {
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
 import type { AuthVerifier } from './auth.js';
+import { UnknownCallerLimit } from './load-limits.js';
 import { ApiError, authenticationRequired } from './errors.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
@@ -190,6 +191,12 @@ export interface EntitlementWrite {
   readonly store: string | null;
   readonly productId: string | null;
   readonly originalTransactionRef: string | null;
+  /**
+   * Pro reaches this account through Apple Family Sharing (RevenueCat `ownership_type`
+   * FAMILY_SHARED). Such accounts get a smaller built-in AI allowance
+   * (private.ai_allowance_limits_for). Absent counts as bought.
+   */
+  readonly familyShared?: boolean;
 }
 
 export type ApplyStatus = 'applied' | 'stale' | 'duplicate' | 'unknown_user';
@@ -251,6 +258,7 @@ export class PgBillingStore implements BillingStore {
     private readonly customerIdFunctions = false,
     private readonly aiCarryFunction = false,
     private readonly selfHostFunction = false,
+    private readonly familyFunction = false,
   ) {}
   public async selfHostAccount(customerId: string): Promise<string | null> {
     if (!this.selfHostFunction || !selfHostCustomerIdPattern.test(customerId))
@@ -349,6 +357,14 @@ export class PgBillingStore implements BillingStore {
       ],
     )) as { status?: unknown } | null;
     const status = result?.status;
+    // Family Sharing (migration 20261217120000): recorded only with the write that won, so a
+    // stale or repeated delivery cannot flip it. Without the function every account counts as
+    // bought, which is the old behaviour.
+    if (status === 'applied' && this.familyFunction && this.customerIdFunctions)
+      await this.#one(
+        'select saker_semantic.billing_set_family_shared($1::text,$2) as result',
+        [id, write.familyShared === true],
+      );
     if (
       status === 'applied' ||
       status === 'stale' ||
@@ -412,6 +428,9 @@ export const billingCustomerFunctionsQuery = `select ${billingCustomerFunctions
 /** Self-hosted Pro (migration 20261209110000): feature-detected like the BE2-04 overloads. */
 export const billingSelfHostFunctionQuery = `select coalesce(has_function_privilege(current_user,to_regprocedure('saker_semantic.billing_selfhost_account(text)'),'EXECUTE'),false) as ready`;
 
+/** Family Sharing (migration 20261217120000): feature-detected like the BE2-04 overloads. */
+export const billingFamilyFunctionQuery = `select coalesce(has_function_privilege(current_user,to_regprocedure('saker_semantic.billing_set_family_shared(text,boolean)'),'EXECUTE'),false) as ready`;
+
 /** OP-AU-02 (round-6 migration): feature-detected like the BE2-04 overloads. */
 export const billingCarryFunctionQuery = `select coalesce(has_function_privilege(current_user,to_regprocedure('saker_semantic.billing_carry_ai_usage(uuid,uuid)'),'EXECUTE'),false) as ready`;
 
@@ -430,6 +449,7 @@ export async function createPgBillingStore(
   let customerIdFunctions: boolean;
   let aiCarryFunction: boolean;
   let selfHostFunction: boolean;
+  let familyFunction: boolean;
   try {
     const role = await pool.query<SemanticRoleCheck>(
       restrictedSemanticRoleQuery,
@@ -452,6 +472,10 @@ export async function createPgBillingStore(
       billingSelfHostFunctionQuery,
     );
     selfHostFunction = customerIdFunctions && selfHost.rows[0]?.ready === true;
+    const family = await pool.query<{ ready: boolean }>(
+      billingFamilyFunctionQuery,
+    );
+    familyFunction = customerIdFunctions && family.rows[0]?.ready === true;
   } catch {
     await pool.end();
     throw new Error('Billing database is unavailable');
@@ -462,6 +486,7 @@ export async function createPgBillingStore(
       customerIdFunctions,
       aiCarryFunction,
       selfHostFunction,
+      familyFunction,
     ),
     close: () => pool.end(),
   };
@@ -512,6 +537,8 @@ export interface SubscriberSnapshot {
   readonly periodType: 'trial' | 'normal' | null;
   readonly store: string | null;
   readonly productId: string | null;
+  /** Shared by a family member (Apple Family Sharing), not bought by this customer. */
+  readonly familyShared?: boolean;
 }
 
 function upstreamUnavailable(): ApiError {
@@ -598,6 +625,7 @@ export function subscriberSnapshot(
     periodType: subscription?.period_type === 'trial' ? 'trial' : 'normal',
     store,
     productId: productIdPattern.test(product) ? product : null,
+    familyShared: subscription?.ownership_type === 'FAMILY_SHARED',
   };
 }
 
@@ -936,6 +964,10 @@ export function registerBillingRoutes(
       return { manage_url: url };
     },
   );
+  // A made-up id costs RevenueCat calls and lookups, and anyone can make up a new one for each
+  // request. Webhooks still store purchases if this limit is ever reached.
+  const unknownRefreshes = new UnknownCallerLimit(600);
+  const unknownStatus = new UnknownCallerLimit(3000);
   // Saker Pro bought from an account on a self-hosted server (migration 20261209110000).
   // The id is the caller: nothing here needs or gives a Saker Cloud session.
   const selfHostCaller = (request: FastifyRequest): string => {
@@ -956,7 +988,9 @@ export function registerBillingRoutes(
     },
     async (request, reply) => {
       const id = selfHostCaller(request);
+      unknownStatus.check(id);
       const user = (await runtime.store.resolveCustomer?.(id)) ?? null;
+      if (user !== null) unknownStatus.learn(id);
       void reply.header('cache-control', 'no-store');
       return { is_pro: user !== null && (await runtime.store.hasPro(user)) };
     },
@@ -984,12 +1018,14 @@ export function registerBillingRoutes(
           'retryable_transport',
           'Saker Pro for self-hosted accounts is not available yet.',
         );
+      unknownRefreshes.check(id);
       const snapshot = await runtime.revenueCat.subscriber(id, id);
       const user = snapshot.active
         ? await runtime.store.selfHostAccount(id)
         : ((await runtime.store.resolveCustomer?.(id)) ?? null);
       void reply.header('cache-control', 'no-store');
       if (user === null) return { is_pro: false };
+      unknownRefreshes.learn(id);
       await runtime.store.apply({
         userId: id,
         eventId: `selfhost_refresh:${randomUUID()}`,
@@ -1002,6 +1038,7 @@ export function registerBillingRoutes(
         store: snapshot.store,
         productId: snapshot.productId,
         originalTransactionRef: null,
+        familyShared: snapshot.familyShared === true,
       });
       return { is_pro: await runtime.store.hasPro(user) };
     },
@@ -1234,6 +1271,7 @@ export function registerBillingRoutes(
           originalTransactionRef: isPurchaser
             ? transactionRef(event.originalTransactionId)
             : null,
+          familyShared: snapshot.familyShared === true,
         });
         counts[status] += 1;
       }

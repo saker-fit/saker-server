@@ -11,6 +11,8 @@ import { type ParseResult, type CsvSource, type WorkoutExerciseRow } from './csv
 import { useDialogFocus } from '../components/ui/use-dialog-focus';
 import { readAllRows } from '../lib/data/pagination';
 import { macroFactorImportRows } from '../lib/imports/macrofactor-payload';
+import { withFitNotesWeightUnit } from '../lib/imports/fitnotes';
+import { saveNutritionHistory, saveWeightHistory, type SaveOutcome } from '../lib/imports/save-history';
 import { HEVY_EXERCISE_META } from '../builder/hevyExerciseMap';
 import ResponsiveImage from '@/components/ResponsiveImage';
 import SignedOutFlash from '@/components/auth/SignedOutFlash';
@@ -32,7 +34,10 @@ let _toastId = 0;
 const SOURCE_LABELS: Record<CsvSource, { label: string; color: string }> = {
     hevy: { label: 'Hevy', color: 'bg-orange-500/20 text-orange-300 border-orange-500/30' },
     strong: { label: 'Strong', color: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
+    fitnotes: { label: 'FitNotes', color: 'bg-sky-500/20 text-sky-300 border-sky-500/30' },
     macrofactor: { label: 'MacroFactor', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
+    cronometer: { label: 'Cronometer', color: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
+    myfitnesspal: { label: 'MyFitnessPal', color: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
     unknown: { label: 'Unknown', color: 'bg-red-500/20 text-red-300 border-red-500/30' },
 };
 
@@ -99,6 +104,18 @@ interface FileEntry {
     result: ParseResult | null;
     status: 'pending' | 'parsing' | 'parsed' | 'importing' | 'done' | 'error';
     errorMsg?: string;
+    /** Chosen by the person when the file does not say. */
+    weightUnit?: 'kg' | 'lb';
+}
+
+/** The file with the person's unit applied to weights that had none. */
+function withWeightUnit(result: ParseResult, unit: 'kg' | 'lb' | undefined): ParseResult {
+    if (!result.needsWeightUnit || !unit) return result;
+    return {
+        ...result,
+        workouts: result.workouts && withFitNotesWeightUnit(result.workouts, unit),
+        weights: result.weights?.map((row) => ({ ...row, unit })),
+    };
 }
 
 interface ImportProgress {
@@ -190,8 +207,11 @@ const MigratePage: React.FC = () => {
     };
 
     const processFiles = useCallback((fileList: FileList | File[]) => {
-        const selected = Array.from(fileList).filter((file) => /\.(csv|xlsx)$/i.test(file.name));
-        if (!selected.length) return;
+        const selected = Array.from(fileList).filter((file) => /\.(csv|xlsx|zip)$/i.test(file.name));
+        if (!selected.length) {
+            addToast('error', 'Choose a CSV, XLSX or ZIP export.');
+            return;
+        }
         if (selected.length + files.length > MAX_IMPORT_FILES ||
             selected.reduce((total, file) => total + file.size, 0) + files.reduce((total, entry) => total + entry.file.size, 0) > MAX_IMPORT_BATCH_BYTES) {
             addToast('error', 'Select at most 20 files and 100 MB in total. Import larger histories in batches.');
@@ -276,9 +296,9 @@ const MigratePage: React.FC = () => {
         // Build a list of (fileIndex, result) pairs so we can map back to the correct file entry
         const parsedEntries: { fileId: string; result: ParseResult }[] = [];
         files.forEach((f) => {
-            if (f.status === 'parsed' && f.result) parsedEntries.push({ fileId: f.id, result: f.result });
+            if (f.status === 'parsed' && f.result) parsedEntries.push({ fileId: f.id, result: withWeightUnit(f.result, f.weightUnit) });
         });
-        if (parsedEntries.length === 0) return;
+        if (parsedEntries.length === 0 || unitMissing) return;
         const owner = user.id;
         const generation = ++importGeneration.current;
         const isCurrent = () => currentOwner.current === owner && importGeneration.current === generation;
@@ -292,6 +312,7 @@ const MigratePage: React.FC = () => {
         for (const { result } of parsedEntries) {
             if (result.workouts) totalWorkouts += result.workouts.workouts.length;
             if (result.foodLogs) totalWorkouts += result.foodLogs.length;
+            totalWorkouts += (result.nutrition?.length ?? 0) + (result.weights?.length ?? 0);
         }
 
         const prog: ImportProgress = { current: 0, total: totalWorkouts, skipped: 0, errors: 0, startedAt: Date.now() };
@@ -308,7 +329,7 @@ const MigratePage: React.FC = () => {
         };
 
         try {
-            const needsHevyCatalog = parsedEntries.some(({ result }) => (result.source === 'hevy' || result.source === 'strong') && result.workouts);
+            const needsHevyCatalog = parsedEntries.some(({ result }) => result.workouts);
             let hevyCatalogModel: Awaited<ReturnType<typeof createHevyCatalogModel>> | null = null;
             if (needsHevyCatalog) {
                 const hevyCatalogRows = await readAllRows(() => supabase
@@ -318,15 +339,8 @@ const MigratePage: React.FC = () => {
                 requireCurrent();
                 hevyCatalogModel = await createHevyCatalogModel(hevyCatalogRows);
                 requireCurrent();
-                const compatibility = verifyHevyCatalogCompatibility(hevyCatalogModel);
-
-                if (parsedEntries.some(({ result }) => result.source === 'hevy') && !compatibility.ok) {
-                    const missingSentinelText = compatibility.missingSentinelIds.length > 0
-                        ? ` Missing sentinel exercises: ${compatibility.missingSentinelIds.length}.`
-                        : '';
-                    throw new Error(
-                        `The Hevy map is stale for the current exercise catalog. Generated SHA does not match live SHA (${compatibility.catalogSha256}).${missingSentinelText} Regenerate the Hevy artifacts before importing.`,
-                    );
+                if (!verifyHevyCatalogCompatibility(hevyCatalogModel).ok) {
+                    throw new Error('Saker could not load its exercise list, so nothing was imported. Please try again.');
                 }
             }
 
@@ -368,7 +382,29 @@ const MigratePage: React.FC = () => {
                         anySuccess = true;
                     }
 
-                } else if ((result.source === 'hevy' || result.source === 'strong') && result.workouts) {
+                } else if (result.source === 'cronometer' || result.source === 'myfitnesspal') {
+                    let failed = 0;
+                    const options = {
+                        client: supabase, owner, source: result.source, requireCurrent,
+                        onBatch: (outcome: SaveOutcome) => {
+                            failed += outcome.failed;
+                            prog.errors += outcome.failed;
+                            prog.skipped += outcome.skipped;
+                            prog.current += outcome.added + outcome.skipped + outcome.failed;
+                            anySuccess ||= outcome.added > 0;
+                            setProgress({ ...prog });
+                        },
+                    };
+                    // Weigh-ins first: they can be saved even where food can't be yet.
+                    await saveWeightHistory(result.weights ?? [], options);
+                    await saveNutritionHistory(result.nutrition ?? [], options);
+                    if (failed > 0) {
+                        updateFileStatus(fileId, 'error', `${failed.toLocaleString()} rows could not be saved. Retry this file safely to complete missing rows.`);
+                    } else {
+                        updateFileStatus(fileId, 'done');
+                    }
+
+                } else if (result.workouts) {
                     if (!hevyCatalogModel) {
                         throw new Error('Hevy catalog model was not initialized.');
                     }
@@ -513,6 +549,7 @@ const MigratePage: React.FC = () => {
     // ── Derived state ──────────────────────────────────────────────
 
     const parsedCount = files.filter((f) => f.status === 'parsed').length;
+    const unitMissing = files.some((f) => f.status === 'parsed' && f.result?.needsWeightUnit && !f.weightUnit);
     const totalRows = files.reduce((sum, f) => sum + (f.result?.rowCount ?? 0), 0);
     const ownerChanged = !!previousOwner.current && previousOwner.current !== currentOwner.current;
 
@@ -582,8 +619,8 @@ const MigratePage: React.FC = () => {
                         Migrate to Saker
                     </h1>
                     <p className="text-builder-muted text-sm sm:text-base max-w-lg mx-auto">
-                        Import your training history from Hevy or Strong, and nutrition logs from MacroFactor.
-                        Drop your CSV or XLSX export below and we'll sync it to your Saker account.
+                        Bring your training history from Hevy, Strong or FitNotes, and your food log from MacroFactor,
+                        Cronometer or MyFitnessPal. Drop the CSV, XLSX or ZIP export below.
                     </p>
                 </div>
 
@@ -591,7 +628,7 @@ const MigratePage: React.FC = () => {
                 <div
                     role="button"
                     tabIndex={isConfigured ? 0 : -1}
-                    aria-label="Choose CSV or XLSX files to import"
+                    aria-label="Choose CSV, XLSX or ZIP files to import"
                     aria-disabled={!isConfigured || importing}
                     onKeyDown={(event) => { if (isConfigured && !importing && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleBrowse(); } }}
                     onDrop={handleDrop}
@@ -623,17 +660,13 @@ const MigratePage: React.FC = () => {
                         <span className={`px-3 py-1 rounded-full text-xs font-medium border ${SOURCE_LABELS.hevy.color}`}>
                             {SOURCE_LABELS.hevy.label}
                         </span>
-                        {(['strong', 'macrofactor'] as CsvSource[]).map((s) => (
+                        {(['strong', 'fitnotes', 'macrofactor', 'cronometer', 'myfitnesspal'] as CsvSource[]).map((s) => (
                             <span key={s} className={`px-3 py-1 rounded-full text-xs font-medium border ${SOURCE_LABELS[s].color}`}>
                                 {SOURCE_LABELS[s].label}
                             </span>
                         ))}
-                        <span className="px-3 py-1 rounded-full text-xs font-medium border border-builder-border text-builder-muted/50 flex items-center gap-1.5">
-                            MyFitnessPal
-                            <span className="text-[10px] font-semibold opacity-70">Soon</span>
-                        </span>
                     </div>
-                    <input ref={fileInputRef} type="file" accept=".csv,.xlsx" multiple onChange={handleFileInput} className="hidden" disabled={!isConfigured || importing} />
+                    <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.zip" multiple onChange={handleFileInput} className="hidden" disabled={!isConfigured || importing} />
                 </div>
 
                 {/* ── File List ──────────────────────────────────────── */}
@@ -675,6 +708,22 @@ const MigratePage: React.FC = () => {
                                                 )}
                                             </div>
                                         )}
+                                        {entry.status === 'parsed' && entry.result?.needsWeightUnit && (
+                                            <fieldset disabled={importing} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-builder-text">
+                                                <legend className="float-left mr-4">This file doesn&apos;t say which unit its weights are in:</legend>
+                                                {(['lb', 'kg'] as const).map((unit) => (
+                                                    <label key={unit} className="flex items-center gap-1.5 py-1">
+                                                        <input
+                                                            type="radio"
+                                                            name={`weight-unit-${entry.id}`}
+                                                            checked={entry.weightUnit === unit}
+                                                            onChange={() => setFiles((previous) => previous.map((item) => item.id === entry.id ? { ...item, weightUnit: unit } : item))}
+                                                        />
+                                                        {unit === 'lb' ? 'Pounds' : 'Kilograms'}
+                                                    </label>
+                                                ))}
+                                            </fieldset>
+                                        )}
                                     </div>
                                     {badge && (
                                         <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-medium border ${badge.color}`}>
@@ -707,7 +756,7 @@ const MigratePage: React.FC = () => {
                                         <div className="flex items-center justify-between text-xs text-builder-muted">
                                             <span className="flex items-center gap-2">
                                                 <Loader2 className="w-3.5 h-3.5 animate-spin text-builder-accent" />
-                                                Importing workout {progress.current.toLocaleString()} of {progress.total.toLocaleString()}
+                                                Importing {progress.current.toLocaleString()} of {progress.total.toLocaleString()}
                                             </span>
                                             <span>
                                                 {progress.current > 0 && (() => {
@@ -724,7 +773,7 @@ const MigratePage: React.FC = () => {
                                                 {progress.skipped > 0 && (
                                                     <span className="flex items-center gap-1.5 text-yellow-400">
                                                         <SkipForward className="w-3.5 h-3.5" />
-                                                        {progress.skipped} workout conflict{progress.skipped !== 1 ? 's' : ''} skipped
+                                                        {progress.skipped.toLocaleString()} already in Saker, skipped
                                                     </span>
                                                 )}
                                                 {progress.errors > 0 && (
@@ -739,11 +788,13 @@ const MigratePage: React.FC = () => {
                                 ) : (
                                     <button
                                         onClick={handleImport}
-                                        disabled={importing}
+                                        disabled={importing || (!!user && unitMissing)}
                                         className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-builder-accent hover:bg-builder-accent-hover text-white text-sm font-semibold transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-builder-accent/25"
                                     >
                                         {!user ? (
                                             <><LogIn className="w-4 h-4" /><span>Sign In to Import</span></>
+                                        ) : unitMissing ? (
+                                            <span>Choose the weight unit above to continue</span>
                                         ) : (
                                             <><Upload className="w-4 h-4" /><span>Import {parsedCount} file{parsedCount !== 1 ? 's' : ''} to Saker ({totalRows.toLocaleString()} rows)</span></>
                                         )}
@@ -758,7 +809,7 @@ const MigratePage: React.FC = () => {
                                 <p className="text-sm font-medium text-green-300">All data imported successfully!</p>
                                 {progress && progress.skipped > 0 && (
                                     <p className="text-xs text-yellow-400 mt-1">
-                                        {progress.skipped} workout conflict{progress.skipped !== 1 ? 's were' : ' was'} skipped on rerun-safe import.
+                                        {progress.skipped.toLocaleString()} {progress.skipped === 1 ? 'entry was' : 'entries were'} already in Saker and skipped.
                                     </p>
                                 )}
                                 {hevySummary && (
@@ -778,7 +829,7 @@ const MigratePage: React.FC = () => {
                 )}
 
                 {/* ── Info Cards ─────────────────────────────────────── */}
-                <div className="mt-16 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="mt-16 grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <Link href="/migrate/hevy" className="rounded-xl border border-builder-border bg-builder-surface/30 p-5 text-center hover:border-builder-accent/30 transition-colors group">
                         <div className="mx-auto mb-3 w-10 h-10 rounded-xl bg-builder-surface flex items-center justify-center"><Dumbbell className="w-6 h-6 text-orange-400" /></div>
                         <h4 className="text-sm font-semibold text-builder-text mb-1">Hevy</h4>
@@ -789,7 +840,10 @@ const MigratePage: React.FC = () => {
                     </Link>
                     {[
                         { title: 'Strong', href: '/migrate/strong', desc: 'Exercise logs with RPE and duration.', icon: <Dumbbell className="w-6 h-6 text-purple-400 rotate-90" /> },
+                        { title: 'FitNotes', href: '/migrate/fitnotes', desc: 'Sets, reps and weights from iPhone or Android.', icon: <Dumbbell className="w-6 h-6 text-sky-400" /> },
                         { title: 'MacroFactor', href: '/migrate/macrofactor', desc: 'Nutrition logs with macros and meals.', icon: <UtensilsCrossed className="w-6 h-6 text-emerald-400" /> },
+                        { title: 'Cronometer', href: '/migrate/cronometer', desc: 'Foods with vitamins and minerals, and weigh-ins.', icon: <UtensilsCrossed className="w-6 h-6 text-amber-400" /> },
+                        { title: 'MyFitnessPal', href: '/migrate/myfitnesspal', desc: 'Meal totals and weigh-ins.', icon: <UtensilsCrossed className="w-6 h-6 text-blue-400" /> },
                     ].map((card) => (
                         <Link href={card.href} key={card.title} className="rounded-xl border border-builder-border bg-builder-surface/30 p-5 text-center hover:border-builder-accent/30 transition-colors group">
                             <div className="mx-auto mb-3 w-10 h-10 rounded-xl bg-builder-surface flex items-center justify-center">{card.icon}</div>
@@ -798,11 +852,12 @@ const MigratePage: React.FC = () => {
                             <span className="inline-flex items-center gap-1 text-xs text-builder-accent">How to export <ChevronRight className="w-3 h-3" /></span>
                         </Link>
                     ))}
-                    <div className="rounded-xl border border-builder-border bg-builder-surface/10 p-5 text-center opacity-60">
-                        <Activity className="mx-auto mb-3 w-6 h-6 text-blue-400/40" />
-                        <h4 className="text-sm font-semibold text-builder-muted mb-1">MyFitnessPal</h4>
-                        <p className="text-xs text-builder-muted">Coming soon</p>
-                    </div>
+                    <Link href="/imports#import-strava" className="rounded-xl border border-builder-border bg-builder-surface/30 p-5 text-center hover:border-builder-accent/30 transition-colors group">
+                        <div className="mx-auto mb-3 w-10 h-10 rounded-xl bg-builder-surface flex items-center justify-center"><Activity className="w-6 h-6 text-blue-400" /></div>
+                        <h4 className="text-sm font-semibold text-builder-text mb-1">Strava</h4>
+                        <p className="text-xs text-builder-muted mb-2">Activity history from Strava&apos;s bulk export.</p>
+                        <span className="inline-flex items-center gap-1 text-xs text-builder-accent">Import it <ChevronRight className="w-3 h-3" /></span>
+                    </Link>
                 </div>
             </main>
 

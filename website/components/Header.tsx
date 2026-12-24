@@ -14,6 +14,7 @@ export function headerNavItems(builderUrl: string, showPro = false): NavItem[] {
     { label: "App", href: "/#app" },
     { label: "Builder", href: builderUrl, external: true },
     { label: "Features", href: "/#features" },
+    { label: "Free & Pro", href: "/#pricing" },
     { label: "Blog", href: "/blog" },
     // Only while Saker Pro is on sale (lib/pro/checkout.ts proOnSale, decided on the server).
     ...(showPro ? [{ label: "Pro", href: "/pro" }] : []),

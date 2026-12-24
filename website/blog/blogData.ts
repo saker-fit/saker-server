@@ -51,7 +51,7 @@ const BLOG_POSTS: BlogPost[] = [
                 heading: 'The Hybrid Pivot',
                 body: [
                     'Saker came out of our own frustration. We wanted a mobile app that was frictionless on the gym floor, connected to a bigger screen where the same data could be planned and reviewed.',
-                    'The first version was honestly just for us. We added .fit file import because we were already wearing Garmin watches, but we were frustrated that Garmin\'s ecosystem didn\'t know what to do with heavy barbell work. We wanted our runs and rides in the same place as our lifting volume, so we could look at endurance work and strength work together.',
+                    'The first version was honestly just for us. We added .fit file import because we were already wearing GPS watches, and we were frustrated that our endurance data and our heavy barbell work lived in different places. We wanted our runs and rides in the same place as our lifting volume, so we could look at endurance work and strength work together.',
                     'Once we had that pipeline working for ourselves, we realized other hybrid athletes probably had the exact same itch. The same fragile spreadsheets. The same "I know this data exists, but I can\'t get it to talk to each other" feeling.',
                 ],
             },
@@ -93,8 +93,8 @@ const BLOG_POSTS: BlogPost[] = [
                 body: [
                     'This is where you step back. Sign in on the web and you get a calendar of your plan, your activity history, and a Performance page built from the work you have logged.',
                     'Performance shows estimated one-rep maxes for your lifts, your best running efforts, personal records, and scores for strength and endurance side by side, so you can see whether one is moving at the expense of the other.',
-                    'If you wear a Garmin, you can upload its .fit files and your runs and rides land next to your strength work. Coming from another app? Importers for Hevy, Strong and MacroFactor bring your history with you.',
-                    'It is free, like the app.',
+                    'Runs and rides arrive from Apple Health or Health Connect, from Garmin Connect if you connect it in the app, or from a .fit file you upload, and land next to your strength work. Coming from another app? Importers for Hevy, Strong, MacroFactor and Strava bring your history with you.',
+                    'It is free, like the app. The only paid part is optional: built-in AI and a few extras.',
                 ],
             },
             {
@@ -111,7 +111,7 @@ const BLOG_POSTS: BlogPost[] = [
                 heading: 'Zero Lock-In',
                 body: [
                     'We use a cloud account to keep your phone and the web in sync. But we don\'t hold your history hostage.',
-                    'You can download your training history from Settings and export your programs as portable .saker files. Process them with your own scripts. Move to another tool if you outgrow us.',
+                    'You can download your data on saker.fit under Import & export, and export your programs as portable .saker files. Process them with your own scripts. Move to another tool if you outgrow us.',
                     'You did the work. You own the numbers.',
                 ],
             },
@@ -174,7 +174,7 @@ const BLOG_POSTS: BlogPost[] = [
                     'Here is what this actually looks like end to end.',
                     'You sit down and have a conversation with your AI of choice. You tell it about your goals, your injury history, your schedule, and your equipment. It builds you a four-week or eight-week block. You take that plan and drop it into the Saker web Plan Builder, or export it as a .saker file directly.',
                     'The plan syncs instantly to your phone. Monday morning, you open the Saker mobile app and your first session is waiting for you, tailored around your constraints. You execute it, log your sets, and move on with your day.',
-                    'At the end of the week, you open Saker on the web. You can see which sessions you completed, your recent activities, and how your lifts and runs are trending. If you\'re wearing a Garmin, you can upload your .fit files so your runs sit next to your strength work.',
+                    'At the end of the week, you open Saker on the web. You can see which sessions you completed, your recent activities, and how your lifts and runs are trending. Your runs come in from your watch through Apple Health, Health Connect or Garmin Connect, so they sit next to your strength work.',
                     'The AI built the plan. Saker makes it trackable, executable, and reviewable. That is the bridge that was missing.',
                 ],
             },
@@ -227,10 +227,10 @@ const BLOG_POSTS: BlogPost[] = [
                 ],
             },
             {
-                heading: 'Free While We Build',
+                heading: 'Free Where It Counts',
                 body: [
-                    'Saker is free to use today, on your phone and on the web.',
-                    'We may add a paid plan later for the things that cost us real money to run. If we do, we will say so plainly before anything changes, and what you have logged stays yours either way.',
+                    'Saker is free to use, on your phone and on the web: logging, plans, food, health sync, social and the Event Passport, with no ads and no limits on tracking.',
+                    'The one paid option, Pro in the app, pays for the built-in AI, which costs us money every time it runs, plus a few extras like colour themes. Bring your own AI key or connect your own ChatGPT or Claude and that stays free. What you have logged stays yours either way.',
                     'If you are trying to balance strength and endurance without running yourself into the ground, Saker was built for you.',
                     'That\'s the whole pitch.',
                 ],

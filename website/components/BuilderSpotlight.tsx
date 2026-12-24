@@ -1,5 +1,4 @@
 import React from 'react';
-import Link from 'next/link';
 import { ArrowRight, Globe, Send, Sparkles, SquarePen } from 'lucide-react';
 import { getBuilderUrl } from '@/lib/site-url';
 

@@ -14,7 +14,7 @@ import {
 import { buildApp } from '../src/app.js';
 import { SupabaseAuthVerifier } from '../src/auth.js';
 import type { SakerApiConfig } from '../src/config.js';
-import { HourlyBudget } from '../src/food-catalog.js';
+import { HourlyBudget } from '../src/load-limits.js';
 import { UnavailableSyncStore } from '../src/store.js';
 import {
   OpenWeatherProvider,
@@ -337,24 +337,24 @@ void test('a cache hit makes no upstream call; the entry refreshes after 30 minu
   const service = new WeatherProxyService(
     await runtime(calls.fetch, { clock }),
   );
-  const first = await service.get(phoenix);
+  const first = await service.get(phoenix, 'a');
   assert.equal(first.cached, false);
   assert.equal(first.provider, 'weatherkit');
   clock.now += 29 * 60 * 1000;
-  const hit = await service.get(phoenix);
+  const hit = await service.get(phoenix, 'a');
   assert.equal(hit.cached, true);
   assert.equal(hit.stale, false);
   assert.equal(calls.calls.length, 1);
   clock.now += 2 * 60 * 1000;
-  const refreshed = await service.get(phoenix);
+  const refreshed = await service.get(phoenix, 'a');
   assert.equal(refreshed.cached, false);
   assert.equal(calls.calls.length, 2);
   // Concurrent misses for one place share a single upstream call.
   const other = { lat: 40.71, lon: -74, lang: 'en' };
   await Promise.all([
-    service.get(other),
-    service.get(other),
-    service.get(other),
+    service.get(other, 'a'),
+    service.get(other, 'a'),
+    service.get(other, 'a'),
   ]);
   assert.equal(calls.calls.length, 3);
 });
@@ -390,16 +390,16 @@ void test('both providers failing serve stale cache, else a clear 503', async ()
   const service = new WeatherProxyService(
     await runtime(calls.fetch, { clock }),
   );
-  await service.get(phoenix);
+  await service.get(phoenix, 'a');
   calls.weatherKit = 'fail';
   calls.openWeather = 'fail';
   clock.now += 45 * 60 * 1000;
-  const stale = await service.get(phoenix);
+  const stale = await service.get(phoenix, 'a');
   assert.equal(stale.stale, true);
   assert.equal(stale.cached, true);
   assert.equal(stale.provider, 'weatherkit');
   clock.now += 6 * 60 * 60 * 1000;
-  await assert.rejects(service.get(phoenix), (error: unknown) => {
+  await assert.rejects(service.get(phoenix, 'a'), (error: unknown) => {
     const apiError = error as {
       statusCode: number;
       code: string;
@@ -425,17 +425,20 @@ void test('an exhausted hourly budget stops upstream calls: stale cache or 503',
     },
   });
   const service = new WeatherProxyService(weather);
-  await service.get(phoenix);
+  await service.get(phoenix, 'a');
   // WeatherKit's budget is spent, so the next place goes straight to OpenWeatherMap.
-  const second = await service.get({ lat: 40.71, lon: -74, lang: 'en' });
+  const second = await service.get({ lat: 40.71, lon: -74, lang: 'en' }, 'a');
   assert.equal(second.provider, 'openweathermap');
   assert.equal(calls.calls.length, 2);
   // Both budgets are spent: a new place gets 503, a known one its stale entry.
-  await assert.rejects(service.get({ lat: 51.5, lon: -0.12, lang: 'en' }), {
-    statusCode: 503,
-  });
+  await assert.rejects(
+    service.get({ lat: 51.5, lon: -0.12, lang: 'en' }, 'a'),
+    {
+      statusCode: 503,
+    },
+  );
   clock.now += 31 * 60 * 1000;
-  const stale = await service.get(phoenix);
+  const stale = await service.get(phoenix, 'a');
   assert.equal(stale.stale, true);
   assert.equal(calls.calls.length, 2);
 
@@ -491,8 +494,8 @@ void test('the WeatherKit developer token is cached, then refreshed before expir
   const service = new WeatherProxyService(
     await runtime(calls.fetch, { clock }),
   );
-  await service.get(phoenix);
-  await service.get({ lat: 40.71, lon: -74, lang: 'en' });
+  await service.get(phoenix, 'a');
+  await service.get({ lat: 40.71, lon: -74, lang: 'en' }, 'a');
   const tokens = calls.calls.map((call) => call.headers.authorization);
   assert.equal(tokens.length, 2);
   assert.match(tokens[0] ?? '', /^Bearer ey/);

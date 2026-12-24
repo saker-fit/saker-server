@@ -154,6 +154,13 @@ export function getZonedDayStartIso(dateString:string,timeZone:string):string {
   return new Date(Temporal.ZonedDateTime.from({timeZone,year:parts.year,month:parts.month,day:parts.day,hour:0}).epochMilliseconds).toISOString();
 }
 
+/** The instant of a wall-clock time (HH:MM) on a civil day; a time a clock change skips moves forward. */
+export function getZonedInstantIso(dateString: string, time: string, timeZone: string): string {
+  const { year, month, day } = parseDateParts(dateString);
+  const [hour, minute] = time.split(":").map(Number);
+  return new Date(Temporal.ZonedDateTime.from({ timeZone, year, month, day, hour, minute }).epochMilliseconds).toISOString();
+}
+
 export function isSameCalendarDateInTimeZone(left: Date, right: Date, timeZone: string) {
   return getDateStringInTimeZone(left, timeZone) === getDateStringInTimeZone(right, timeZone);
 }

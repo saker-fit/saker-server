@@ -16,12 +16,14 @@
 //   - per caller address: 30 registrations an hour, 120 notify calls a minute
 //   - per server origin: 600 notices a minute
 //   - per phone: one push every 10 seconds and 60 an hour
-// A notice over a limit is answered rate_limited and dropped; the next one
-// to the same phone replaces it anyway (same collapse key).
+// A notice over the phone's limit is answered rate_limited and dropped; the
+// next one to the same phone replaces it anyway (same collapse key). One over
+// the server's limit is answered retry.
 //
 // Unconfigured = harmless: without PUSH_GATEWAY_SEALING_KEY every call is
 // answered 503 unconfigured; without the APNs or FCM keys, registrations for
 // that provider are refused and notices answered unconfigured.
+import { BodyTooLargeError, readBodyText } from '../_shared/body.ts';
 import { sha256Hex } from '../_shared/push/encoding.ts';
 import {
   GATEWAY_MAX_NOTICES,
@@ -127,16 +129,30 @@ export function callerAddress(req: Request): string {
   return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
 }
 
+/** What a limit counts per: the address, or for IPv6 its /64, which one caller owns whole. */
+export function addressKey(address: string): string {
+  if (!address.includes(':')) return address;
+  try {
+    const host = new URL(`http://[${address}]/`).hostname.slice(1, -1);
+    // An IPv4 address written as IPv6 (::ffff:c000:201).
+    if (host.startsWith('::ffff:')) return host;
+    const [head, tail = ''] = host.split('::');
+    const left = head ? head.split(':') : [];
+    const right = tail ? tail.split(':') : [];
+    const zeros = host.includes('::') ? Array(8 - left.length - right.length).fill('0') : [];
+    return `${[...left, ...zeros, ...right].slice(0, 4).join(':')}::/64`;
+  } catch {
+    return 'unknown';
+  }
+}
+
 async function readJson(req: Request, maxBytes: number): Promise<{ ok: true; value: unknown } | { ok: false; status: number }> {
-  const declared = Number(req.headers.get('content-length') ?? '0');
-  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, status: 413 };
   let text: string;
   try {
-    text = await req.text();
-  } catch {
-    return { ok: false, status: 400 };
+    text = await readBodyText(req, maxBytes);
+  } catch (error) {
+    return { ok: false, status: error instanceof BodyTooLargeError ? 413 : 400 };
   }
-  if (new TextEncoder().encode(text).length > maxBytes) return { ok: false, status: 413 };
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {
@@ -155,12 +171,15 @@ export function validDeviceToken(provider: string, token: string): boolean {
 
 async function register(req: Request, deps: GatewayDependencies): Promise<Response> {
   const nowMs = deps.now().getTime();
+  const limited = () => json(429, { error: 'rate_limited' }, { 'Retry-After': '600' });
   if (
-    !deps.limiter.hit(`register:${callerAddress(req)}`, deps.limits.registerPerAddressPerHour, 3600_000, nowMs) ||
-    !deps.limiter.hit('register:*', deps.limits.registerAllPerHour, 3600_000, nowMs)
-  ) {
-    return json(429, { error: 'rate_limited' }, { 'Retry-After': '600' });
-  }
+    !deps.limiter.hit(
+      `register:${addressKey(callerAddress(req))}`,
+      deps.limits.registerPerAddressPerHour,
+      3600_000,
+      nowMs,
+    )
+  ) return limited();
   const body = await readJson(req, MAX_REGISTER_BYTES);
   if (!body.ok) return json(body.status, { error: 'invalid_request' });
   const input = body.value as Record<string, unknown> | null;
@@ -172,6 +191,10 @@ async function register(req: Request, deps: GatewayDependencies): Promise<Respon
   if (!validDeviceToken(provider, token) || !server) return json(400, { error: 'invalid_request' });
   if (!(provider === 'apns' ? deps.transports.apns : deps.transports.fcm)) {
     return json(503, { error: 'unconfigured' });
+  }
+  // Everyone's ceiling counts only calls that would register a phone, so junk can't use it up.
+  if (!deps.limiter.hit('register:*', deps.limits.registerAllPerHour, 3600_000, nowMs)) {
+    return limited();
   }
   const handle = await seal(deps.sealingKeys[0], {
     provider: provider as 'apns' | 'fcm',
@@ -218,7 +241,7 @@ async function deliverNotice(
 
 async function notify(req: Request, deps: GatewayDependencies): Promise<Response> {
   const nowMs = deps.now().getTime();
-  if (!deps.limiter.hit(`notify:${callerAddress(req)}`, deps.limits.notifyPerAddressPerMinute, 60_000, nowMs)) {
+  if (!deps.limiter.hit(`notify:${addressKey(callerAddress(req))}`, deps.limits.notifyPerAddressPerMinute, 60_000, nowMs)) {
     return json(429, { error: 'rate_limited' }, { 'Retry-After': '60' });
   }
   const body = await readJson(req, MAX_NOTIFY_BYTES);
@@ -251,10 +274,6 @@ async function notify(req: Request, deps: GatewayDependencies): Promise<Response
       results[index] = { outcome: 'invalid_handle' };
       continue;
     }
-    if (!deps.limiter.hit(`server:${server}`, deps.limits.noticesPerServerPerMinute, 60_000, nowMs)) {
-      results[index] = { outcome: 'rate_limited' };
-      continue;
-    }
     const phone = await sha256Hex(`${device.provider}:${device.token}`);
     if (
       !deps.limiter.hit(
@@ -266,6 +285,12 @@ async function notify(req: Request, deps: GatewayDependencies): Promise<Response
       )
     ) {
       results[index] = { outcome: 'rate_limited' };
+      continue;
+    }
+    // After the phone's own limit, so repeating one handle can't use up what the server's
+    // other phones need. A phone that this limit stops is told to try again.
+    if (!deps.limiter.hit(`server:${server}`, deps.limits.noticesPerServerPerMinute, 60_000, nowMs)) {
+      results[index] = { outcome: 'retry', retry_after_seconds: 60 };
       continue;
     }
     work.push({ index, device, count });

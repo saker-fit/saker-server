@@ -17,6 +17,7 @@ export interface FoodCacheRecord {
   barcode: string;
   name: string;
   brand: string | null;
+  is_manual_contribution: boolean;
   image_url: string | null;
   nova_group: number | null;
   nutriscore_grade: string | null;

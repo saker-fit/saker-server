@@ -166,11 +166,3 @@ export function formatDurationInputForDisplay(raw: string): string {
 
     return formatDurationSeconds(seconds);
 }
-
-export function formatSecondsForExerciseInput(seconds: number | null | undefined): string {
-    if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) {
-        return '';
-    }
-
-    return formatDurationSeconds(seconds);
-}

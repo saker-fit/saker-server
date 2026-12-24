@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -7,10 +7,11 @@ import AppDownloadPanel from "@/components/app-download/AppDownloadPanel";
 import { appDownloadLinks, directStoreUrl, platformFromUserAgent } from "@/lib/app-download";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "Get the Saker app",
-  description: "Saker for iPhone and Android.",
-};
+export const metadata = publicPageMetadata({
+  path: "/get-app",
+  title: "Get the Saker App",
+  description: "Where to get Saker, the free workout log, food diary and training planner for iPhone and Android.",
+});
 
 /**
  * The stable address behind every "get the app" QR code and badge. A phone

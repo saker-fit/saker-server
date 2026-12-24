@@ -530,10 +530,6 @@ export function getSessionTypeMetaFromKey(key: string, fallbackLabel?: string): 
   return getSessionTypeMetaFromLabel(fallbackLabel || key);
 }
 
-export const BUILDER_SESSION_TYPE_LABELS = BUILDER_SESSION_TYPE_CATALOG.map(
-  (entry) => entry.label,
-);
-
 interface SessionTypeCompatibilityInput {
   templateKind: BuilderTemplateKind;
   contentType: TemplateContentType;

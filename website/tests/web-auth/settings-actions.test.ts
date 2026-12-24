@@ -23,6 +23,9 @@ vi.mock("@/lib/settings/avatar-image", () => ({
   normalizeAvatarImage: vi.fn(async () => Buffer.from("webp-bytes")),
 }));
 
+const checkPassword = vi.fn(async (input: unknown) => { void input; return "ok"; });
+vi.mock("@/lib/auth/password-check", () => ({ checkPasswordWithoutSession: checkPassword }));
+
 const initialState = { ok: false, message: "" };
 const user = { id: "user-1", email: "athlete@saker.fit" };
 
@@ -283,11 +286,9 @@ describe("settings actions", () => {
   it("sends account verification flows through Supabase auth", async () => {
     const resetPasswordForEmail = vi.fn(async () => ({ error: null }));
     const updateUser = vi.fn(async () => ({ error: null }));
-    const signInWithPassword = vi.fn(async () => ({ data: { user: { id: "user-1" } }, error: null }));
     createSupabaseServerClient.mockResolvedValue({
       auth: {
         resetPasswordForEmail,
-        signInWithPassword,
         updateUser,
       },
     });
@@ -312,10 +313,11 @@ describe("settings actions", () => {
     expect(resetPasswordForEmail).toHaveBeenCalledWith("athlete@saker.fit", {
       redirectTo: "https://app.saker.fit/auth/reset-password",
     });
-    expect(signInWithPassword).toHaveBeenCalledWith({
+    expect(checkPassword).toHaveBeenCalledWith({
+      userId: "user-1",
       email: "athlete@saker.fit",
       password: "correct horse battery",
-      options: { captchaToken: undefined },
+      captchaToken: undefined,
     });
     expect(updateUser).toHaveBeenCalledWith(
       { email: "new@saker.fit" },
@@ -323,10 +325,25 @@ describe("settings actions", () => {
     );
   });
 
+  it("stops guesses at the password from a signed-in browser", async () => {
+    getSessionUser.mockResolvedValue({ id: "guesser", email: "guesser@saker.fit" });
+    checkPassword.mockResolvedValue("wrong");
+    const { requestEmailChangeSettingsAction } = await import("@/app/(platform)/settings/actions");
+    const form = new FormData();
+    form.set("email", "new@saker.fit");
+    form.set("current_password", "guess");
+    checkPassword.mockClear();
+    let last = "";
+    for (let i = 0; i < 8; i++) last = (await requestEmailChangeSettingsAction(initialState, form)).message;
+    expect(checkPassword).toHaveBeenCalledTimes(5);
+    expect(last).toMatch(/Too many tries/);
+    checkPassword.mockResolvedValue("ok");
+  });
+
   it("refuses an email change without the current password or with a wrong one", async () => {
     const updateUser = vi.fn(async () => ({ error: null }));
-    const signInWithPassword = vi.fn(async () => ({ data: { user: null }, error: { message: "Invalid login credentials" } }));
-    createSupabaseServerClient.mockResolvedValue({ auth: { signInWithPassword, updateUser } });
+    checkPassword.mockResolvedValueOnce("wrong");
+    createSupabaseServerClient.mockResolvedValue({ auth: { updateUser } });
 
     const { requestEmailChangeSettingsAction } = await import("@/app/(platform)/settings/actions");
     const missing = new FormData();

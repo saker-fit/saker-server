@@ -64,14 +64,6 @@ async function readText(response: Response, limit: number): Promise<string> {
   return text + decoder.decode();
 }
 
-export async function providerJson(response: Response): Promise<unknown> {
-  try {
-    return JSON.parse(await readText(response, MAX_ERROR_BYTES * 64));
-  } catch {
-    throw new ProviderError("unavailable", "The model provider sent an unreadable response.");
-  }
-}
-
 /** Server-sent events from a streaming provider response, bounded in size. */
 export async function* sseEvents(
   response: Response,
