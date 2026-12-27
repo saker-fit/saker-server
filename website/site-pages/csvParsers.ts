@@ -454,6 +454,12 @@ function parseStrongDuration(value: string | undefined): number {
     return Math.max(0, parseNumber(raw) ?? 0);
 }
 
+/** Saker's label from a "Set Type" cell ("Warm-up", "Drop Set", "F") or the mark Strong puts in "Set Order". */
+function strongSetType(value: string | undefined): string | undefined {
+    const type = value?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
+    return /^(w|d|f|warmup(set)?|drop(set)?|failure(set)?)$/.test(type) ? type[0]!.toUpperCase() : undefined;
+}
+
 /**
  * Strong's CSV. Three layouts are in use: semicolons with the unit in the
  * header ("Weight (kg)"), a "Weight Unit" column, and no unit at all.
@@ -533,7 +539,7 @@ export function parseStrong(raw: string): ParsedWorkouts & { needsWeightUnit: bo
             exercise_notes: '',
             exercise_order: current.order,
             set_order: current.sets++,
-            set_type: /^[wdf]$/.test(order) ? order.toUpperCase() : 'normal',
+            set_type: strongSetType(r['set type']) ?? strongSetType(order) ?? 'normal',
             weight_kg: weight === null ? null : unit === 'lb' ? Number((weight * 0.45359237).toFixed(3)) : weight,
             entered_weight: weight,
             entered_unit: unit ?? 'kg',
@@ -641,6 +647,13 @@ export function mergeResults(fileName: string, results: ParseResult[]): ParseRes
     }
     const unused = results.filter((result) => result.error).map((result) => `${result.fileName} was not imported: ${result.error}`);
     if (used.length === 1) return { ...used[0]!, fileName, warnings: [...(used[0]!.warnings ?? []), ...unused] };
+    // These apps export one file, so several are separate exports that can overlap or differ in unit.
+    if (used.some((result) => result.workouts || result.foodLogs)) {
+        return {
+            source, fileName, rowCount: 0,
+            error: 'This ZIP holds more than one workout or food file. Unzip it and choose the files one by one.',
+        };
+    }
     return {
         source, fileName,
         rowCount: used.reduce((total, result) => total + result.rowCount, 0),

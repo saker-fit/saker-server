@@ -107,6 +107,16 @@ test("a MyFitnessPal ZIP is one import that names the file it leaves out", () =>
   assert.ok(merged.warnings!.some((warning) => warning.startsWith("Exercise-Summary.csv was not imported")));
 });
 
+test("a ZIP with several workout or food log files is refused, not half imported", () => {
+  const strong = parseFile("a.csv", "Date,Workout Name,Exercise Name,Set Order,Weight (kg),Reps\n2026-03-28 17:29:00,Legs,Squat,1,60,5");
+  const macros = parseFile("b.csv", "Date,Food Name,Calories (kcal),Protein (g)\n2026-03-28,Oats,150,5");
+  for (const file of [strong, macros]) {
+    assert.equal(file.error, undefined);
+    assert.match(mergeResults("export.zip", [file, file]).error ?? "", /one by one/);
+    assert.equal(mergeResults("export.zip", [file]).error, undefined);
+  }
+});
+
 test("a ZIP with two apps' files is refused", () => {
   const merged = mergeResults("mixed.zip", [parseFile("a.csv", MFP_NUTRITION), parseFile("b.csv", SERVINGS)]);
   assert.match(merged.error!, /more than one app/);

@@ -29,6 +29,14 @@ test("Strong without a unit asks for one and keeps warm-ups, order and duration"
   assert.deepEqual([pounds.weight_kg, pounds.entered_weight, pounds.entered_unit], [102.058, 225, "lb"]);
 });
 
+test("Strong files with a Set Type column keep it", () => {
+  const result = parseFile("strong.csv", [
+    "Date,Workout Name,Exercise Name,Set Order,Set Type,Weight (kg),Reps",
+    ...["Warm-up", "Normal", "Drop Set", "failure", ""].map((type, i) => `2026-03-28 17:29:00,Legs,Squat,${i + 1},${type},60,5`),
+  ].join("\n"));
+  assert.deepEqual(result.workouts!.exercises.map((set) => set.set_type), ["W", "normal", "D", "F", "normal"]);
+});
+
 test("Strong files that name their unit are read as written", () => {
   const semicolons = parseFile("strong.csv", [
     "Workout #;Date;Workout Name;Duration (sec);Exercise Name;Set Order;Weight (lbs);Reps;RPE;Distance (meters);Seconds;Notes;Workout Notes",
