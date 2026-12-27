@@ -23,6 +23,8 @@ export interface UserRace {
   duplicateOf: string | null;
   createdBy: string | null;
   createdAt: string | null;
+  /** Sent back with a decision, so it only applies to what the admin read. */
+  updatedAt: string;
 }
 
 export interface RaceReview {
@@ -45,10 +47,11 @@ type Row = {
   duplicate_of_event_instance_id: string | null;
   created_by_user_id: string | null;
   created_at: string | null;
+  updated_at: string;
 };
 
 const COLUMNS =
-  "id, name, date, sport_key, canonical_distance_meters, location_string, place_id, approval_status, duplicate_of_event_instance_id, created_by_user_id, created_at";
+  "id, name, date, sport_key, canonical_distance_meters, location_string, place_id, approval_status, duplicate_of_event_instance_id, created_by_user_id, created_at, updated_at";
 
 function toRace(row: Row, places: Map<string, string>): UserRace {
   const meters = row.canonical_distance_meters === null ? null : Number(row.canonical_distance_meters);
@@ -64,6 +67,7 @@ function toRace(row: Row, places: Map<string, string>): UserRace {
     duplicateOf: row.duplicate_of_event_instance_id,
     createdBy: row.created_by_user_id,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 

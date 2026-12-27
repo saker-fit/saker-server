@@ -83,6 +83,24 @@ describe("help center", () => {
   });
 });
 
+describe("help center names what app 1.1.0 shows", () => {
+  const text = (slug: string) => helpPlainText(findHelpArticle(slug)!);
+
+  it("says which AI can get Garmin data, as the privacy policy does", () => {
+    expect(text("health-and-watches")).not.toContain("never sent to an AI or");
+    expect(text("health-and-watches")).toContain("Saker Pro's built-in AI gets it only if you allow Device health");
+    expect(text("health-and-watches")).toContain("the activities you record");
+  });
+
+  it("uses the app's own labels", () => {
+    for (const label of ["No AI", "On this phone", "My ChatGPT or Claude account", "Saker Pro", "My API key"]) expect(text("ai-options")).toContain(label);
+    expect(text("calorie-target")).toContain("switch to Targets");
+    expect(text("privacy-settings")).toContain("who sees your workouts, routines, food and sleep");
+    expect(text("own-server")).toContain("Move to another server");
+    expect(text("own-server")).toContain("asks for an invite code");
+  });
+});
+
 describe("changelog", () => {
   it("runs newest first", () => {
     const months = CHANGELOG.map((entry) => entry.month);

@@ -69,6 +69,8 @@ services:
       - ./community.sql:/saker/community.sql:ro
       - ./invites.sql:/saker/invites.sql:ro
       - ./federation.sql:/saker/federation.sql:ro
+      - ./grants.sql:/saker/grants.sql:ro
+      - ./grants.tsv:/saker/grants.tsv:ro
     environment:
       PGHOST: db
       PGPORT: "5432"
@@ -140,6 +142,14 @@ services:
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      # The app asks for a 6-digit code, so these emails carry one (emails/). The
+      # sign-up email has no link on purpose: a link would confirm the account
+      # without saving the password of the person who opens it.
+      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Your Saker code: {{ .Token }}"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Your Saker reset code: {{ .Token }}"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://caddy:8001/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://caddy:8001/recovery.html
 
   rest:
     <<: *restart
@@ -172,8 +182,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      imgproxy:
-        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"]
       interval: 5s
@@ -194,24 +202,12 @@ services:
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
       TENANT_ID: saker
       REGION: local
-      ENABLE_IMAGE_TRANSFORMATION: "true"
-      IMGPROXY_URL: http://imgproxy:5001
+      # Saker resizes pictures on the phone, so the server needs no image service.
+      ENABLE_IMAGE_TRANSFORMATION: "false"
       S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
       S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
     volumes:
       - objects:/var/lib/storage
-
-  imgproxy:
-    <<: *restart
-    image: darthsim/imgproxy:v3.31.4@sha256:73c5dda13199745b0d2d00e4149d4a589c5b2e205dbf335ca05eca8276b54712
-    volumes:
-      - objects:/var/lib/storage:ro
-    environment:
-      IMGPROXY_BIND: ":5001"
-      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
-      IMGPROXY_USE_ETAG: "true"
-      IMGPROXY_AUTO_WEBP: "true"
-      IMGPROXY_MAX_SRC_RESOLUTION: "16.8"
 
   functions:
     <<: *restart
@@ -262,8 +258,9 @@ services:
       SAKER_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
       # Caddy, in the same network namespace, sets X-Forwarded-For to the visitor's address.
       SAKER_TRUST_PROXY_CIDRS: 127.0.0.1/32
-      # Tells the app to ask for an invite code when signing up.
-      SAKER_SIGNUP_INVITE_ONLY: ${SAKER_INVITE_ONLY:-false}
+      # Tells the app to ask for an invite code when signing up (start.sh turns
+      # it off while sign-ups are closed).
+      SAKER_SIGNUP_INVITE_ONLY: ${SAKER_SIGNUP_INVITE_ONLY:-${SAKER_INVITE_ONLY:-false}}
       # The assistant reads and changes a person's own data through these
       # routes, always with that person's own sign-in. Device sync stays off:
       # no account is on its allowlist.
@@ -302,6 +299,10 @@ services:
       # Tells the app this server also serves the website (start.sh sets it).
       SAKER_WEBSITE_ENABLED: ${SAKER_WEBSITE_ENABLED:-false}
       OWM_API_KEY: ${OWM_API_KEY:-}
+      # The verified USDA food list: ./foods.sh loads it and turns this on. FDC_API_KEY
+      # (optional, free from USDA) adds barcode lookups of packaged foods.
+      SAKER_FOOD_CATALOG_ENABLED: ${SAKER_FOOD_CATALOG_ENABLED:-false}
+      FDC_API_KEY: ${FDC_API_KEY:-}
       SAKER_LOG_LEVEL: ${SAKER_LOG_LEVEL:-warn}
 
   # The saker.fit website for this server, built from a copy of the website
@@ -330,6 +331,9 @@ services:
       HOSTNAME: 127.0.0.1
       PORT: "3100"
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      # Where the website signs people in: straight through Caddy, which then
+      # counts each visitor's sign-ins by their own address.
+      SAKER_INTERNAL_ORIGIN: http://127.0.0.1:8000
       SAKER_API_ORIGIN: ${SAKER_ORIGIN}
       SAKER_API_BASE_URI: ${SAKER_ORIGIN}/api/v1
       SAKER_API_INSTANCE_ID: ${SAKER_INSTANCE_ID}
@@ -353,6 +357,7 @@ services:
       SAKER_SITE_ADDRESS: ${SAKER_SITE_ADDRESS}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./emails:/srv/emails:ro
       - caddy-data:/data
       - caddy-config:/config
 

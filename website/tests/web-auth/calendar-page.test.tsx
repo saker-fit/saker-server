@@ -225,11 +225,22 @@ describe("saker calendar page", () => {
     }
   });
 
+  it.each<CalendarView>(["week", "year"])("names what is on a day for screen readers in the %s view", (view) => {
+    searchParams = new URLSearchParams(`view=${view}&date=2026-05-20&selected=2026-05-20`);
+    render(<SakerCalendarPage data={makeCalendarData(view)} />);
+
+    const name = screen.getByLabelText(/^Select 2026-05-20/).getAttribute("aria-label");
+    expect(name).toContain("Select 2026-05-20, today: ");
+    expect(name).toContain("VO2 bike intervals, planned");
+    expect(name).toContain("Easy run actual, done");
+    expect(screen.getByLabelText(/^Select 2026-05-19/)).toHaveAccessibleName(/Missed strength, missed/);
+  });
+
   it("updates the selected day in the URL", () => {
     searchParams = new URLSearchParams("view=week&date=2026-05-20&selected=2026-05-20");
     render(<SakerCalendarPage data={makeCalendarData("week")} />);
 
-    fireEvent.click(screen.getByLabelText("Select 2026-05-21"));
+    fireEvent.click(screen.getByLabelText(/^Select 2026-05-21/));
 
     expect(mocks.replace).toHaveBeenCalledWith(
       "/calendar?view=week&date=2026-05-20&selected=2026-05-21",
@@ -255,7 +266,7 @@ describe("saker calendar page", () => {
       });
 
       const { container } = render(<SakerCalendarPage data={data} />);
-      const selectedDay = screen.getByLabelText("Select 2026-05-20");
+      const selectedDay = screen.getByLabelText(/^Select 2026-05-20/);
 
       expect(within(selectedDay).getAllByText("Easy run actual")).toHaveLength(1);
       expect(within(selectedDay).queryByText("VO2 bike intervals")).not.toBeInTheDocument();
@@ -289,7 +300,7 @@ describe("saker calendar page", () => {
     };
 
     render(<SakerCalendarPage data={data} />);
-    const selectedDay = screen.getByLabelText("Select 2026-05-20");
+    const selectedDay = screen.getByLabelText(/^Select 2026-05-20/);
 
     expect(screen.queryByText("VO2 bike intervals")).not.toBeInTheDocument();
     expect(within(selectedDay).getAllByLabelText("Linked activity")).toHaveLength(1);
@@ -314,7 +325,7 @@ describe("saker calendar page", () => {
     expect(container.querySelector('[title="Skipped mobility - Skipped"]')).toBeInTheDocument();
     expect(container.querySelector('[title="Completed lift - Completed"]')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("Select 2026-05-19"));
+    fireEvent.click(screen.getByLabelText(/^Select 2026-05-19/));
 
     expect(screen.getAllByText("Missed strength").length).toBeGreaterThan(0);
     expect(screen.getByText("Missed")).toBeInTheDocument();
@@ -363,7 +374,7 @@ describe("saker calendar page", () => {
     expect(screen.getByText(/cannot be undone here/)).toBeInTheDocument();
 
     // A completed session offers no changes.
-    fireEvent.click(screen.getByLabelText("Select 2026-05-22"));
+    fireEvent.click(screen.getByLabelText(/^Select 2026-05-22/));
     expect(screen.queryByLabelText("Move to")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
   });

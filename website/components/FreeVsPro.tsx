@@ -8,6 +8,7 @@ import { Check, Sparkles } from 'lucide-react';
 
 const FREE_ITEMS = [
   'Lifting log with history, records and a demo for each exercise',
+  'GPS recording for runs, walks, hikes and rides',
   'Food diary with barcode scanning, custom foods, water and fasting',
   'Planner and the web Builder, with starter plans to send to your phone',
   'Apple Health and Health Connect sync, weight trend and weekly check-ins',
@@ -23,7 +24,7 @@ const PRO_ITEMS = [
   'Ask about your training and food, using your own data',
   'Log a meal by describing it, by voice or with a photo',
   'Plan changes it proposes, which you approve before anything is saved',
-  'More photo storage, plus colour themes, home screen icons, medal frames and rest-timer sounds',
+  'Color themes, home screen icons, medal frames and rest-timer sounds',
 ];
 
 const FreeVsPro: React.FC = () => (

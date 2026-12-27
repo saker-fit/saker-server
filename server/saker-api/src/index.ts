@@ -17,7 +17,10 @@ import { createPostgrestProgressionStore } from './progression.js';
 import { SupabaseAuthVerifier } from './auth.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { createConfiguredSyncStore } from './runtime-store.js';
+import {
+  createConfiguredSyncStore,
+  createSessionCheck,
+} from './runtime-store.js';
 import { DelegatingAuthVerifier } from './delegation.js';
 import { SemanticConnectStore } from './connect-store.js';
 import {
@@ -351,7 +354,7 @@ const app = await buildApp({
   },
   store,
   ...(semantic === undefined
-    ? {}
+    ? { sessionCheck: createSessionCheck(config) }
     : { semanticStore: semantic, connectStore: semantic }),
 });
 app.addHook('onClose', async () => {

@@ -1,19 +1,40 @@
+import { readFileSync } from "node:fs";
+
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import SelfHostPage from "@/app/self-host/page";
 import { getBlogPosts } from "@/blog/blogData";
+import AppBenefits from "@/components/AppBenefits";
 import Ecosystem from "@/components/Ecosystem";
 import FinalCTA from "@/components/FinalCTA";
+import FreeVsPro from "@/components/FreeVsPro";
 import Hero from "@/components/Hero";
+import Showcase from "@/components/Showcase";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.sakerpro.saker_pro";
 const APP_STORE_URL = "https://apps.apple.com/app/id123456789";
+
+vi.mock("server-only", () => ({}));
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
 describe("marketing copy matches what exists", () => {
+  it("tells self-hosters about invites and AI with their own model", () => {
+    const { container } = render(<SelfHostPage />);
+    expect(container.textContent).toContain("./users.sh invite");
+    expect(container.textContent).toContain("a model you run yourself with Ollama");
+  });
+
+  it("describes the 1.1.0 screens and calls the page Targets, as the app does", () => {
+    const { container } = render(<><AppBenefits /><Showcase /></>);
+    expect(screen.getByAltText(/Saker Targets page/)).toBeInTheDocument();
+    expect(container.textContent).toContain("The Targets page makes the TDEE logic visible");
+    expect(container.innerHTML).not.toContain("strategy view");
+  });
+
   it("says the app is in early access while no store listing is configured", () => {
     vi.stubEnv("NEXT_PUBLIC_SAKER_APP_STORE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SAKER_PLAY_STORE_URL", "");
@@ -58,6 +79,17 @@ describe("marketing copy matches what exists", () => {
   });
 });
 
+describe("app 1.1.0", () => {
+  it("mentions GPS recording and gives no fasting training advice", () => {
+    render(<><Hero /><FreeVsPro /></>);
+    expect(screen.getByText(/Record with GPS/)).toBeInTheDocument();
+    expect(screen.getByText(/GPS recording for runs/)).toBeInTheDocument();
+    const plans = JSON.stringify(getBlogPosts().find((post) => post.slug === "ai-built-training-plans"));
+    expect(plans).not.toMatch(/72-hour fast/);
+    expect(plans).toContain("This is not medical advice.");
+  });
+});
+
 describe("first screen", () => {
   it("says what Saker does, that it is free, and what to do next", () => {
     vi.stubEnv("NEXT_PUBLIC_SAKER_APP_STORE_URL", "");
@@ -80,5 +112,11 @@ describe("free and pro section", () => {
     expect(screen.getByText("Tracking is free. AI is optional.")).toBeInTheDocument();
     expect(screen.getByText("Built-in AI with nothing to set up")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\$\d/);
+  });
+
+  it("does not sell photo storage: every account has the same amount", () => {
+    for (const file of ["components/FreeVsPro.tsx", "app/pro/page.tsx", "lib/help/articles.ts", "site-pages/TermsOfService.tsx"]) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/(more|larger|extra)\s+photo\s+storage/i);
+    }
   });
 });

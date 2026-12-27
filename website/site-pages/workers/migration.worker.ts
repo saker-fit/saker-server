@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { mergeResults, parseFile } from "../csvParsers";
+import { columnKey } from "../../lib/imports/csv";
 import { MAX_IMPORT_ROWS, MAX_IMPORT_CELLS, MAX_EXPANDED_WORKBOOK_BYTES, validateExpandedWorkbook } from "../../lib/imports/workbook-limits";
 import { findZipEntry, listZipEntries, readZipEntry } from "../../lib/imports/zip-entries";
 
@@ -31,6 +32,20 @@ async function parseZip(name: string, buffer: ArrayBuffer) {
   return mergeResults(name, results);
 }
 
+/** MacroFactor's workbook has a sheet per kind of data; the food log can be any of them, and day totals stand in for it. */
+function foodLogSheet(workbook: XLSX.WorkBook): string | undefined {
+  const headers = workbook.SheetNames.map((name) => {
+    const sheet = workbook.Sheets[name];
+    if (!sheet?.["!ref"]) return { name, columns: [] };
+    const { s, e } = XLSX.utils.decode_range(sheet["!ref"]);
+    const [first = []] = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range: { s, e: { r: s.r, c: e.c } } });
+    return { name, columns: first.map((cell) => columnKey(String(cell ?? ""))) };
+  });
+  const withCalories = headers.filter(({ columns }) => columns.includes("date") && columns.some((column) => /^(calories|kcal|energy)/.test(column)));
+  return (withCalories.find(({ columns }) => columns.includes("food name") || columns.includes("food")) ??
+    withCalories.find(({ columns }) => columns.some((column) => column.startsWith("protein"))))?.name;
+}
+
 self.onmessage = async (event: MessageEvent<{ name: string; buffer: ArrayBuffer }>) => {
   try {
     const { name, buffer } = event.data;
@@ -41,9 +56,9 @@ self.onmessage = async (event: MessageEvent<{ name: string; buffer: ArrayBuffer 
     let text: string;
     if (/\.xlsx$/i.test(name)) {
       await validateExpandedWorkbook(buffer);
-      const workbook = XLSX.read(buffer, { type: "array", sheets: 0, sheetRows: MAX_IMPORT_ROWS + 1,
-        cellFormula: false, cellStyles: false, cellHTML: false, bookVBA: false });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const workbook = XLSX.read(buffer, { type: "array", sheetRows: MAX_IMPORT_ROWS + 1,
+        cellFormula: false, cellStyles: false, cellHTML: false, bookVBA: false, dateNF: "yyyy-mm-dd" });
+      const sheet = workbook.Sheets[foodLogSheet(workbook) ?? workbook.SheetNames[0]];
       if (!sheet?.["!ref"]) throw new Error("The workbook has no data.");
       const range = XLSX.utils.decode_range(sheet["!fullref"] ?? sheet["!ref"]);
       const rows = range.e.r - range.s.r + 1;

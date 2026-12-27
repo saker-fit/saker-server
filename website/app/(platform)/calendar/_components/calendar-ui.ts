@@ -2,7 +2,9 @@ import {
   addDaysToDateString,
   diffDateStringsInDays,
 } from "@/lib/plans/planDates";
+import type { CalendarDayBucket } from "@/app/(platform)/calendar/_components/types";
 import type {
+  CalendarDay,
   CalendarItemStatus,
   CalendarPlannedItem,
   CalendarRecoveryItem,
@@ -98,4 +100,17 @@ export function formatCalendarDisplayState(state: CalendarDisplayState) {
   if (state === "skipped") return "Skipped";
   if (state === "missed") return "Missed";
   return "Planned";
+}
+
+/** What a screen reader says for a day button: the date, then everything the cell shows as text or icons. */
+export function formatCalendarDayLabel(day: Pick<CalendarDay, "date" | "isToday">, bucket: CalendarDayBucket, today: string) {
+  const weight = bucket.weightLogs[bucket.weightLogs.length - 1];
+  const parts = [
+    ...[...bucket.plannedItems, ...bucket.recoveryItems].map(
+      (item) => `${item.title}, ${formatCalendarDisplayState(getCalendarDisplayState(item, today)).toLowerCase()}`,
+    ),
+    ...bucket.activityItems.map((activity) => `${activity.title}, done${activity.linkedToPlan ? " as planned" : ""}`),
+    ...(weight ? [`Weight ${weight.displayLabel}`] : []),
+  ];
+  return `Select ${day.date}${day.isToday ? ", today" : ""}: ${parts.join("; ") || "Rest day"}`;
 }

@@ -52,6 +52,7 @@ describe("activity model", () => {
     expect(classifySport("Bike intervals")).toBe("bike");
     expect(classifySport("hiking")).toBe("walk");
     expect(classifySport("yoga")).toBe("mobility");
+    expect(classifySport("strength_training", "Leg day")).toBe("strength");
     expect(classifySport("sauna")).toBe("other");
     // A workout logged set by set is strength whatever it is called.
     expect(activitySport(activity("logged-workout:1", { title: "Morning run prep", activityType: "strength" }))).toBe("strength");

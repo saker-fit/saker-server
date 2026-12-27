@@ -9,7 +9,7 @@
 // as the Saker API's restricted database role, and other servers through
 // their Saker API with one token per follow. No federation function can be
 // run by an anonymous caller of the Data API.
-import { lookup as dnsLookup } from 'node:dns/promises';
+import { lookup as dnsLookup, Resolver } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
@@ -243,6 +243,35 @@ export type JsonTransport = (
   },
 ) => Promise<JsonExchange>;
 
+const resolutionTimeoutMilliseconds = 5_000;
+
+/**
+ * Every address of another server's name, IPv4 first. Asks the name servers directly:
+ * the system lookup holds one of the process's few worker threads until the other side
+ * answers, and everything else here needs those threads too.
+ */
+export async function resolveServerName(
+  host: string,
+  nameServers?: readonly string[],
+): Promise<string[]> {
+  const resolver = new Resolver({ timeout: 2_000, tries: 2 });
+  if (nameServers !== undefined) resolver.setServers(nameServers);
+  const deadline = setTimeout(() => {
+    resolver.cancel();
+  }, resolutionTimeoutMilliseconds);
+  try {
+    const answers = await Promise.allSettled([
+      resolver.resolve4(host),
+      resolver.resolve6(host),
+    ]);
+    return answers.flatMap((answer) =>
+      answer.status === 'fulfilled' ? answer.value : [],
+    );
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 /**
  * The transport for other servers. The name is resolved once, every address
  * must be a public one, and the connection goes to exactly the address that
@@ -260,17 +289,12 @@ export function createGuardedTransport(allowPrivate: boolean): JsonTransport {
     const host = url.hostname;
     let addresses: string[];
     if (isIP(host) !== 0) addresses = [host];
-    else
-      addresses = (
-        await Promise.race([
-          dnsLookup(host, { all: true }),
-          new Promise<never>((_resolve, reject) => {
-            setTimeout(() => {
-              reject(new Error('resolution_timeout'));
-            }, 5_000).unref();
-          }),
-        ])
-      ).map((entry) => entry.address);
+    // Test servers may be named only on this machine (localhost, a hosts file).
+    else if (allowPrivate)
+      addresses = (await dnsLookup(host, { all: true })).map(
+        (entry) => entry.address,
+      );
+    else addresses = await resolveServerName(host);
     if (addresses.length === 0) throw new Error('resolution_failed');
     if (!allowPrivate && !addresses.every(isPublicAddress))
       throw new Error('address_refused');

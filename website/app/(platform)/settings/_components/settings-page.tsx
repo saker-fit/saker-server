@@ -631,7 +631,7 @@ export default function SakerSettingsPage({
         </header>
 
         <Section id="account" title="Account" description="Email, password recovery, and account status.">
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+          <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
             <div className="space-y-4">
               <form
                 action={emailAction}
@@ -731,8 +731,9 @@ export default function SakerSettingsPage({
                   <input
                     type="file"
                     name="avatar"
+                    aria-label="Choose a new avatar picture"
                     accept="image/png,image/jpeg,image/webp"
-                    className={`min-h-10 flex-1 rounded-md border border-white/10 bg-black/20 px-3 py-2 text-sm text-zinc-300 file:mr-3 file:rounded-md file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white ${focusRing}`}
+                    className={`min-h-10 min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-3 py-2 text-sm text-zinc-300 file:mr-3 file:rounded-md file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white ${focusRing}`}
                   />
                   <SubmitButton idleLabel="Upload" pendingLabel="Uploading..." />
                 </form>

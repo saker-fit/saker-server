@@ -1,4 +1,4 @@
-import { columnKey } from '../lib/imports/csv.ts';
+import { columnKey, normalizeRecord, parseDay, parseNumber } from '../lib/imports/csv.ts';
 import { isFitNotes, parseFitNotes } from '../lib/imports/fitnotes.ts';
 import {
     isCronometerBiometrics,
@@ -46,6 +46,9 @@ function parseCSVRows(raw: string): string[][] {
     let cur = '';
     let inQuotes = false;
     let cellCount = 0;
+    // Strong writes semicolons where a comma is the decimal mark.
+    const header = (raw.split(/\r?\n/, 1)[0] ?? '').replace(/"[^"]*"/g, '');
+    const separator = header.split(';').length > header.split(',').length ? ';' : ',';
 
     const pushField = () => {
         if (++cellCount > 2_000_000 || cur.length > 65536) throw new Error('CSV exceeds safe cell limits. Split the export into smaller files.');
@@ -77,7 +80,7 @@ function parseCSVRows(raw: string): string[][] {
             continue;
         }
 
-        if (ch === ',' && !inQuotes) {
+        if (ch === separator && !inQuotes) {
             pushField();
             continue;
         }
@@ -181,7 +184,8 @@ export interface WorkoutExerciseRow {
     exercise_notes: string;
     exercise_order: number;
     set_order: number;
-    set_type: string;           // 'warmup' | 'normal' | 'failure' | 'dropset' etc.
+    /** Saker's own label: W (warm-up), D (drop set), F (failure) or normal. */
+    set_type: string;
     weight_kg: number | null;
     entered_weight: number | null;
     entered_unit: 'kg' | 'lb';
@@ -199,6 +203,8 @@ export interface ParsedWorkouts {
     exercises: WorkoutExerciseRow[];
     warnings?: string[];
 }
+
+const HEVY_SET_TYPES: Record<string, string> = { warmup: 'W', dropset: 'D', failure: 'F' };
 
 const HEVY_REQUIRED_HEADERS = [
     'title',
@@ -396,7 +402,7 @@ export function parseHevy(raw: string): ParsedWorkouts {
             exercise_notes: safeStr(r['exercise_notes'], 1000),
             exercise_order: workoutExerciseOrder.get(wKey) ?? 0,
             set_order: safeNum(r['set_order'] || r['set_index']) ?? 0,
-            set_type: safeStr(r['set_type'], 50, 'normal'),
+            set_type: HEVY_SET_TYPES[r['set_type']?.toLowerCase() ?? ''] ?? 'normal',
             weight_kg: weightKg,
             entered_weight: enteredWeight,
             entered_unit: enteredUnit,
@@ -438,59 +444,120 @@ export function parseHevy(raw: string): ParsedWorkouts {
 
 // ─── Strong Parser ───────────────────────────────────────────────
 
-export function parseStrong(raw: string): ParsedWorkouts {
-    const rows = csvToObjects(raw);
+/** Seconds from "1h 5m", "58m", "01:02:00" or "3900". */
+function parseStrongDuration(value: string | undefined): number {
+    const raw = value?.trim().toLowerCase() ?? '';
+    const parts = /^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s(?:ec)?)?$/.exec(raw);
+    if (raw && parts) return Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0);
+    const clock = /^(\d+):(\d{2}):(\d{2})$/.exec(raw);
+    if (clock) return Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
+    return Math.max(0, parseNumber(raw) ?? 0);
+}
+
+/**
+ * Strong's CSV. Three layouts are in use: semicolons with the unit in the
+ * header ("Weight (kg)"), a "Weight Unit" column, and no unit at all.
+ */
+export function parseStrong(raw: string): ParsedWorkouts & { needsWeightUnit: boolean } {
+    const rows = csvToObjects(raw).map(normalizeRecord);
+    const columns = Object.keys(rows[0] ?? {});
+    const starting = (name: string) => columns.find((column) => column === name || column.startsWith(`${name} (`)) ?? name;
+    const weightColumn = starting('weight');
+    const distanceColumn = starting('distance');
+    const unitIn = (text: string | undefined): 'kg' | 'lb' | null => {
+        const lower = text?.toLowerCase() ?? '';
+        return lower.includes('lb') ? 'lb' : lower.includes('kg') ? 'kg' : null;
+    };
+    const headerUnit = unitIn(weightColumn);
+    const headerDistance = /\((.+)\)/.exec(distanceColumn)?.[1];
+    // Strong never groups thousands, so a lone comma is the decimal mark: "61,235" is 61.235.
+    const amount = (value: string | undefined) => parseNumber(value?.includes('.') ? value : value?.replace(',', '.'));
+    const positive = (value: string | undefined) => {
+        const number = amount(value);
+        return number !== null && number > 0 ? number : null;
+    };
+
     const workoutMap = new Map<string, WorkoutRow>();
+    const lastExercise = new Map<string, { name: string; order: number; sets: number }>();
     const exercises: WorkoutExerciseRow[] = [];
+    const warnings: string[] = [];
+    let needsWeightUnit = false;
+    let unreadable = 0;
+    let measured = 0;
 
     for (const r of rows) {
-        const wKey = `${r['Workout Name'] || 'Workout'}::${r['Date'] || ''}`;
-        const dateStr = r['Date'] || '';
-
+        const order = r['set order']?.trim().toLowerCase() ?? '';
+        if (order === 'rest timer' || order === 'note') continue;
+        const day = parseDay(r['date']);
+        const start = new Date((r['date'] ?? '').trim().replace(' ', 'T'));
+        const name = safeStr(r['exercise name'], 200);
+        if (!day || isNaN(start.getTime()) || !name) {
+            unreadable += 1;
+            continue;
+        }
+        const wKey = `${r['workout name'] || 'Workout'}::${r['date']}`;
         if (!workoutMap.has(wKey)) {
-            let startISO: string | null = null;
-            let dateOnly = '';
-            if (dateStr) {
-                const d = new Date(dateStr);
-                if (!isNaN(d.getTime())) {
-                    startISO = d.toISOString();
-                    dateOnly = startISO.split('T')[0];
-                }
-            }
+            const seconds = parseStrongDuration(r['duration (sec)'] || r['duration'] || r['workout duration']);
             workoutMap.set(wKey, {
                 _workout_key: wKey,
-                workout_name: safeStr(r['Workout Name'], 200, 'Workout'),
-                workout_date: dateOnly,
-                start_time: startISO,
+                workout_name: safeStr(r['workout name'], 200, 'Workout'),
+                workout_date: day,
+                start_time: start.toISOString(),
                 end_time: null,
-                duration_min: r['Duration'] ? Math.round((safeNum(r['Duration']) ?? 0) / 60) : 0,
-                notes: safeStr(r['Notes'] || r['Workout Notes'], 2000),
+                duration_min: seconds > 86_400 ? 0 : Math.round(seconds / 60),
+                notes: '',
             });
         }
+        // The note can stand on any row of the workout.
+        workoutMap.get(wKey)!.notes ||= safeStr(r['workout notes'], 2000);
+        let current = lastExercise.get(wKey);
+        if (current?.name !== name) {
+            current = { name, order: (current?.order ?? -1) + 1, sets: 0 };
+            lastExercise.set(wKey, current);
+        }
 
+        const weight = amount(r[weightColumn]);
+        const unit = unitIn(r['weight unit']) ?? headerUnit;
+        if (weight && !unit) needsWeightUnit = true;
+        const distance = positive(r[distanceColumn]);
+        const distanceUnit = (r['distance unit'] || headerDistance || 'km').toLowerCase();
+        const miles = distanceUnit.startsWith('mi');
+        const km = distance === null ? null
+            : miles ? distance * 1.609344
+                : distanceUnit === 'm' || distanceUnit.startsWith('met') ? distance / 1000 : distance;
+        const seconds = positive(r['seconds']);
+        if (km !== null || seconds !== null) measured += 1;
         exercises.push({
             _workout_key: wKey,
-            exercise_name: safeStr(r['Exercise Name'], 200, 'Unknown'),
-            exercise_notes: safeStr(r['Exercise Notes'], 1000),
-            exercise_order: safeNum(r['Exercise Order']) ?? 0,
-            set_order: safeNum(r['Set Order']) ?? 0,
-            set_type: safeStr(r['Set Type'], 50, 'normal'),
-            weight_kg: safeNum(r['Weight']),
-            entered_weight: safeNum(r['Weight']),
-            entered_unit: 'kg',
-            reps: safeNum(r['Reps']),
-            distance_km: safeNum(r['Distance']),
-            distance_value: safeNum(r['Distance']),
-            distance_unit: safeNum(r['Distance']) != null ? 'km' : null,
-            duration_seconds: safeNum(r['Seconds'] || r['Duration']),
-            rpe: safeNum(r['RPE']),
-            notes: safeStr(r['Notes'], 1000),
+            exercise_name: name,
+            exercise_notes: '',
+            exercise_order: current.order,
+            set_order: current.sets++,
+            set_type: /^[wdf]$/.test(order) ? order.toUpperCase() : 'normal',
+            weight_kg: weight === null ? null : unit === 'lb' ? Number((weight * 0.45359237).toFixed(3)) : weight,
+            entered_weight: weight,
+            entered_unit: unit ?? 'kg',
+            reps: positive(r['reps']),
+            distance_km: km === null ? null : Number(km.toFixed(4)),
+            distance_value: km === null ? null : miles ? distance : Number(km.toFixed(4)),
+            distance_unit: km === null ? null : miles ? 'mi' : 'km',
+            duration_seconds: seconds,
+            rpe: positive(r['rpe']),
+            notes: safeStr(r['notes'], 1000),
         });
+    }
+    if (unreadable) {
+        warnings.push(`${unreadable} row${unreadable === 1 ? ' has' : 's have'} no exercise or readable date and will be left out.`);
+    }
+    if (measured) {
+        warnings.push(`${measured} set${measured === 1 ? "'s time or distance is" : "s' time or distance are"} kept in the set's notes.`);
     }
 
     return {
         workouts: Array.from(workoutMap.values()),
         exercises,
+        warnings,
+        needsWeightUnit,
     };
 }
 
@@ -507,18 +574,33 @@ export interface FoodLogRow {
     serving_size: string;
 }
 
+/** Excel may hand over a date as its day number. */
+function macroFactorDay(value: string | undefined): string {
+    const serial = parseNumber(value);
+    if (serial !== null && serial >= 61 && serial <= 200_000) {
+        return new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86_400_000).toISOString().slice(0, 10);
+    }
+    return parseDay(value) ?? '';
+}
+
 export function parseMacroFactor(raw: string): FoodLogRow[] {
-    const rows = csvToObjects(raw);
-    return rows.map((r) => ({
-        log_date: r['Date'] ? new Date(r['Date']).toISOString().split('T')[0] : '',
-        meal_name: safeStr(r['Meal'] || r['Meal Type'] || r['meal_name'], 200, 'Meal'),
-        food_name: safeStr(r['Food Name'] || r['Food'] || r['food_name'] || r['Description'], 200, 'Unknown Food'),
-        calories: safeNum(r['Calories'] || r['kcal'] || r['Energy (kcal)']) ?? 0,
-        protein_g: safeNum(r['Protein'] || r['Protein (g)'] || r['protein_g']) ?? 0,
-        carbs_g: safeNum(r['Carbs'] || r['Carbohydrates'] || r['Carbohydrates (g)'] || r['carbs_g']) ?? 0,
-        fat_g: safeNum(r['Fat'] || r['Fat (g)'] || r['fat_g']) ?? 0,
-        serving_size: safeStr(r['Serving Size'] || r['Amount'] || r['Quantity'], 200),
+    const rows = csvToObjects(raw).map(normalizeRecord);
+    const columns = new Set(Object.keys(rows[0] ?? {}));
+    // Without the food log, the file has one total for each day.
+    const totals = !['food name', 'food', 'food_name', 'description'].some((name) => columns.has(name));
+    const parsed = rows.map((r) => ({
+        log_date: macroFactorDay(r['date']),
+        meal_name: safeStr(r['meal'] || r['meal type'] || r['meal_name'], 200, 'Meal'),
+        food_name: totals
+            ? 'Day total from MacroFactor'
+            : safeStr(r['food name'] || r['food'] || r['food_name'] || r['description'], 200, 'Unknown Food'),
+        calories: parseNumber(r['calories (kcal)'] || r['calories'] || r['kcal'] || r['energy (kcal)']) ?? 0,
+        protein_g: parseNumber(r['protein (g)'] || r['protein'] || r['protein_g']) ?? 0,
+        carbs_g: parseNumber(r['carbs (g)'] || r['carbs'] || r['carbohydrates (g)'] || r['carbohydrates'] || r['carbs_g']) ?? 0,
+        fat_g: parseNumber(r['fat (g)'] || r['fat'] || r['fat_g']) ?? 0,
+        serving_size: `${r['serving qty'] || r['quantity'] || ''} ${r['serving size'] || r['amount'] || ''}`.trim().slice(0, 200),
     }));
+    return totals ? parsed.filter((row) => row.calories > 0) : parsed;
 }
 
 // ─── Unified parse entry-point ───────────────────────────────────
@@ -591,13 +673,10 @@ export function parseFile(fileName: string, raw: string): ParseResult {
                 };
             }
             case 'strong': {
-                const data = parseStrong(raw);
+                const { needsWeightUnit, ...data } = parseStrong(raw);
                 return {
-                    source,
-                    fileName,
-                    rowCount: data.exercises.length,
-                    workouts: data,
-                    warnings: data.warnings,
+                    source, fileName, rowCount: data.exercises.length, workouts: data, needsWeightUnit, warnings: data.warnings,
+                    ...(data.exercises.length ? {} : { error: 'This Strong file has no sets to import.' }),
                 };
             }
             case 'macrofactor': {

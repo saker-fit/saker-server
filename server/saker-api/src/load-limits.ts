@@ -50,42 +50,73 @@ export class HourlyShare {
   }
 }
 
+function tooManyRequests(retryAfterSeconds: number): ApiError {
+  return new ApiError(
+    429,
+    'rate_limited',
+    'retryable_transport',
+    'Too many requests. Try again later.',
+    { retryAfterSeconds },
+  );
+}
+
 /**
- * Bounds the work done for ids the server has not seen work before. A caller can make up a new
- * id for every request, so a limit per id does not hold them; ids that worked are never held.
+ * Bounds the paid work done for ids nobody here has. A caller can make up a new id for every
+ * request, so a limit per id does not hold them. Ask CallerLookups first: ids that belong to
+ * someone must never be counted here.
  */
 export class UnknownCallerLimit {
-  readonly #known = new Set<string>();
   readonly #budget: HourlyBudget;
   public constructor(
     hourlyLimit: number,
     now: () => number = () => Date.now(),
-    private readonly maximumKnown = 20_000,
   ) {
     this.#budget = new HourlyBudget(hourlyLimit, now);
   }
-  /** Throws 429 when the id is unknown and too many unknown ids were tried this hour. */
-  public check(id: string): void {
-    if (this.#known.has(UnknownCallerLimit.#hash(id)) || this.#budget.tryTake())
-      return;
-    throw new ApiError(
-      429,
-      'rate_limited',
-      'retryable_transport',
-      'Too many requests. Try again later.',
-      { retryAfterSeconds: this.#budget.retryAfterSeconds() },
-    );
+  /** Throws 429 when too many unknown ids were tried this hour. */
+  public check(): void {
+    if (!this.#budget.tryTake())
+      throw tooManyRequests(this.#budget.retryAfterSeconds());
   }
-  /** The id belongs to someone. */
-  public learn(id: string): void {
-    if (this.#known.size >= this.maximumKnown) {
-      const oldest = this.#known.values().next().value;
-      if (oldest !== undefined) this.#known.delete(oldest);
+}
+
+/**
+ * Looks up ids that callers can make up, without letting made-up ones shut out real ones:
+ * an id that worked goes straight through, all others are looked up one at a time, so a
+ * flood of made-up ids holds at most one database connection.
+ */
+export class CallerLookups {
+  readonly #known = new Set<string>();
+  readonly #others: ByteGate;
+  public constructor(
+    waitMilliseconds = 3000,
+    maximumWaiting = 200,
+    private readonly maximumKnown = 20_000,
+  ) {
+    this.#others = new ByteGate(1, 1, waitMilliseconds, maximumWaiting);
+  }
+  /** What `find` says about the id; null means it is no one's. Throws 429 when too busy. */
+  public async find<T>(
+    id: string,
+    find: () => Promise<T | null>,
+  ): Promise<T | null> {
+    const key = createHash('sha256').update(id).digest('base64');
+    if (this.#known.has(key)) return find();
+    const leave = await this.#others.enter(0);
+    if (leave === null) throw tooManyRequests(5);
+    try {
+      const found = await find();
+      if (found !== null) {
+        if (this.#known.size >= this.maximumKnown) {
+          const oldest = this.#known.values().next().value;
+          if (oldest !== undefined) this.#known.delete(oldest);
+        }
+        this.#known.add(key);
+      }
+      return found;
+    } finally {
+      leave();
     }
-    this.#known.add(UnknownCallerLimit.#hash(id));
-  }
-  static #hash(id: string): string {
-    return createHash('sha256').update(id).digest('base64');
   }
 }
 

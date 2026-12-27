@@ -8,7 +8,6 @@ import {
   SakerClient,
   SakerApiError,
   SakerClientError,
-  assistantChangeCommands,
   assistantToolInputSchema,
   assistantToolSpec,
   assistantToolsFor,
@@ -33,6 +32,7 @@ import {
 import { previewInput } from "./plan-inputs.ts";
 import { LIMITS } from "./limits.ts";
 import { dataToolDescription, withDataNotInstructions } from "../assistant/data-not-instructions.ts";
+import { changeCommands, sharedDataDescription } from "../assistant/shared-data.ts";
 import {
   ChangeConflict,
   changeDomains,
@@ -52,7 +52,7 @@ export { DATA_NOT_INSTRUCTIONS, READ_RESULT_IS_DATA } from "../assistant/data-no
 export const MCP_INSTRUCTIONS = withDataNotInstructions(assistantToolSpec.instructions);
 /** The advertised description: read tools say their result is data. */
 export function mcpToolDescription(tool: AssistantTool): string {
-  return dataToolDescription(tool);
+  return dataToolDescription(sharedDataDescription(tool));
 }
 export type ToolName = AssistantToolName;
 export const TOOL_SCOPES = Object.fromEntries(
@@ -81,9 +81,10 @@ export function requiredScopes(name: ToolName, args: unknown): readonly SakerSco
   if (!Array.isArray(changes)) return [];
   return changesetScopes(
     changes
-      .map((change) => (change as { domain?: unknown } | null)?.domain)
-      .filter((domain): domain is AssistantChangeDomain => typeof domain === "string" && (changeDomains as readonly string[]).includes(domain))
-      .map((domain) => ({ domain })),
+      .filter((change): change is { domain: AssistantChangeDomain; payload?: unknown } => {
+        const domain = (change as { domain?: unknown } | null)?.domain;
+        return typeof domain === "string" && (changeDomains as readonly string[]).includes(domain);
+      }),
   );
 }
 
@@ -303,7 +304,15 @@ export function createToolServer(options: {
         ),
       };
     },
-    get_training_context: async () => contractRead("context", "context_read_v1") as Promise<Args>,
+    get_training_context: async () => {
+      const context = (await contractRead("context", "context_read_v1")) as Args;
+      // The Saker API does this for the connection; this token can hold less, and an older server does not.
+      return {
+        ...context,
+        weight_goal: held(["weight:read"]) ? context.weight_goal : null,
+        nutrition_targets: held(["nutrition:read"]) ? context.nutrition_targets : null,
+      };
+    },
     get_today_summary: async ({ timezone }) => {
       const bounds = todayWindow(timezone as string, options.now?.());
       const query = { from: bounds.from, to: bounds.to, limit: 10 };
@@ -384,11 +393,11 @@ export function createToolServer(options: {
     // Answered from the contract: the commands and payload schemas for one held domain.
     describe_change_commands: async ({ domain }) => {
       requireScopes(caller, domainScopes(domain as AssistantChangeDomain));
-      return assistantChangeCommands(domain as AssistantChangeDomain);
+      return changeCommands(domain as AssistantChangeDomain);
     },
     propose_changes: async (args) => {
       if (!options.savePreview) throw new AccessDenied(403);
-      const changes = args.changes as { domain: AssistantChangeDomain; command: string }[];
+      const changes = args.changes as { domain: AssistantChangeDomain; command: string; payload?: unknown }[];
       requireScopes(caller, changesetScopes(changes));
       for (const change of changes) {
         const commands = assistantToolSpec.changeDomains[change.domain].commands as readonly unknown[];

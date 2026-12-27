@@ -126,7 +126,7 @@ describe("privacy policy matches the Android launch build", () => {
   it("says photos are private, with no viewable-by-link exception", () => {
     const { container } = render(<PrivacyPolicy />);
     const page = text(container);
-    expect(page).toContain("Last Updated: December 23, 2026");
+    expect(page).toContain("Last Updated: December 27, 2026");
     expect(page).toContain("safety and moderation records, for 365 days and then deleted");
     expect(page).toContain(
       "Profile photos are shown only to people allowed to see your profile. Post photos are shown only to people allowed to see the post.",

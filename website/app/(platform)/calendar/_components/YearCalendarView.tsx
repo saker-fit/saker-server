@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Scale } from "luci
 
 import type { CalendarDay } from "@/lib/app-calendar/types";
 import {
+  formatCalendarDayLabel,
   getCalendarDisplayState,
   weekdayLabels,
 } from "@/app/(platform)/calendar/_components/calendar-ui";
@@ -86,7 +87,7 @@ export default function YearCalendarView({
                 <button
                   key={day.date}
                   type="button"
-                  aria-label={`Select ${day.date}`}
+                  aria-label={formatCalendarDayLabel(day, bucket, today)}
                   aria-pressed={day.isSelected}
                   onClick={() => onSelectDate(day.date)}
                   className={[

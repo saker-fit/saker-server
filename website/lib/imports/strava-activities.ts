@@ -113,25 +113,24 @@ export function parseStravaDate(value: string): string | null {
   return null;
 }
 
+/** The names the app and the database use for these activities. */
 const TYPE_MAP: Record<string, string> = {
-  run: "run",
-  trailrun: "run",
-  virtualrun: "run",
-  ride: "bike",
-  virtualride: "bike",
-  gravelride: "bike",
-  mountainbikeride: "bike",
-  ebikeride: "bike",
-  emountainbikeride: "bike",
-  velomobile: "bike",
-  handcycle: "bike",
-  swim: "swim",
-  walk: "walk",
-  hike: "hike",
-  weighttraining: "strength",
-  crossfit: "strength",
-  yoga: "mobility",
-  pilates: "mobility",
+  run: "running",
+  trailrun: "running",
+  virtualrun: "running",
+  ride: "cycling",
+  virtualride: "cycling",
+  gravelride: "cycling",
+  mountainbikeride: "cycling",
+  ebikeride: "cycling",
+  emountainbikeride: "cycling",
+  velomobile: "cycling",
+  handcycle: "cycling",
+  swim: "swimming",
+  walk: "walking",
+  hike: "hiking",
+  weighttraining: "strength_training",
+  crossfit: "strength_training",
 };
 
 /** Strava activity type ("Trail Run", "WeightTraining") to Saker's type. */

@@ -1,5 +1,4 @@
 import {
-  assistantChangeCommands,
   assistantToolInputSchema,
   assistantToolSpec,
   assistantToolsFor,
@@ -7,13 +6,16 @@ import {
   type AssistantTool,
 } from "@saker/api-client";
 import { dataToolDescription, withDataNotInstructions } from "./data-not-instructions.ts";
+import { changeCommands, sharedDataDescription } from "./shared-data.ts";
 
 /**
  * The website chat's view of the shared tool contract. Everything here is
  * derived from `assistantToolsFor("chat")`, so the model can never be offered
  * an apply tool: only the athlete's tap on an approval card applies changes.
  */
-export type ChatTool = Extract<AssistantTool, { kind: "read" | "preview" }>;
+type ReadOrPreviewTool = Extract<AssistantTool, { kind: "read" | "preview" }>;
+/** Tools on the "app" surface read through the phone app, so the website can't run them. */
+export type ChatTool = Exclude<ReadOrPreviewTool, { surfaces: readonly ["app"] }>;
 export type ChatToolName = ChatTool["name"];
 
 export const CHAT_TOOLS = assistantToolsFor("chat").filter(
@@ -27,7 +29,7 @@ export const CHAT_TOOL_NAMES = CHAT_TOOLS.map((tool) => tool.name) as [
 export const ASSISTANT_INSTRUCTIONS = withDataNotInstructions(assistantToolSpec.instructions);
 /** The description offered to the model: read tools say their result is data. */
 export function chatToolDescription(tool: ChatTool): string {
-  return dataToolDescription(tool);
+  return dataToolDescription(sharedDataDescription(tool));
 }
 
 export function isChatToolName(value: unknown): value is ChatToolName {
@@ -52,7 +54,7 @@ export const CONSENT_DOMAINS: readonly {
   {
     id: "profile",
     label: "Profile and goals",
-    description: "Account ID, permissions, units, time zone, weight goal, nutrition targets and training preferences.",
+    description: "Account ID, permissions, units, time zone, active program and training preferences.",
   },
   {
     id: "training",
@@ -62,12 +64,12 @@ export const CONSENT_DOMAINS: readonly {
   {
     id: "nutrition",
     label: "Nutrition",
-    description: "Food log entries, nutrition totals, water and fasting.",
+    description: "Food log entries, nutrition totals and targets, water and fasting.",
   },
   {
     id: "body",
     label: "Body weight",
-    description: "Weight history.",
+    description: "Weight history and weight goal.",
   },
   {
     id: "recovery",
@@ -147,7 +149,29 @@ export function describeChangeCommands(
       isError: true,
       content: "The athlete has not shared " + domain + " data with this assistant. Do not propose changes to it.",
     };
-  return { isError: false, content: JSON.stringify(assistantChangeCommands(domain as AssistantChangeDomain)) };
+  return { isError: false, content: JSON.stringify(changeCommands(domain as AssistantChangeDomain)) };
+}
+
+/**
+ * A read result as the model may see it. The training context also holds the weight goal and the
+ * nutrition targets, which belong to categories of their own; `not_shared` names what was left out,
+ * so the model does not take it for a goal that is not set.
+ */
+export function sharedToolResult(
+  name: ChatToolName,
+  result: Record<string, unknown>,
+  enabled: ReadonlySet<ConsentDomain>,
+): Record<string, unknown> {
+  if (name !== "get_training_context") return result;
+  const withheld = [
+    ...(enabled.has("body") ? [] : ["weight_goal"]),
+    ...(enabled.has("nutrition") ? [] : ["nutrition_targets"]),
+  ];
+  if (!withheld.length) return result;
+  return {
+    ...Object.fromEntries(Object.entries(result).filter(([key]) => !withheld.includes(key))),
+    not_shared: withheld,
+  };
 }
 
 /** Rejects a changeset that touches a category the athlete switched off. */
@@ -162,6 +186,9 @@ export function changesetConsentError(
     const consent = CHANGE_DOMAIN_CONSENT[domain as AssistantChangeDomain];
     if (consent && !enabled.has(consent))
       return "The athlete has not shared " + domain + " data with this assistant. Do not propose changes to it.";
+    const targets = (change as { payload?: { nutrition_targets?: unknown } | null } | null)?.payload?.nutrition_targets;
+    if (targets !== undefined && targets !== null && !enabled.has("nutrition"))
+      return "The athlete has not shared nutrition data with this assistant. Propose this again without nutrition_targets, and tell them the plan sets no calorie or macro targets.";
   }
   return null;
 }

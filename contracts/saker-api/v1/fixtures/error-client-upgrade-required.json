@@ -1,0 +1,9 @@
+{
+  "error": {
+    "failure_kind": "client_upgrade_required",
+    "code": "client_upgrade_required",
+    "message": "This client version is no longer supported.",
+    "request_id": "0198b7f6-4d2a-7a8b-8c9d-001122334422",
+    "minimum_client_version": 2
+  }
+}

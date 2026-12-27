@@ -73,11 +73,17 @@ function validFor(provider: ProviderId, key: string, model: string) {
   return validKey(key) && validModel(model);
 }
 
+/** OpenAI models this page once suggested, or their siblings, that OpenAI has shut down (gpt-4.1: on January 14, 2027). */
+const RETIRED_OPENAI_MODEL = /^(gpt-5|gpt-5-mini|gpt-5-nano|gpt-5-pro|gpt-4\.1)(-\d{4}-\d{2}-\d{2})?$/;
+
 function parseSettings(value: unknown, remember: boolean): AssistantSettings | null {
   const record = value as Partial<AssistantSettings> | null;
   if (!record || !isProviderId(record.provider) || typeof record.key !== "string") return null;
   const provider = record.provider;
-  const model = typeof record.model === "string" && validModel(record.model) ? record.model : providerInfo(provider).defaultModel;
+  const model =
+    typeof record.model === "string" && validModel(record.model) && !(provider === "openai" && RETIRED_OPENAI_MODEL.test(record.model))
+      ? record.model
+      : providerInfo(provider).defaultModel;
   if (provider === "saker") {
     if (record.key !== "") return null;
     return { provider, model: providerInfo(provider).models.includes(model) ? model : providerInfo(provider).defaultModel, key: "", remember };

@@ -36,7 +36,8 @@ command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
 [[ -e .env ]] || { echo "Run ./setup.sh first." >&2; exit 1; }
 here="$(pwd)"
 
-schedule_line="15 3 * * * cd \"$here\" && mkdir -p backups && ./backup.sh >> backups/backup.log 2>&1 # saker-community-backup"
+# cron looks for programs in very few places; on macOS docker is in none of them.
+schedule_line="15 3 * * * export PATH=\"\$PATH:/usr/local/bin:/opt/homebrew/bin:\$HOME/.docker/bin\"; cd \"$here\" && mkdir -p backups && ./backup.sh >> backups/backup.log 2>&1 # saker-community-backup"
 env_value() { # env_value NAME: the value of NAME in .env, without sourcing it
   sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" .env | tail -1
 }

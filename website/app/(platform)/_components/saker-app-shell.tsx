@@ -30,10 +30,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 
 import SignOutForm from "@/components/auth/SignOutForm";
 import ResponsiveImage from "@/components/ResponsiveImage";
+import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 import { isArenaEnabled } from "@/lib/arena/feature.mjs";
 import type { AppUserSummary } from "@/lib/app-hub/types";
 import {
@@ -432,6 +433,7 @@ function SakerAppSidebar({
   guestActionNextPath,
   mobileNavigationId,
   mobileOpen,
+  mobilePanel,
   navItems,
   onCloseMobile,
   onToggleCollapsed,
@@ -444,6 +446,7 @@ function SakerAppSidebar({
   guestActionNextPath: string;
   mobileNavigationId: string;
   mobileOpen: boolean;
+  mobilePanel: RefObject<HTMLElement | null>;
   navItems: SakerNavItem[];
   onCloseMobile: () => void;
   onToggleCollapsed: () => void;
@@ -465,6 +468,7 @@ function SakerAppSidebar({
           />
 
           <aside
+            ref={mobilePanel}
             id={mobileNavigationId}
             className="fixed inset-y-0 left-0 z-[96] flex w-[min(18rem,calc(100vw-2rem))] flex-col overflow-y-auto border-r border-white/10 bg-[#080b10] px-4 py-5 shadow-2xl shadow-black/40 lg:hidden"
             aria-label="Platform navigation"
@@ -663,6 +667,9 @@ export default function SakerAppShell({
   const [collapsed, setCollapsed] = useState(defaultSidebarCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileNavigationId = useId();
+  const mobilePanel = useRef<HTMLElement>(null);
+  // Focus moves into the menu, stays there, and goes back to its button on close or Escape.
+  useDialogFocus(mobileOpen, mobilePanel, () => setMobileOpen(false));
   const navItems = getNavItems(dashboardHref, performanceEnabled, progressionEnabled);
   const activeItem = navItems.find((item) => isActive(pathname, item));
   const denseWorkspace = workspace === "dense";
@@ -701,27 +708,6 @@ export default function SakerAppShell({
     };
   }, [defaultSidebarCollapsed]);
 
-  useEffect(() => {
-    if (!mobileOpen) {
-      return;
-    }
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [mobileOpen]);
-
   const toggleCollapsed = useCallback(() => {
     setCollapsed((current) => {
       const next = !current;
@@ -744,6 +730,7 @@ export default function SakerAppShell({
         guestActionNextPath={resolvedGuestActionNextPath}
         mobileNavigationId={mobileNavigationId}
         mobileOpen={mobileOpen}
+        mobilePanel={mobilePanel}
         navItems={navItems}
         onCloseMobile={() => setMobileOpen(false)}
         onToggleCollapsed={toggleCollapsed}

@@ -16,6 +16,15 @@ export const CHANGELOG: ChangelogMonth[] = [
       {
         area: "App",
         changes: [
+          "1.1.0: record runs, walks, hikes and rides with GPS, with a live map, auto-pause and heart rate straps.",
+          "1.1.0: make a running loop of the distance you want, with a voice guide.",
+          "1.1.0: a redesigned Home that puts your plan, recovery and training load together.",
+          "1.1.0: a redesigned Nutrition page that shows more of your day, with a week strip at the top.",
+          "1.1.0: warm-up sets, strength programs that set your next weights, a shorter workout when time is tight, and your workout on the Lock Screen.",
+          "1.1.0: vitamins, Finish my day, and logging food without a connection.",
+          "1.1.0: a race countdown, race week, a medal wall, and triathlon and powerlifting events.",
+          "1.1.0: mileage for shoes and bikes, widgets, a weekly review and larger text sizes.",
+          "1.1.0: move your account to another server.",
           "Connect Garmin directly, and send planned workouts to your Garmin calendar.",
           "Clubs and club challenges, including with people on other Saker servers.",
           "Year in Review.",

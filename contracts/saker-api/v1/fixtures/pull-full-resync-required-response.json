@@ -1,0 +1,9 @@
+{
+  "pull_status": "full_resync_required",
+  "domain": "weight",
+  "reason_code": "cursor_expired",
+  "snapshot_cursor": 1200,
+  "resync_token": "rs1_fixture_weight_1200_not_a_credential",
+  "expires_at": "2026-08-26T00:51:00.000Z",
+  "server_time": "2026-08-26T00:36:00.000Z"
+}

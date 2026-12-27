@@ -30,6 +30,7 @@ export default function DashboardPage({ data }: { data: AppHubDashboardData }) {
       </div>
       <ActivitySidebar
         activities={data.recentActivities}
+        timeZone={data.timeZone}
         friendPresence={data.friendPresence}
         privacy={data.privacy}
       />

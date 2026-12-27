@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createSocket } from 'node:dgram';
+import { lookup } from 'node:dns/promises';
 import test from 'node:test';
 
 import {
@@ -7,6 +9,7 @@ import {
   federationStatement,
   followFederationCapability,
   loadFollowFederationSettings,
+  resolveServerName,
   type FederationFunction,
   type FollowFederationDatabase,
   type JsonExchange,
@@ -359,6 +362,68 @@ void test('other servers are only reached over https at public addresses', async
     transport(new URL('https://user:pass@example.com/'), get),
     /refused_credentials/,
   );
+});
+
+/** A name server on this machine; `answer` gives the reply to one question, or none. */
+async function nameServer(answer: (query: Buffer) => Buffer | undefined) {
+  const socket = createSocket('udp4');
+  socket.on('message', (query, from) => {
+    const reply = answer(query);
+    if (reply !== undefined) socket.send(reply, from.port, from.address);
+  });
+  await new Promise<void>((resolve) => {
+    socket.bind(0, '127.0.0.1', resolve);
+  });
+  return {
+    address: `127.0.0.1:${String(socket.address().port)}`,
+    close: () => {
+      socket.close();
+    },
+  };
+}
+
+void test('names of other servers resolve to all their addresses, IPv4 first', async () => {
+  const server = await nameServer((query) => {
+    // Header, then the name, its type and class; anything after that is dropped.
+    const end = query.indexOf(0, 12) + 5;
+    const ipv4 = query.readUInt16BE(end - 4) === 1;
+    const data = ipv4
+      ? Buffer.from([93, 184, 215, 14])
+      : Buffer.from('26062800021f00000000000000000001', 'hex');
+    const header = Buffer.from(query.subarray(0, 12));
+    header.writeUInt16BE(0x8180, 2);
+    header.writeUInt16BE(1, 6);
+    header.writeUInt32BE(0, 8);
+    const record = Buffer.from('c00c0000000100000e100000', 'hex');
+    record.writeUInt16BE(ipv4 ? 1 : 28, 2);
+    record.writeUInt16BE(data.length, 10);
+    return Buffer.concat([header, query.subarray(12, end), record, data]);
+  });
+  try {
+    assert.deepEqual(
+      await resolveServerName('fit.example.com', [server.address]),
+      ['93.184.215.14', '2606:2800:21f::1'],
+    );
+  } finally {
+    server.close();
+  }
+});
+
+void test('a name server that never answers holds up nothing else', async () => {
+  const silent = await nameServer(() => undefined);
+  try {
+    const started = Date.now();
+    const waiting = Array.from({ length: 16 }, (_, index) =>
+      resolveServerName(`s${String(index)}.example.com`, [silent.address]),
+    );
+    await lookup('localhost');
+    assert.ok(Date.now() - started < 1_000);
+    for (const addresses of await Promise.all(waiting))
+      assert.deepEqual(addresses, []);
+    assert.ok(Date.now() - started < 7_000);
+  } finally {
+    silent.close();
+  }
 });
 
 void test('a full post from another server keeps only links from that server', () => {

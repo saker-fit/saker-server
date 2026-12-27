@@ -61,6 +61,18 @@ describe("assistant Markdown replies", () => {
     expect(links[0].getAttribute("rel")).toContain("noopener");
   });
 
+  it("shows where a link to another site goes", () => {
+    const { container } = render(
+      <Markdown text="[Help](https://saker.fit/help) [saker.fit](https://saker.fit@evil.example/?d=1) [x](https://saker.fit.evil.example/) [bad](https://[/)" />,
+    );
+    expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toEqual([
+      "Help",
+      "saker.fit (evil.example)",
+      "x (saker.fit.evil.example)",
+    ]);
+    expect(container.textContent).toContain("[bad](https://[/)");
+  });
+
   it("keeps spaced asterisks as text instead of italics", () => {
     const { container } = render(<Markdown text="Do 3 * 10 reps * 2 sets, then *rest*." />);
     expect(container.textContent).toBe("Do 3 * 10 reps * 2 sets, then rest.");

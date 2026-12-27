@@ -1752,13 +1752,10 @@ void test('a TRANSFER carries the AI usage of the period to the target (OP-AU-02
   assert.deepEqual(store.carries, [[owner, other]]);
   assert.equal(await store.hasPro(other), true);
   assert.equal(await store.hasPro(owner), false);
-  // A redelivery carries again (idempotent in the database) and writes nothing new.
+  // A redelivery carries and writes nothing new.
   const again = await send();
   assert.equal(counts(again).duplicate, 2);
-  assert.deepEqual(store.carries, [
-    [owner, other],
-    [owner, other],
-  ]);
+  assert.deepEqual(store.carries, [[owner, other]]);
   // A renewal is not a transfer: nothing is carried.
   await app.inject({
     method: 'POST',
@@ -1768,7 +1765,7 @@ void test('a TRANSFER carries the AI usage of the period to the target (OP-AU-02
       event({ type: 'RENEWAL', app_user_id: other, aliases: [other] }),
     ),
   });
-  assert.equal(store.carries.length, 2);
+  assert.equal(store.carries.length, 1);
   await app.close();
 
   // The Postgres store calls the function only once it is installed.
@@ -1805,6 +1802,13 @@ const selfHostStandIn = '9e0b0000-0000-4000-8000-0000000005aa';
 class SelfHostBillingStore extends ResolvingBillingStore {
   public readonly selfHost = new Map<string, string>();
   public created = 0;
+  /** No more stand-ins today (the database's daily limit). */
+  public full = false;
+  public readonly carries: [string, string][] = [];
+  public carryAiUsage(fromUserId: string, toUserId: string): Promise<void> {
+    this.carries.push([fromUserId, toUserId]);
+    return Promise.resolve();
+  }
   public override resolveCustomer(customerId: string): Promise<string | null> {
     const standIn = this.selfHost.get(customerId);
     if (standIn !== undefined) return Promise.resolve(standIn);
@@ -1813,9 +1817,14 @@ class SelfHostBillingStore extends ResolvingBillingStore {
   }
   public selfHostAccount(customerId: string): Promise<string | null> {
     if (!this.selfHost.has(customerId)) {
+      if (this.full) return Promise.reject(new Error('full'));
+      const standIn =
+        this.created === 0
+          ? selfHostStandIn
+          : selfHostStandIn.slice(0, -2) + String(10 + this.created);
       this.created += 1;
-      this.selfHost.set(customerId, selfHostStandIn);
-      this.users.add(selfHostStandIn);
+      this.selfHost.set(customerId, standIn);
+      this.users.add(standIn);
     }
     return Promise.resolve(this.selfHost.get(customerId) ?? null);
   }
@@ -1911,6 +1920,11 @@ void test('made-up self-hosted ids cannot spend RevenueCat calls without limit',
   assert.equal(refused, 21);
   // Someone whose purchase was seen is not held up by it.
   assert.deepEqual((await refresh(selfHostId)).json(), { is_pro: true });
+  // Nor is someone the database knows but this process has not seen yet (after a restart).
+  const earlier = 'sh_' + 'e5'.repeat(16);
+  await h.store.selfHostAccount(earlier);
+  h.replies.set(earlier, reply(subscriberReply(now, { expires: now + day })));
+  assert.deepEqual((await refresh(earlier)).json(), { is_pro: true });
   await h.app.close();
 });
 
@@ -1936,6 +1950,113 @@ void test('the webhook makes the stand-in account for a self-hosted purchase', a
   assert.equal(response.statusCode, 200);
   assert.equal(counts(response).applied, 1);
   assert.equal(await h.store.hasPro(selfHostStandIn), true);
+  await h.app.close();
+});
+
+void test('a moved self-hosted purchase always ends Pro on the old id', async () => {
+  const h = await selfHostHarness();
+  let now = Date.now();
+  const first = 'sh_' + 'a1'.repeat(16);
+  const second = 'sh_' + 'b2'.repeat(16);
+  const third = 'sh_' + 'd4'.repeat(16);
+  /** RevenueCat's view: one receipt, held by one id at a time. */
+  const heldBy = (holder: string) => {
+    now += 1000;
+    for (const id of [first, second, third, ...h.store.selfHost.values()])
+      h.replies.set(
+        id,
+        reply(
+          subscriberReply(now, id === holder ? { expires: now + day } : {}),
+        ),
+      );
+  };
+  const transfer = (id: string, from: string, to: string) =>
+    h.app.inject({
+      method: 'POST',
+      url: revenueCatWebhookPath,
+      headers: {
+        'content-type': 'application/json',
+        authorization: webhookAuth,
+      },
+      payload: JSON.stringify(
+        event({
+          id,
+          type: 'TRANSFER',
+          app_user_id: null,
+          transferred_from: [from],
+          transferred_to: [to],
+        }),
+      ),
+    });
+  heldBy(first);
+  await h.app.inject({
+    method: 'POST',
+    url: selfHostProRefreshPath,
+    headers: { authorization: `Bearer ${first}` },
+  });
+  const firstUser = h.store.selfHost.get(first) ?? '';
+  assert.equal(await h.store.hasPro(firstUser), true);
+
+  // No stand-in can be made for the new id: the old one still loses Pro, and RevenueCat is
+  // told to send the event again.
+  h.store.full = true;
+  heldBy(second);
+  assert.equal((await transfer('T1', first, second)).statusCode, 503);
+  assert.equal(await h.store.hasPro(firstUser), false);
+  assert.equal(h.store.selfHost.has(second), false);
+
+  // Sent again once there is room: the new id gets Pro and takes the usage with it.
+  h.store.full = false;
+  assert.equal((await transfer('T1', first, second)).statusCode, 200);
+  const secondUser = h.store.selfHost.get(second) ?? '';
+  assert.equal(await h.store.hasPro(secondUser), true);
+  assert.deepEqual(h.store.carries, [[firstUser, secondUser]]);
+
+  // An id the purchase only passed through never gets a stand-in, as source or as target.
+  h.store.full = true;
+  heldBy(first);
+  assert.equal((await transfer('T2', second, third)).statusCode, 200);
+  assert.equal(await h.store.hasPro(secondUser), false);
+  assert.equal((await transfer('T3', third, first)).statusCode, 200);
+  assert.equal(await h.store.hasPro(firstUser), true);
+  assert.equal(h.store.selfHost.has(third), false);
+  await h.app.close();
+});
+
+void test('restoring onto a member who already has Pro leaves their AI allowance alone', async () => {
+  const h = await selfHostHarness();
+  const now = Date.now();
+  const move = (id: string, to: string) =>
+    h.app.inject({
+      method: 'POST',
+      url: revenueCatWebhookPath,
+      headers: {
+        'content-type': 'application/json',
+        authorization: webhookAuth,
+      },
+      payload: JSON.stringify(
+        event({
+          id,
+          type: 'TRANSFER',
+          app_user_id: null,
+          transferred_from: [selfHostId],
+          transferred_to: [to],
+        }),
+      ),
+    });
+  await h.store.selfHostAccount(selfHostId);
+  h.store.users.add(owner);
+  h.replies.set(selfHostId, reply(subscriberReply(now)));
+  h.replies.set(selfHostStandIn, reply(subscriberReply(now)));
+  h.replies.set(opaqueOwner, reply(subscriberReply(now)));
+  h.replies.set(owner, reply(subscriberReply(now, { expires: now + day })));
+  // Without Pro of its own the account takes on the usage, as before.
+  assert.equal((await move('V1', owner)).statusCode, 200);
+  assert.deepEqual(h.store.carries, [[selfHostStandIn, owner]]);
+  assert.equal(await h.store.hasPro(owner), true);
+  assert.equal((await move('V2', owner)).statusCode, 200);
+  assert.equal(h.store.carries.length, 1);
+  assert.equal(await h.store.hasPro(owner), true);
   await h.app.close();
 });
 

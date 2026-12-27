@@ -14,8 +14,9 @@
 //   - body size caps, at most 100 notices per call, content-free notices only
 //   - a handle opens only for the server origin it was registered for
 //   - per caller address: 30 registrations an hour, 120 notify calls a minute
-//   - per server origin: 600 notices a minute
-//   - per phone: one push every 10 seconds and 60 an hour
+//   - per server origin and caller address: 600 notices a minute
+//   - per phone: one push every 10 seconds and 60 an hour; none for an hour after
+//     Apple or Google said the phone is gone
 // A notice over the phone's limit is answered rate_limited and dropped; the
 // next one to the same phone replaces it anyway (same collapse key). One over
 // the server's limit is answered retry.
@@ -82,6 +83,11 @@ export class RateLimiter {
     entry.count++;
     entry.last = nowMs;
     return true;
+  }
+
+  /** Whether `key` was hit and its window is still open; counts nothing. */
+  has(key: string, nowMs: number): boolean {
+    return (this.#windows.get(key)?.resetAt ?? 0) > nowMs;
   }
 
   #evict(nowMs: number) {
@@ -241,7 +247,8 @@ async function deliverNotice(
 
 async function notify(req: Request, deps: GatewayDependencies): Promise<Response> {
   const nowMs = deps.now().getTime();
-  if (!deps.limiter.hit(`notify:${addressKey(callerAddress(req))}`, deps.limits.notifyPerAddressPerMinute, 60_000, nowMs)) {
+  const caller = addressKey(callerAddress(req));
+  if (!deps.limiter.hit(`notify:${caller}`, deps.limits.notifyPerAddressPerMinute, 60_000, nowMs)) {
     return json(429, { error: 'rate_limited' }, { 'Retry-After': '60' });
   }
   const body = await readJson(req, MAX_NOTIFY_BYTES);
@@ -264,7 +271,7 @@ async function notify(req: Request, deps: GatewayDependencies): Promise<Response
   }
 
   const results: GatewayNoticeResult[] = new Array(notices.length);
-  const work: { index: number; device: SealedDevice; count: number }[] = [];
+  const work: { index: number; device: SealedDevice; count: number; gone: string }[] = [];
   for (let index = 0; index < notices.length; index++) {
     const { handle, count } = notices[index] as { handle: string; count: number };
     const device = await open(deps.sealingKeys, handle);
@@ -275,6 +282,13 @@ async function notify(req: Request, deps: GatewayDependencies): Promise<Response
       continue;
     }
     const phone = await sha256Hex(`${device.provider}:${device.token}`);
+    // Anyone can register a made-up phone. Once Apple or Google has refused it, it
+    // is not sent to again for an hour.
+    const gone = `gone:${device.environment}:${phone}`;
+    if (deps.limiter.has(gone, nowMs)) {
+      results[index] = { outcome: 'gone' };
+      continue;
+    }
     if (
       !deps.limiter.hit(
         `phone:${phone}`,
@@ -288,19 +302,22 @@ async function notify(req: Request, deps: GatewayDependencies): Promise<Response
       continue;
     }
     // After the phone's own limit, so repeating one handle can't use up what the server's
-    // other phones need. A phone that this limit stops is told to try again.
-    if (!deps.limiter.hit(`server:${server}`, deps.limits.noticesPerServerPerMinute, 60_000, nowMs)) {
+    // other phones need, and per caller, so nobody else can use it up by naming this
+    // server. A phone that this limit stops is told to try again.
+    if (!deps.limiter.hit(`server:${server}:${caller}`, deps.limits.noticesPerServerPerMinute, 60_000, nowMs)) {
       results[index] = { outcome: 'retry', retry_after_seconds: 60 };
       continue;
     }
-    work.push({ index, device, count });
+    work.push({ index, device, count, gone });
   }
 
   let next = 0;
   const workers = Array.from({ length: Math.min(deps.concurrency ?? 10, work.length) }, async () => {
     while (next < work.length) {
       const item = work[next++];
-      results[item.index] = await deliverNotice(item.device, item.count, deps);
+      const result = await deliverNotice(item.device, item.count, deps);
+      if (result.outcome === 'gone') deps.limiter.hit(item.gone, 1, 3600_000, nowMs);
+      results[item.index] = result;
     }
   });
   await Promise.all(workers);

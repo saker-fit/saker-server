@@ -31,6 +31,7 @@ describe("Saker Pro legal copy", () => {
     // The app bundles its typeface (Space Grotesk) and no longer contacts Google Fonts.
     expect(page).not.toContain("Google Fonts");
     expect(page).toContain("Apple Weather (WeatherKit)");
+    expect(page).toContain("Open-Meteo: only if you use your own Saker server");
     expect(page).toContain("rounds the coordinates to about 1 km");
     expect(page).toContain("does not cancel a Saker Pro subscription");
     // Auth0 stays until it is retired.

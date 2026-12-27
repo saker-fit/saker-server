@@ -63,7 +63,7 @@ const Support: React.FC = () => {
                 enter your email. We email you a 6-digit code. Enter the code in the app, then choose a new password.
                 On the website, use{' '}
                 <Link href="/auth/reset-password?mode=request" className={linkClass}>Reset password</Link> and
-                follow the link in the email. If no email arrives within a few minutes, check your spam folder.
+                enter the code from the email. If no email arrives within a few minutes, check your spam folder.
               </p>
             </Question>
 

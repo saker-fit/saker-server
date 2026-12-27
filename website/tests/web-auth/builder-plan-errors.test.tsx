@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import BuilderHeader from "@/builder/BuilderHeader";
+import { PREMADE_TEMPLATES } from "@/builder/premadeTemplates";
 import { useBuilderStore } from "@/builder/store";
 import { buildApprovedExerciseCatalog } from "@/lib/exercises/approvedCatalog";
 
@@ -191,5 +192,43 @@ describe("Builder plan error review", () => {
     expect(state.name).toBe("Second account draft");
     expect(state.loadedDeviceProgramId).toBeNull();
     expect(state.loadedDeviceRevision ?? null).toBeNull();
+  });
+
+  it("leaves the person's calorie goal alone when a starter plan is sent, unless they tick the box", async () => {
+    const starter = PREMADE_TEMPLATES[0]!.build().nutritionTargets!;
+    useBuilderStore.setState({
+      nutritionTargets: starter,
+      sessions: useBuilderStore.getState().sessions.map((session) => ({ ...session, protocol: "Bench Press: 8 @ 185lb RPE 8 [Rest: 120s]" })),
+    });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: "Not now." }) });
+    render(<BuilderHeader />);
+    fireEvent.click(screen.getByRole("button", { name: /send to device/i }));
+    const box = await screen.findByRole("checkbox", { name: /also replace my calorie targets/i });
+    expect(box).not.toBeChecked();
+    const send = screen.getByRole("button", { name: /send to mobile app/i });
+    fireEvent.click(send);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).not.toHaveProperty("nutritionTargets");
+
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.click(box);
+    fireEvent.click(send);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).nutritionTargets).toEqual(starter);
+  });
+
+  it("sends calorie targets the person set themselves", async () => {
+    const own = { ...Object.values(PREMADE_TEMPLATES[0]!.build().nutritionTargets!)[0]!, tdeeOffset: -137 };
+    useBuilderStore.setState({
+      nutritionTargets: { "1": own },
+      sessions: useBuilderStore.getState().sessions.map((session) => ({ ...session, protocol: "Bench Press: 8 @ 185lb RPE 8 [Rest: 120s]" })),
+    });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: "Not now." }) });
+    render(<BuilderHeader />);
+    fireEvent.click(screen.getByRole("button", { name: /send to device/i }));
+    expect(await screen.findByRole("checkbox", { name: /also replace my calorie targets/i })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /send to mobile app/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).nutritionTargets).toEqual({ "1": own });
   });
 });

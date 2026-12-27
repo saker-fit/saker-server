@@ -1,0 +1,65 @@
+{
+  "request_id": "0198b7f6-4d2a-7a8b-8c9d-001122334401",
+  "protocol_version": 1,
+  "client_version": 1,
+  "sent_at": "2026-08-26T00:32:00.000Z",
+  "commands": [
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334404",
+      "device_id": "0198b7f6-4d2a-7a8b-9c9d-001122334403",
+      "entity_type": "weight_entry",
+      "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334411",
+      "command": "create_weight_entry",
+      "base_version": 0,
+      "payload_version": 1,
+      "created_at": "2026-08-26T00:31:30.000Z",
+      "payload": {
+        "weight_kg": 81.2,
+        "logged_at": "2026-08-26T00:30:00.000Z",
+        "log_source": "manual"
+      }
+    },
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334405",
+      "device_id": "0198b7f6-4d2a-7a8b-9c9d-001122334403",
+      "entity_type": "water_entry",
+      "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334412",
+      "command": "update_water_entry",
+      "base_version": 3,
+      "payload_version": 1,
+      "created_at": "2026-08-26T00:31:31.000Z",
+      "payload": {
+        "amount_ml": 500
+      }
+    },
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334406",
+      "device_id": "0198b7f6-4d2a-7a8b-9c9d-001122334403",
+      "entity_type": "weight_entry",
+      "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334413",
+      "command": "update_weight_entry",
+      "base_version": 1,
+      "payload_version": 1,
+      "created_at": "2026-08-26T00:31:32.000Z",
+      "payload": {
+        "weight_kg": 79.8,
+        "logged_at": "2026-08-25T14:00:00.000Z",
+        "log_source": "manual"
+      }
+    },
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334407",
+      "device_id": "0198b7f6-4d2a-7a8b-9c9d-001122334403",
+      "entity_type": "water_entry",
+      "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334414",
+      "command": "create_water_entry",
+      "base_version": 0,
+      "payload_version": 1,
+      "created_at": "2026-08-26T00:31:33.000Z",
+      "payload": {
+        "amount_ml": 0,
+        "logged_at": "2026-08-26T00:31:33.000Z"
+      }
+    }
+  ]
+}

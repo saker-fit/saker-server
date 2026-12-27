@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import Footer from "@/components/Footer";
+import SiteHeader from "@/components/SiteHeader";
 import { buildLoginUrl } from "@/lib/auth/redirect";
 import { getSessionUser } from "@/lib/auth/session";
 import { appDownloadLinks } from "@/lib/app-download";
@@ -107,8 +109,9 @@ export default async function ProPage({
   );
 
   return (
-    <div className="min-h-screen bg-builder-bg px-4 py-16 text-builder-text">
-      <div className="mx-auto max-w-2xl">
+    <div className="flex min-h-screen w-full flex-col bg-background-dark font-display text-builder-text antialiased">
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-16">
         <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">Saker Pro</p>
         <h1 className="mt-3 text-3xl font-semibold">Built-in AI, no key to enter</h1>
         {user ? (
@@ -128,7 +131,7 @@ export default async function ProPage({
             <li>Log food by typing, speaking or taking a photo</li>
             <li>Import recipes and build training plans</li>
             <li>A monthly AI allowance; Saker shows how much is used</li>
-            <li>More photo storage, plus colour themes, home screen icons, medal frames and rest-timer sounds</li>
+            <li>Color themes, home screen icons, medal frames and rest-timer sounds</li>
           </ul>
           <p className="mt-4 text-sm leading-6 text-builder-muted">
             Basic AI on your phone, your own API key and Connect AI stay free, with every feature they have today.
@@ -225,7 +228,8 @@ export default async function ProPage({
             Refunds
           </Link>
         </p>
-      </div>
+      </main>
+      <Footer />
     </div>
   );
 }

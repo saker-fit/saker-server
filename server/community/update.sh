@@ -51,8 +51,11 @@ echo "Updating from $current to $target_version (commit $(git rev-parse --short=
 git -c advice.detachedHead=false checkout --quiet "$tag"
 if ! ./start.sh; then
   echo >&2
-  echo "The update did not start cleanly. To go back to $current:" >&2
-  echo "  git checkout $previous && ./restore.sh backups/$backup" >&2
+  echo "The update did not start cleanly. Your data is kept: fix what is shown above and run ./start.sh again." >&2
+  # With this version's restore.sh, not the older one the checkout brings back:
+  # an older one can leave the database more open than it should be.
+  echo "Or go back to $current:" >&2
+  echo "  cp restore.sh restore-latest.sh && git checkout $previous && bash restore-latest.sh backups/$backup" >&2
   exit 1
 fi
 echo "Updated to version $target_version. The backup from before the update is backups/$backup."

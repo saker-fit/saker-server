@@ -239,17 +239,19 @@ Deno.test('notify: push service outcomes pass through; a throwing transport is a
   h.deps.sealingKeys = [await key(1)];
   const handle = await registerHandle(h.deps, { provider: 'apns', token: APNS_TOKEN, server: SERVER });
   const once = async () => (await (await handleRequest(req('/notify', { server: SERVER, notices: [{ handle, count: 1, type: 'activity' }] }), h.deps)).json()).results[0];
-  h.setApns('gone');
-  assertEquals(await once(), { outcome: 'gone' });
-  h.advance(10_000);
   h.setApns('retry');
   assertEquals(await once(), { outcome: 'retry', retry_after_seconds: 30 });
   h.advance(10_000);
+  const apns = h.deps.transports.apns;
   h.deps.transports.apns = { send: () => Promise.reject(new Error('boom')) };
   assertEquals(await once(), { outcome: 'retry' });
   h.advance(10_000);
   h.deps.transports.apns = null;
   assertEquals(await once(), { outcome: 'unconfigured' });
+  h.advance(10_000);
+  h.deps.transports.apns = apns;
+  h.setApns('gone');
+  assertEquals(await once(), { outcome: 'gone' });
 });
 
 Deno.test('rate limiter stays bounded', () => {
@@ -306,4 +308,38 @@ Deno.test('limits count an IPv6 caller by its /64', () => {
   assertEquals(addressKey('2001:db8::1'), '2001:db8:0:0::/64');
   assertEquals(addressKey('::ffff:192.0.2.1') === addressKey('::ffff:192.0.2.2'), false);
   assertEquals(addressKey('bad:address'), 'unknown');
+});
+
+Deno.test("notify: another caller cannot use up a server's allowance", async () => {
+  const h = harness({ limits: { ...DEFAULT_LIMITS, noticesPerServerPerMinute: 3 } });
+  h.deps.sealingKeys = [await key(1)];
+  const handles = await Promise.all([1, 2, 3, 4, 5].map((i) =>
+    registerHandle(h.deps, { provider: 'fcm', token: `${FCM_TOKEN}${i}`, server: SERVER })
+  ));
+  const send = async (some: string[], ip: string) =>
+    (await (await handleRequest(req('/notify', {
+      server: SERVER,
+      notices: some.map((handle) => ({ handle, count: 1, type: 'activity' })),
+    }, ip), h.deps)).json()).results.map((r: { outcome: string }) => r.outcome);
+  assertEquals(await send(handles.slice(0, 4), '198.51.100.9'), ['sent', 'sent', 'sent', 'retry']);
+  assertEquals(await send(handles.slice(4), '203.0.113.7'), ['sent']);
+});
+
+Deno.test('notify: a phone that is gone is not sent to again for an hour', async () => {
+  const h = harness();
+  h.deps.sealingKeys = [await key(1)];
+  h.setApns('gone');
+  const handle = await registerHandle(h.deps, { provider: 'apns', token: APNS_TOKEN, server: SERVER });
+  const once = async () =>
+    (await (await handleRequest(req('/notify', {
+      server: SERVER,
+      notices: [{ handle, count: 1, type: 'activity' }],
+    }), h.deps)).json()).results[0].outcome;
+  assertEquals(await once(), 'gone');
+  h.advance(60_000);
+  assertEquals(await once(), 'gone');
+  assertEquals(h.sent.length, 1);
+  h.advance(3600_000);
+  h.setApns('sent');
+  assertEquals(await once(), 'sent');
 });

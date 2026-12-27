@@ -37,6 +37,17 @@ function read(nutriments: Json, names: string[], suffix: string): number | undef
   return undefined;
 }
 
+/** Some countries' labels state energy in kilojoules only; the kcal are worked out from those. */
+function withKcal(nutriments: Json): Json {
+  if (['_100g', '_serving'].some((suffix) => read(nutriments, ['energy-kcal'], suffix) !== undefined)) return nutriments;
+  const result = { ...nutriments };
+  for (const suffix of ['_100g', '_serving']) {
+    const kj = read(nutriments, ['energy-kj'], suffix);
+    if (kj !== undefined) result['energy-kcal' + suffix] = kj / 4.184;
+  }
+  return result;
+}
+
 /** The gram or millilitre weight a serving text states last: "1 bar (25 g)" is 25. */
 export function servingGrams(text: unknown): number | undefined {
   if (typeof text !== 'string') return undefined;
@@ -81,7 +92,7 @@ export function foodRowFromProduct(product: Json): Json | null {
   if (brand !== undefined && brand.length > 50) return null;
 
   const nutriments = typeof product.nutriments === 'object' && product.nutriments !== null
-    ? product.nutriments as Json
+    ? withKcal(product.nutriments as Json)
     : {};
   const servingText = typeof product.serving_size === 'string' ? product.serving_size : undefined;
   const grams = servingGrams(servingText);

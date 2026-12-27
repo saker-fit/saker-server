@@ -11,12 +11,13 @@ import { type ParseResult, type CsvSource, type WorkoutExerciseRow } from './csv
 import { useDialogFocus } from '../components/ui/use-dialog-focus';
 import { readAllRows } from '../lib/data/pagination';
 import { macroFactorImportRows } from '../lib/imports/macrofactor-payload';
-import { withFitNotesWeightUnit } from '../lib/imports/fitnotes';
+import { withWorkoutWeightUnit } from '../lib/imports/fitnotes';
 import { saveNutritionHistory, saveWeightHistory, type SaveOutcome } from '../lib/imports/save-history';
 import { HEVY_EXERCISE_META } from '../builder/hevyExerciseMap';
 import ResponsiveImage from '@/components/ResponsiveImage';
 import SignedOutFlash from '@/components/auth/SignedOutFlash';
 import SignOutButton from '@/components/auth/SignOutButton';
+import TurnstileWidget from '@/components/auth/TurnstileWidget';
 import ToastStack, { type ToastMessage } from '@/components/ui/ToastStack';
 import {
     buildHevyImportExercisePayload,
@@ -49,6 +50,8 @@ const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaAttempt, setCaptchaAttempt] = useState(0);
     const panel = useRef<HTMLDivElement>(null);
     useDialogFocus(open, panel, onClose, loading);
     useEffect(() => {
@@ -61,7 +64,9 @@ const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
         e.preventDefault();
         setLoading(true);
         setError('');
-        const result = await signInWithEmail(email, password);
+        const result = await signInWithEmail(email, password, captchaToken ?? undefined);
+        // Tokens are single-use; every attempt needs a fresh check.
+        setCaptchaAttempt((attempt) => attempt + 1);
         setLoading(false);
         if (result.error) setError(result.error);
         else onClose();
@@ -79,6 +84,7 @@ const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
                         className="w-full bg-builder-surface border border-builder-border rounded-xl px-4 py-2.5 text-sm text-builder-text placeholder-builder-muted font-builder outline-none focus:border-builder-accent focus:ring-1 focus:ring-builder-accent/30 transition-all" />
                     <input type="password" aria-label="Password" autoComplete="current-password" maxLength={256} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required
                         className="w-full bg-builder-surface border border-builder-border rounded-xl px-4 py-2.5 text-sm text-builder-text placeholder-builder-muted font-builder outline-none focus:border-builder-accent focus:ring-1 focus:ring-builder-accent/30 transition-all" />
+                    <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaAttempt} />
                     {error && (
                         <div className="flex items-center gap-2 text-xs text-red-400 font-builder">
                             <AlertCircle className="w-3.5 h-3.5 shrink-0" /><span>{error}</span>
@@ -113,7 +119,7 @@ function withWeightUnit(result: ParseResult, unit: 'kg' | 'lb' | undefined): Par
     if (!result.needsWeightUnit || !unit) return result;
     return {
         ...result,
-        workouts: result.workouts && withFitNotesWeightUnit(result.workouts, unit),
+        workouts: result.workouts && withWorkoutWeightUnit(result.workouts, unit),
         weights: result.weights?.map((row) => ({ ...row, unit })),
     };
 }

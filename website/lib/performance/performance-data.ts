@@ -29,6 +29,8 @@ type WeightLogRow = {
 
 type PerformanceProfileRow = {
   manual_goals?: string | null;
+  display_name?: string | null;
+  username?: string | null;
 };
 
 type ExclusionRow = {
@@ -179,21 +181,22 @@ async function loadLatestBodyweight(input: {
     : null;
 }
 
-async function loadPerformanceGoal(input: {
+async function loadPerformanceProfile(input: {
   client: SupabaseLikeClient;
   userId: string;
 }) {
   const response = await input.client
     .from("user_profiles")
-    .select("manual_goals")
+    .select("manual_goals, display_name, username")
     .eq("id", input.userId)
     .limit(1)
     .maybeSingle();
-  if (response.error) return null;
-  const row = response.data as PerformanceProfileRow | null;
-  return typeof row?.manual_goals === "string" && row.manual_goals.trim()
-    ? row.manual_goals.trim()
-    : null;
+  const row = response.error ? null : (response.data as PerformanceProfileRow | null);
+  const text = (value: unknown) => (typeof value === "string" && value.trim()) || null;
+  return {
+    goal: text(row?.manual_goals),
+    name: text(row?.display_name) ?? text(row?.username),
+  };
 }
 
 async function loadPerformanceExclusions(input: {
@@ -474,7 +477,7 @@ export async function loadPerformancePageData(input: {
   const [
     history,
     bodyweightKg,
-    selectedGoal,
+    profile,
     excludedActivityIds,
     recoveryRows,
     plannedWorkoutRows,
@@ -495,7 +498,7 @@ export async function loadPerformancePageData(input: {
       client,
       userId: input.user.id,
     }),
-    loadPerformanceGoal({
+    loadPerformanceProfile({
       client,
       userId: input.user.id,
     }),
@@ -573,7 +576,7 @@ export async function loadPerformancePageData(input: {
     distanceUnit: history.profile.distanceUnit,
     weightUnit: history.profile.weightUnit,
     bodyweightKg,
-    selectedGoal,
+    selectedGoal: profile.goal,
     activeBlockName: history.activePlan.title,
     activeBlockStartedAt: history.activePlan.startDate,
     planStats: currentPlanStats,
@@ -593,13 +596,8 @@ export async function loadPerformancePageData(input: {
     },
     excludedActivityIds,
   });
-  const metadata = input.user.user_metadata ?? {};
-  const displayName =
-    typeof metadata.display_name === "string" && metadata.display_name.trim()
-      ? metadata.display_name.trim()
-      : typeof metadata.name === "string" && metadata.name.trim()
-        ? metadata.name.trim()
-        : input.user.email?.split("@")[0] ?? "Saker athlete";
+  // The card can be shared as an image, so the email address is never used.
+  const displayName = profile.name ?? "Saker athlete";
 
   const derivedAttributes = (derivedSnapshot?.attributes ?? [])
     .map((attribute) => {

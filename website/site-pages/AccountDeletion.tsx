@@ -23,7 +23,7 @@ export default function AccountDeletion({ deleted = false, receiptPending = fals
         {deleted ? (
           <div className="mb-8 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4">
             <p className="text-sm font-medium text-emerald-100">
-              {receiptPending ? "Your Saker account deletion was verified. The final receipt still needs server reconciliation; do not sign in and try to delete again." : "Your deletion request completed through the Saker backend flow."} Apple Health,
+              {receiptPending ? "Your Saker account deletion was verified. We are still recording the final receipt; do not sign in and try to delete again." : "Your account was deleted."} Apple Health,
               Health Connect, and other external systems manage their own copies separately.
             </p>
             {receiptPending && <p className="mt-3 text-sm text-emerald-100">Save your request reference{requestReference ? <>: <code>{requestReference}</code></> : ""}. Contact <a className="underline" href="mailto:support@saker.fit">support@saker.fit</a> if you need the final receipt.</p>}
@@ -61,7 +61,7 @@ export default function AccountDeletion({ deleted = false, receiptPending = fals
               <li>Your Saker authentication account and access to Saker cloud-backed services.</li>
               <li>Your Saker profile, settings, and app-controlled cloud records tied to that account.</li>
               <li>Uploaded images and files stored in Saker-managed cloud storage.</li>
-              <li>Posts, comments, and other app-controlled shared content removed by the backend deletion flow.</li>
+              <li>Posts, comments, and other app-controlled shared content.</li>
               <li>AI connection access and discretionary connection records. Minimal security tombstones and durable deletion/audit receipts are retained to prevent identity reassignment and duplicate operations.</li>
             </ul>
           </section>

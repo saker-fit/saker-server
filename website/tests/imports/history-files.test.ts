@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { parseClock, parseDay, parseNumber } from "../../lib/imports/csv.ts";
-import { parseFitNotes, withFitNotesWeightUnit } from "../../lib/imports/fitnotes.ts";
+import { parseFitNotes, withWorkoutWeightUnit } from "../../lib/imports/fitnotes.ts";
 import { importBatches, nutritionImportRows } from "../../lib/imports/nutrition-history.ts";
 import { planWeightInserts } from "../../lib/imports/weight-history.ts";
 import { getZonedInstantIso } from "../../lib/plans/planDates.ts";
@@ -149,7 +149,7 @@ test("FitNotes days become workouts with exercises in order", () => {
 test("FitNotes weights without a unit wait for the person's choice", () => {
   const parsed = parseFitNotes([{ Date: "2026-03-01", Exercise: "Deadlift", Category: "Back", Weight: "225", Reps: "5" }]);
   assert.equal(parsed.needsWeightUnit, true);
-  const [set] = withFitNotesWeightUnit(parsed, "lb").exercises;
+  const [set] = withWorkoutWeightUnit(parsed, "lb").exercises;
   assert.equal(set!.weight_kg, 102.058);
   assert.equal(set!.entered_unit, "lb");
 });

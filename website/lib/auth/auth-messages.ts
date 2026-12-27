@@ -30,6 +30,9 @@ export const VerifyCodeMessages = {
   resendWait: "Wait a minute before asking for another code.",
   resendFailed: "Couldn't send a new code. Please try again.",
   codeSent: (email: string) => `We sent a new code to ${email}.`,
+  passwordRequired: "Enter your password too.",
+  passwordNotSaved: "Your email is confirmed, but we couldn't save your password. Choose it again with a code we'll email you.",
+  confirmedSignIn: "Your email is confirmed. Sign in with your email and password.",
 } as const;
 
 /** Inline email validation, as the app's `AuthValidation.validateEmail`. */

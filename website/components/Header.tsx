@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ResponsiveImage from './ResponsiveImage';
 import { Menu, X } from 'lucide-react';
@@ -30,7 +30,19 @@ function NavLink({ item, className, onClick }: { item: NavItem; className: strin
 
 const Header: React.FC<{ showPro?: boolean }> = ({ showPro = false }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const navItems = headerNavItems(getBuilderUrl(), showPro);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMobileOpen(false);
+      menuButton.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border-dark bg-background-dark/95 backdrop-blur supports-[backdrop-filter]:bg-background-dark/80">
@@ -71,6 +83,7 @@ const Header: React.FC<{ showPro?: boolean }> = ({ showPro = false }) => {
 
         {/* Mobile Menu Button */}
         <button
+          ref={menuButton}
           type="button"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}

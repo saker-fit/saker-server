@@ -38,7 +38,8 @@ root of the public repository.
   - **macOS:** Docker Desktop. Run the scripts in Terminal.
 - One of the ways above for phones to reach it.
 - This repository on that machine.
-- Optional: an email (SMTP) account, for password reset emails.
+- Optional: an email (SMTP) account, to confirm new accounts and reset passwords
+  with a 6-digit code.
 - Optional: an Anthropic API key, for AI.
 
 ## Install
@@ -51,7 +52,8 @@ cd server/community
 
 `start.sh` gets the HTTPS certificate by itself and renews it. The first start
 takes a few minutes: it downloads the parts, builds the Saker API and sets up
-the database.
+the database. At the end it opens the server's public address once and warns
+you when that does not answer, with what to check.
 
 The normal Saker app from the App Store or Google Play has the server option
 (from version 1.0.6 build 95). Saker Cloud stays its default.
@@ -164,6 +166,7 @@ website repository. The first build takes a few minutes.
 | Back up now | `./backup.sh` |
 | Back up every night | `./backup.sh --schedule` |
 | Restore a backup | `./restore.sh backups/saker-<time>` |
+| Load the verified USDA food list | `./foods.sh` (once; run again to refresh) |
 | See this server's version | `cat VERSION` |
 | See what is running | `docker compose ps` |
 | Read the logs | `docker compose logs --tail 100` |
@@ -179,7 +182,7 @@ website repository. The first build takes a few minutes.
 `setup.sh` asks how people sign up:
 
 - **invite** (the default, except for the quick try): anyone with an invite
-  code from you. `./users.sh invite` makes a code for one person, valid for 14
+  code from you. `./users.sh invite` makes a code for one person, valid for 7
   days, and prints a link (`https://saker.fit/join/<your address>/<code>`)
   and, when `qrencode` is installed, a QR code. Send the link, or let them scan
   the QR code with **Scan the server's QR code** under **Use my own server**:
@@ -198,11 +201,14 @@ password in the app under **Settings > Account**. Password sign-ins, sign-ups an
 limited per visitor address (sign-ins: 60 per 5 minutes after a burst of 30;
 change it with `SAKER_SIGNIN_RATE_LIMIT` in `.env`). Behind a tunnel,
 Tailscale or your own proxy, the visitor's address comes from
-`X-Forwarded-For`, so your proxy must add it.
+`X-Forwarded-For`, so your proxy must add it. With IPv6, one home or server
+(a /64 network) counts as one visitor.
 
 A second copy of the kit on the same computer, in another folder, gets its
 own Docker project name (`COMPOSE_PROJECT_NAME` in `.env`), data and local
-ports from `setup.sh`, so the two never mix.
+ports from `setup.sh`, so the two never mix. The same happens when Docker still
+holds the data of an earlier server whose folder is gone: that data stays as it
+is, and the new server starts empty under another name.
 
 Never delete `.env` or change the values under "Secrets and identity" in it.
 They are this server's keys. New ones lock every account out.
@@ -245,7 +251,8 @@ Both servers need this version or newer.
 `./backup.sh` saves everything into one folder, `backups/saker-<time>/`: the
 database, its roles, every uploaded picture, this server's `.env` and the kit
 version, with checksums. `./backup.sh --schedule` adds a nightly backup at
-03:15 (through cron). Only the newest 14 are kept; set `SAKER_BACKUP_KEEP` in
+03:15 (through cron; if you turned it on with 0.10.2 or older on a Mac, run it
+again so that it finds Docker). Only the newest 14 are kept; set `SAKER_BACKUP_KEEP` in
 `.env` to change that.
 
 A backup holds everyone's data and this server's keys. A backup that stays on
@@ -309,9 +316,32 @@ a new machine, copy the repository and the backup there and run
 `./restore.sh --use-backup-env backups/saker-...`, which also takes the old
 server's `.env`, then point the address at the new machine.
 
+To practise a restore, use another computer. On the computer that runs the
+server, `restore.sh` in a second folder refuses, because the backup carries the
+server's own Docker name and would replace the running one.
+
 In a script, where nobody can type `yes`, set `SAKER_RESTORE_CONFIRM=yes`.
 Only if the database cannot start at all and you are sure, add
 `SAKER_RESTORE_SKIP_SAFETY_BACKUP=yes` to restore without that first backup.
+
+### If you ever restored a backup
+
+**Did you ever run `./restore.sh` with version 0.10.2 or older? Then run
+`./update.sh` now.** The old `restore.sh` left the database more open than it
+should be: people without an account could reach parts of it that are meant to
+be closed. Restoring was the only cause; a server that never restored a backup
+is not affected.
+
+Version 0.11.0 and newer check this on every start and close it by themselves.
+`./start.sh` says so when it had something to close. You don't need to set up a
+new server, and your accounts and data stay as they are. Until you can update,
+stop the server with `docker compose stop`.
+
+- Backups made on such a server are safe to restore with 0.11.0 or newer.
+  Don't restore any backup with an older version's `restore.sh`, even if a
+  failed update suggests it.
+- The server keeps no record of who used the opening. If something in an
+  account is missing or looks wrong, restore a backup from before that.
 
 ## Admin pages and reports
 
@@ -356,8 +386,10 @@ The kit's version is in `VERSION`. Releases are the git tags
 `community-server-v<version>`. `./update.sh` backs up, switches to the newest
 release and runs `./start.sh`, which applies new database changes once each;
 `./update.sh 0.9.1` picks a release. Going back to an older release is
-refused. If an update does not start, it prints the two commands that return
-to the previous version and its backup.
+refused. If an update does not start, your data is kept: fix what it shows and
+run `./start.sh` again. It also prints the command that returns to the
+previous version and its backup. That command uses the newer version's
+`restore.sh` on purpose.
 
 ## Push notifications
 
@@ -394,12 +426,17 @@ seven days.
   weight, water, fasting, recovery, health imports, photos, profiles (with
   "PRs (12 mo)" and Compare badges), monthly challenges, clubs, Year in
   Review, share images, and the social feed between people on your server.
-- **Splits, graphs, best efforts and route maps** on activities and posts
-  come from Garmin's GPS samples, so for now they appear only on Saker Cloud.
-  The database parts are in the kit and simply stay empty. Heart rate that
-  the phone reads from Apple Health or Health Connect is still drawn on the
-  phone, for the owner only. Where a map is drawn, its tiles come from
-  OpenFreeMap straight to the phone.
+- **Splits, graphs, best efforts and route maps** work for runs and rides
+  recorded with the phone's GPS and for workouts with a route from Apple
+  Health. Followers on other servers see them too (the start and end a
+  person hides stay hidden). Only the ones from Garmin stay on Saker Cloud.
+  Map tiles come from OpenFreeMap straight to the phone.
+- **Verified foods:** food search on Saker Cloud also shows about 14,000
+  verified USDA foods. Run `./foods.sh` once to load the same list here (it
+  downloads about 22 MB from USDA; the data is public domain). With a free
+  `FDC_API_KEY` from USDA in `.env`, barcodes of packaged foods are looked up
+  there too. Open Food Facts, restaurant chain items and people's own foods
+  work without it.
 - **Basic AI on the phone** (Apple Intelligence or Gemini Nano, where the
   phone has it) works the same, because it never uses a server.
 - **AI:** included for everyone when you set a key. Without a key, people can
@@ -422,8 +459,17 @@ seven days.
   above).
 - **Website:** optional, see "The website".
 - **Push notifications:** see "Push notifications".
-- **Not available:** Saker Cloud's leaderboards, and connecting an outside AI
-  app (Connect AI).
+- **Not available:** Saker Cloud's leaderboards; Sign in with Apple (people
+  sign up with an email address and a password); race-day kits (the finish-line
+  codes for race organisers, which Saker Cloud approves); looking up official
+  powerlifting results; connecting ChatGPT or
+  Claude to an account (Connect AI), because it signs in through saker.fit
+  (personal access keys and Home Assistant work instead); and the race,
+  medal, challenge and food-review admin pages, which serve Saker Cloud's own
+  data.
+- **Links to events** open through saker.fit and then the app. They work for
+  people on your server; people on other servers cannot open an event that
+  lives on yours, because events are not shared between servers.
 - **Separate accounts:** an account on your server is not a Saker Cloud
   account. See "Moving an account to or from this server".
 
@@ -548,7 +594,7 @@ One Docker Compose project. Only the gateway is reachable from outside.
 | `db` | PostgreSQL, with Saker's migrations from `supabase/migrations` |
 | `auth` | Sign-in (Supabase Auth) |
 | `rest` | Data access (PostgREST), under the database's row-level security |
-| `storage`, `imgproxy` | Photos and files |
+| `storage` | Photos and files |
 | `functions` | Account deletion, food search and push notifications |
 | `api` | Saker API: tells the app about this server, and runs AI |
 | `web` | The website (only with `SAKER_WEBSITE_DIR`) |

@@ -137,6 +137,20 @@ describe("login page", () => {
     expect(screen.queryByRole("list", { name: "Password requirements" })).not.toBeInTheDocument();
   });
 
+  it("keeps the email after a refused sign-in, and only then", async () => {
+    const { default: LoginPage } = await import("@/app/login/page");
+    const open = async (params: Record<string, string>) => render(await LoginPage({ searchParams: Promise.resolve(params) }));
+    let view = await open({});
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "athlete@saker.fit" } });
+    view.unmount();
+    view = await open({ error: "incorrect_credentials" });
+    expect(screen.getByLabelText("Email")).toHaveValue("athlete@saker.fit");
+    expect(view.container.querySelector('input[name="password"]')).toHaveValue("");
+    view.unmount();
+    await open({});
+    expect(screen.getByLabelText("Email")).toHaveValue("");
+  });
+
   it("validates the email inline after the field is left", async () => {
     const { default: LoginPage } = await import("@/app/login/page");
     render(await LoginPage({ searchParams: Promise.resolve({ mode: "create" }) }));

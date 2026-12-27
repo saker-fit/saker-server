@@ -81,9 +81,8 @@ const TermsOfService: React.FC = () => {
               4. Saker Pro Subscriptions
             </h2>
             <p>
-              Saker Pro is an optional paid subscription. It adds built-in AI that needs no API key, a larger photo
-              storage allowance, Pro extras for personalising the app (such as colour themes, home screen icons,
-              medal frames and rest-timer sounds), and a Pro badge. Everything that is free in Saker stays free
+              Saker Pro is an optional paid subscription. It adds built-in AI that needs no API key, Pro extras for
+              personalising the app (such as colour themes, home screen icons, medal frames and rest-timer sounds), and a Pro badge. Everything that is free in Saker stays free
               without it, including Basic AI on your phone, using the assistant with your own API key, and Connect AI.
             </p>
             <ul className="list-disc list-inside space-y-2 ml-4">

@@ -69,6 +69,9 @@ Required configuration:
 `SAKER_SYNC_STORE=unavailable` remains the global kill switch even when the
 canary allowlist is populated. Enable the PostgREST store and canary subjects as
 two separate deployment decisions; neither setting weakens the other.
+While the store is `unavailable`, the other signed-in routes (built-in AI, billing,
+weather, Garmin) still ask the Data API on the `SAKER_AUTH_ISSUER` origin whether
+the session may be used, and answer `503` when it cannot be reached.
 
 Tokens, domain payloads, server records, database error detail/hints, health
 data, GPS data, and free-form notes must never enter routine logs. The adapter

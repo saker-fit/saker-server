@@ -1,9 +1,9 @@
 {
   "description": "Names and types of the production database's public schema. Generated; see scripts/db-schema-snapshot.sql.",
   "project": "yhjrpgjglzzwgzvffjmv",
-  "latest_migration": "20261226140000",
-  "migration_count": 216,
-  "captured_on": "2026-12-24",
+  "latest_migration": "20261230146000",
+  "migration_count": 232,
+  "captured_on": "2026-12-27",
   "tables": {
     "account_deletion_requests": "id:uuid=,user_id:uuid,requested_via:text,status:text,failure_reason:text?,idempotency_key:text?,attempt_count:int4=,request_metadata:jsonb=,result_summary:jsonb=,created_at:timestamptz=,updated_at:timestamptz=,completed_at:timestamptz?",
     "activity_gear": "activity_id:int8,user_id:uuid,gear_id:uuid?,automatic:bool=",
@@ -91,7 +91,7 @@
     "post_likes": "id:uuid=,post_id:uuid,user_id:uuid,created_at:timestamptz=",
     "profiles": "id:uuid,display_name:text?,created_at:timestamptz=",
     "progress_photos": "id:uuid=,user_id:uuid=,taken_on:date,pose:text=,storage_path:text,note:text?,created_at:timestamptz=",
-    "push_devices": "id:uuid=,user_id:uuid=,provider:text,platform:text,token:text,environment:text=,app_build:int4?,created_at:timestamptz=,updated_at:timestamptz=,last_success_at:timestamptz?,failure_count:int4=,disabled_at:timestamptz?,disabled_reason:text?",
+    "push_devices": "id:uuid=,user_id:uuid=,provider:text,platform:text,token:text,environment:text=,app_build:int4?,created_at:timestamptz=,updated_at:timestamptz=,last_success_at:timestamptz?,failure_count:int4=,disabled_at:timestamptz?,disabled_reason:text?,session_id:uuid?",
     "push_preferences": "user_id:uuid=,comments:bool=,likes:bool=,new_followers:bool=,follow_requests:bool=,follow_accepted:bool=,updated_at:timestamptz=",
     "race_catalog": "id:text,source:text,source_race_id:text,name:text,name_search:text?=,city:text?,state:text,timezone:text,date:date,url:text?,theme:text,is_published:bool=,imported_at:timestamptz=,updated_at:timestamptz=",
     "race_catalog_distances": "id:text,race_id:text,name:text,date:date,start_local:text?,start_at_utc:timestamptz?,event_type:text,sport:text,sport_key:text,distance_m:int4?,distance_raw:text?,medal_label:text,tier:text,theme:text,imported_at:timestamptz=,updated_at:timestamptz=",
@@ -138,6 +138,7 @@
     "xp_events": "id:int8=,user_id:uuid,source_kind:text,source_ref:text,track:text,xp:int4,ranked:bool=,evidence_class:text?,occurred_at:timestamptz,local_day:date,rule_version:int4,details:jsonb=,created_at:timestamptz=,updated_at:timestamptz=,revoked_at:timestamptz?,revoked_reason:text?"
   },
   "other_tables": {
+    "private.account_move_usage": "user_id",
     "private.account_moves": "user_id",
     "private.activity_best_efforts": "user_id",
     "private.ai_change_context": "user_id",
@@ -150,6 +151,7 @@
     "private.billing_customers": "user_id",
     "private.billing_webhook_events": "user_id",
     "private.club_expedition_months": "user_id",
+    "private.club_mutes": "user_id",
     "private.club_progress_cache": "user_id",
     "private.deleted_suspended_identity_matches": "user_id",
     "private.entitlements": "user_id",
@@ -440,6 +442,7 @@
     "get_my_media_storage_usage": ["|0|jsonb|a"],
     "get_my_nutrition_days": ["p_from date, p_to date|0|jsonb|a"],
     "get_my_performance_snapshot": ["p_range text|1|jsonb|a"],
+    "get_my_post_for": ["p_workout_id bigint, p_activity_id bigint|2|jsonb|a"],
     "get_my_pr_count": ["p_days integer|1|jsonb|a"],
     "get_my_pro_status": ["|0|jsonb|a"],
     "get_my_progression": ["p_recent_limit integer|1|jsonb|a"],
@@ -549,6 +552,7 @@
     "moderate_club_member": ["p_club_id uuid, p_user_id uuid, p_action text, p_mute_hours integer|1|jsonb|a"],
     "move_planned_workouts_to_date": ["p_workout_ids bigint[], p_target_date date|0|void|a"],
     "my_clubs": ["|0|jsonb|a"],
+    "my_garmin_activity_ids": ["p_activity_ids bigint[]|1|bigint[]|a"],
     "my_gear": ["p_activity_id bigint|1|jsonb|a"],
     "my_race_day_kits": ["|0|jsonb|a"],
     "normalize_exercise_search_text": ["p_text text|0|text|a"],

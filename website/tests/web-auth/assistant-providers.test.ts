@@ -52,7 +52,7 @@ describe("OpenAI adapter", () => {
     const deltas: string[] = [];
     const turn = await adapterFor("openai").complete({
       key: "sk-test-key-123",
-      model: "gpt-5-mini",
+      model: "gpt-6-luna",
       system: "SYSTEM",
       messages: history,
       tools,
@@ -63,6 +63,7 @@ describe("OpenAI adapter", () => {
     expect(init.credentials).toBe("omit");
     expect(headers.Authorization).toBe("Bearer sk-test-key-123");
     expect(body.stream).toBe(true);
+    expect(body.reasoning_effort).toBe("none");
     expect(body.messages).toEqual([
       { role: "system", content: "SYSTEM" },
       { role: "user", content: "How is my weight?" },
@@ -116,10 +117,10 @@ describe("OpenAI adapter", () => {
   });
 
   it("tests a key against the chosen model", async () => {
-    const fetchMock = vi.fn(async () => json(200, { id: "gpt-5-mini" }));
+    const fetchMock = vi.fn(async () => json(200, { id: "gpt-6-luna" }));
     vi.stubGlobal("fetch", fetchMock);
-    await adapterFor("openai").test("sk-test-key-123", "gpt-5-mini");
-    expect(lastRequest(fetchMock).url).toBe("https://api.openai.com/v1/models/gpt-5-mini");
+    await adapterFor("openai").test("sk-test-key-123", "gpt-6-luna");
+    expect(lastRequest(fetchMock).url).toBe("https://api.openai.com/v1/models/gpt-6-luna");
     expect(lastRequest(fetchMock).init.method).toBe("GET");
   });
 });
@@ -230,12 +231,13 @@ describe("Gemini adapter", () => {
       ]),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const turn = await adapterFor("gemini").complete({ key: "AIzaTestKey123", model: "gemini-2.5-flash", system: "SYSTEM", messages: [], tools });
+    const turn = await adapterFor("gemini").complete({ key: "AIzaTestKey123", model: "gemini-3.8-flash", system: "SYSTEM", messages: [], tools });
     const { url, body, headers } = lastRequest(fetchMock);
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse");
     expect(url).not.toContain("AIza");
     expect(headers["x-goog-api-key"]).toBe("AIzaTestKey123");
     expect(body.systemInstruction).toEqual({ parts: [{ text: "SYSTEM" }] });
+    expect(body.generationConfig).toEqual({ thinkingConfig: { thinkingLevel: "low" } });
     expect(body.tools).toEqual([
       { functionDeclarations: [{ name: "get_weight_history", description: "Read-only. Weight entries.", parametersJsonSchema: tools[0]!.parameters }] },
     ]);
@@ -251,7 +253,7 @@ describe("Gemini adapter", () => {
     vi.stubGlobal("fetch", fetchMock);
     await adapterFor("gemini").complete({
       key: "AIzaTestKey123",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       system: "s",
       messages: [
         { role: "user", text: "Weight?" },

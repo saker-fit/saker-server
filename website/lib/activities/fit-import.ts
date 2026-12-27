@@ -6,9 +6,17 @@ import {
   type SessionMesg,
 } from "@garmin/fitsdk";
 
+import { scanFitFile } from "./fit-scan.ts";
+
 export const FIT_ACTIVITY_MAX_BYTES = 4 * 1024 * 1024;
 /** More than a whole day at one sample a second. */
 const FIT_ACTIVITY_MAX_RECORDS = 100_000;
+/**
+ * More than ten hours of beats. The decoder turns each one into up to 21, so
+ * beyond this the average comes from the session or the records alone.
+ */
+const FIT_ACTIVITY_MAX_MERGED_BEATS = 100_000;
+const TOO_MANY_SAMPLES = "That FIT file has more samples than Saker can read.";
 
 export type FitActivityModality =
   | "run"
@@ -483,6 +491,9 @@ export function parseFitActivityBuffer(
       );
     }
 
+    const scan = scanFitFile(buffer);
+    if (!scan.withinLimits) throw new FitActivityImportError(TOO_MANY_SAMPLES);
+
     const { messages, errors, profileVersion } = decoder.read({
       applyScaleAndOffset: true,
       convertDateTimesToDates: true,
@@ -490,7 +501,7 @@ export function parseFitActivityBuffer(
       expandComponents: true,
       expandSubFields: true,
       includeUnknownData: false,
-      mergeHeartRates: true,
+      mergeHeartRates: scan.heartRateSamples <= FIT_ACTIVITY_MAX_MERGED_BEATS,
     });
     const sessions = messages.sessionMesgs ?? [];
     const records = messages.recordMesgs ?? [];
@@ -501,7 +512,7 @@ export function parseFitActivityBuffer(
     }
 
     if (records.length > FIT_ACTIVITY_MAX_RECORDS) {
-      throw new FitActivityImportError("That FIT file has more samples than Saker can read.");
+      throw new FitActivityImportError(TOO_MANY_SAMPLES);
     }
 
     const sessionStartTimes = sessions

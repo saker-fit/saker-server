@@ -91,6 +91,18 @@ export function parseBlocks(source: string): Block[] {
 
 const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*(?=\S)[^*\n]*?\S\*)|(\[[^\]\n]+\]\(https:\/\/[^)\s]+\))/g;
 
+/**
+ * The site a link opens, or null when it is no valid address. A reply can
+ * repeat text that other people wrote, so its label may not be honest.
+ */
+function linkHost(href: string) {
+  try {
+    return new URL(href).host;
+  } catch {
+    return null;
+  }
+}
+
 export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
@@ -106,11 +118,15 @@ export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
     else if (match[5]) {
       const label = token.slice(1, token.indexOf("]("));
       const href = token.slice(token.indexOf("](") + 2, -1);
-      out.push(
-        <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-blue-300 underline underline-offset-2 hover:text-blue-200">
-          {label}
-        </a>,
-      );
+      const host = linkHost(href);
+      if (host === null) out.push(token);
+      else
+        out.push(
+          <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-blue-300 underline underline-offset-2 hover:text-blue-200">
+            {label}
+            {host === "saker.fit" ? null : <span className="break-all"> ({host})</span>}
+          </a>,
+        );
     }
     last = match.index + token.length;
   }

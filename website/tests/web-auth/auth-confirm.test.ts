@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const { verify, exchange, record, readPending, clearPending, getUser, setSession, verifierSignOut } = vi.hoisted(() => ({ verify: vi.fn(), exchange: vi.fn(), record: vi.fn(), readPending: vi.fn(), clearPending: vi.fn(), getUser: vi.fn(), setSession: vi.fn(), verifierSignOut: vi.fn() }));
+const { update, forget, codeSignOut, verify, exchange, record, readPending, clearPending, getUser, setSession, verifierSignOut } = vi.hoisted(() => ({ update: vi.fn(), forget: vi.fn(), codeSignOut: vi.fn(), verify: vi.fn(), exchange: vi.fn(), record: vi.fn(), readPending: vi.fn(), clearPending: vi.fn(), getUser: vi.fn(), setSession: vi.fn(), verifierSignOut: vi.fn() }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/pending-signup", () => ({ readPendingSignup: readPending, clearPendingSignup: clearPending }));
-vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => ({ auth: { getUser, setSession, exchangeCodeForSession: exchange } }) }));
-vi.mock("@/lib/supabase/stateless", () => ({ createSupabaseStatelessClient: () => ({ auth: { verifyOtp: verify, signOut: verifierSignOut } }) }));
+vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => ({ auth: { getUser, setSession, exchangeCodeForSession: exchange, updateUser: update, signOut: codeSignOut } }), forgetSessionCookies: forget }));
+vi.mock("@/lib/supabase/stateless", () => ({ createSupabaseStatelessClient: () => ({ auth: { verifyOtp: verify, updateUser: update, signOut: verifierSignOut } }) }));
 vi.mock("@/lib/auth/email-ownership", () => ({ recordVerifiedEmailOwnership: record }));
 import { GET, POST } from "@/app/auth/confirm/route";
+const PASSWORD = "TypedPass12";
 function confirmation(body: string, origin = "https://saker.fit") {
-  return POST(new NextRequest("https://saker.fit/auth/confirm", { method: "POST", headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" }, body }));
+  return POST(new NextRequest("https://saker.fit/auth/confirm", { method: "POST", headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" }, body: body.includes("type=signup") && !body.includes("password=") ? `${body}&password=${PASSWORD}` : body }));
 }
 describe("mail confirmation", () => {
   const providerUser = { id: "provider-owner", email: "verified@example.invalid" };
-  beforeEach(() => { verify.mockReset().mockResolvedValue({ data: {user:providerUser}, error: null }); exchange.mockReset().mockResolvedValue({ data: {user:providerUser}, error: null }); record.mockReset().mockResolvedValue(true); readPending.mockReset().mockResolvedValue(null); clearPending.mockReset().mockResolvedValue(undefined); getUser.mockReset().mockResolvedValue({ data: { user: null }, error: null }); setSession.mockReset().mockResolvedValue({ data: {}, error: null }); verifierSignOut.mockReset().mockResolvedValue({ error: null }); });
+  beforeEach(() => { update.mockReset().mockResolvedValue({ error: null }); forget.mockReset().mockResolvedValue(undefined); codeSignOut.mockReset().mockResolvedValue({ error: null }); verify.mockReset().mockResolvedValue({ data: {user:providerUser}, error: null }); exchange.mockReset().mockResolvedValue({ data: {user:providerUser}, error: null }); record.mockReset().mockResolvedValue(true); readPending.mockReset().mockResolvedValue(null); clearPending.mockReset().mockResolvedValue(undefined); getUser.mockReset().mockResolvedValue({ data: { user: null }, error: null }); setSession.mockReset().mockResolvedValue({ data: {}, error: null }); verifierSignOut.mockReset().mockResolvedValue({ error: null }); });
   const session = { access_token: "access", refresh_token: "refresh", user: providerUser };
   it("never switches a signed-in browser to the account a link was sent for", async () => {
     getUser.mockResolvedValue({ data: { user: { id: "someone-else" } }, error: null });
@@ -33,6 +35,42 @@ describe("mail confirmation", () => {
     const response = await confirmation("token_hash=link&type=magiclink&next=%2Fcalendar");
     expect(setSession).toHaveBeenCalled();
     expect(response.headers.get("location")).toBe("https://saker.fit/auth/confirm-email?status=signed_in&next=%2Fcalendar");
+  });
+  it("sets the typed password before a sign-up link signs anyone in", async () => {
+    const order: string[] = [];
+    verify.mockResolvedValue({ data: { user: providerUser, session }, error: null });
+    update.mockImplementation(async (value: unknown) => { order.push("password"); expect(value).toEqual({ password: PASSWORD }); return { error: null }; });
+    setSession.mockImplementation(async () => { order.push("session"); return { error: null }; });
+    const response = await confirmation("token_hash=link&type=signup&next=%2Fdashboard");
+    expect(order).toEqual(["password", "session"]);
+    expect(response.headers.get("location")).not.toContain(PASSWORD);
+  });
+  it("does not spend a sign-up link without a usable password", async () => {
+    const response = await confirmation("token_hash=link&type=signup&next=%2Fcalendar&password=short");
+    expect(verify).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe("https://saker.fit/auth/confirm-email?token_hash=link&type=signup&next=%2Fcalendar&status=password");
+  });
+  it.each(["type=signup", "type=email"])("signs nobody in when a new account's password was not saved (%s)", async (type) => {
+    verify.mockResolvedValue({ data: { user: { ...providerUser, email_confirmed_at: new Date().toISOString() }, session }, error: null });
+    update.mockResolvedValue({ error: { status: 422, code: "weak_password" } });
+    const response = await confirmation(`token_hash=link&${type}&next=%2Fdashboard`);
+    expect(setSession).not.toHaveBeenCalled(); expect(record).not.toHaveBeenCalled();
+    expect(verifierSignOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(response.headers.get("location")).toBe("https://saker.fit/auth/confirm-email?status=password_failed");
+  });
+  it("applies the same to a code link for a sign-up from this browser", async () => {
+    const user = { ...providerUser, email_confirmed_at: new Date().toISOString() };
+    exchange.mockResolvedValue({ data: { user }, error: null });
+    readPending.mockResolvedValue({ email: providerUser.email, sentAt: 1 });
+    expect((await confirmation("code=single-use&next=%2Fdashboard")).headers.get("location")).toContain("status=password_failed");
+    expect(codeSignOut).toHaveBeenCalled(); expect(forget).toHaveBeenCalled(); expect(update).not.toHaveBeenCalled();
+    expect((await confirmation(`code=single-use&next=%2Fdashboard&password=${PASSWORD}`)).headers.get("location")).toBe("https://saker.fit/dashboard");
+    expect(update).toHaveBeenCalledWith({ password: PASSWORD });
+  });
+  it("asks nothing of an account that was confirmed before", async () => {
+    verify.mockResolvedValue({ data: { user: { ...providerUser, email_confirmed_at: "2026-01-01T00:00:00Z" }, session }, error: null });
+    await confirmation("token_hash=link&type=magiclink");
+    expect(update).not.toHaveBeenCalled(); expect(setSession).toHaveBeenCalled();
   });
   it("does not accept invite tokens", async () => {
     await confirmation("token_hash=opaque&type=invite");
@@ -119,7 +157,7 @@ describe("mail confirmation", () => {
       POST(new NextRequest("https://saker.fit/auth/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers },
-        body: "token_hash=opaque&type=signup&next=%2Fdashboard",
+        body: `token_hash=opaque&type=signup&next=%2Fdashboard&password=${PASSWORD}`,
       }));
     const accepted = await post({ Origin: "null", "Sec-Fetch-Site": "same-origin" });
     expect(accepted.headers.get("location")).toBe("https://saker.fit/dashboard");

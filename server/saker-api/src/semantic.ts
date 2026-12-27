@@ -16,6 +16,7 @@ import {
   waterDecoder,
   fastingDecoder,
   type Decoder,
+  type TrainingContext,
 } from '../client/src/contracts.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -145,6 +146,8 @@ export type GarminFilledLookup = (
   userId: string,
   activityIds: string[],
 ) => Promise<Map<string, Set<string>>>;
+/** The account whose data was read; rejects when it cannot be told. */
+type OwnerLookup = () => Promise<string>;
 const garminFilledFields = [
   'distance_m',
   'calories',
@@ -153,7 +156,7 @@ const garminFilledFields = [
 ] as const;
 
 async function activitiesWithoutGarmin(
-  userId: string,
+  owner: OwnerLookup,
   items: unknown[],
   lookup: GarminFilledLookup | undefined,
 ): Promise<unknown[]> {
@@ -165,7 +168,7 @@ async function activitiesWithoutGarmin(
   let filled: Map<string, Set<string>> | null;
   try {
     filled = await lookup(
-      userId,
+      await owner(),
       manual.map((row) => String(row.id)),
     );
   } catch {
@@ -185,13 +188,13 @@ async function activitiesWithoutGarmin(
 
 async function withoutGarmin(
   resource: SemanticResource,
-  userId: string,
+  owner: OwnerLookup,
   items: unknown[],
   lookup: GarminDaysLookup | undefined,
   filledLookup: GarminFilledLookup | undefined,
 ): Promise<unknown[]> {
   if (resource === 'health_activities')
-    return activitiesWithoutGarmin(userId, items, filledLookup);
+    return activitiesWithoutGarmin(owner, items, filledLookup);
   // Without Garmin set up on this server there are no Garmin numbers to remove.
   if (lookup === undefined || items.length === 0) return items;
   const dates = items
@@ -203,7 +206,7 @@ async function withoutGarmin(
   let byDate: Map<string, Set<string>> | null = new Map();
   if (first !== undefined && last !== undefined) {
     try {
-      byDate = await lookup(userId, first, last);
+      byDate = await lookup(await owner(), first, last);
     } catch {
       byDate = null; // Unknown: blank every number rather than risk sending Garmin data.
     }
@@ -355,6 +358,44 @@ function readQuery(
       : {}),
   };
 }
+/**
+ * A delegated principal's subject is its AI connection id, not an account id, so the store is
+ * asked whose connection it is. Every connection holds profile:read, which `me` needs.
+ */
+async function dataOwner(
+  principal: AuthenticatedPrincipal,
+  store: SemanticStore | undefined,
+): Promise<string> {
+  if (principal.delegation === undefined) return principal.subject;
+  const id = record(await store?.me?.(principal)).id;
+  if (typeof id !== 'string' || !uuid.test(id))
+    throw new Error('Unknown connection owner');
+  return id;
+}
+/**
+ * The training context holds the weight goal and the nutrition targets. A connected assistant gets
+ * each one only with permission for that data; the athlete's own session gets both.
+ */
+async function contextForCaller(
+  principal: AuthenticatedPrincipal,
+  store: SemanticStore | undefined,
+  context: TrainingContext,
+): Promise<TrainingContext> {
+  if (principal.delegation === undefined) return context;
+  let permissions: unknown;
+  try {
+    permissions = record(await store?.me?.(principal)).permissions;
+  } catch {
+    permissions = undefined; // Unknown: leave both out.
+  }
+  const may = (permission: SakerPermission) =>
+    Array.isArray(permissions) && permissions.includes(permission);
+  return {
+    ...context,
+    weight_goal: may('weight:read') ? context.weight_goal : null,
+    nutrition_targets: may('nutrition:read') ? context.nutrition_targets : null,
+  };
+}
 function binding(
   principal: AuthenticatedPrincipal,
   config: SakerApiConfig,
@@ -489,6 +530,12 @@ export function registerSemanticRoutes(
                 throw new Error('Invalid item');
               return workoutDetailDecoder(body.item);
             }
+            if (resource === 'context')
+              return await contextForCaller(
+                principal,
+                options.semanticStore,
+                contextDecoder(body),
+              );
             if (window === 'summary' || window === 'none') return decode(body);
             if (
               !Array.isArray(body.items) ||
@@ -526,7 +573,7 @@ export function registerSemanticRoutes(
                 garminResources.has(resource) && !includeGarmin
                   ? await withoutGarmin(
                       resource,
-                      principal.subject,
+                      () => dataOwner(principal, options.semanticStore),
                       decoded,
                       options.garminDays,
                       options.garminFilled,

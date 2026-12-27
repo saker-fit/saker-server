@@ -1,0 +1,37 @@
+{
+  "domain": "weight",
+  "snapshot_cursor": 1200,
+  "has_more": true,
+  "server_time": "2026-08-26T00:36:01.000Z",
+  "records": [
+    {
+      "entity_type": "weight_entry",
+      "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334411",
+      "change_type": "upsert",
+      "version": 2,
+      "changed_at": "2026-08-26T00:32:01.000Z",
+      "record": {
+        "sync_id": "0198b7f6-4d2a-7a8b-bc9d-001122334411",
+        "weight_kg": 81.0,
+        "logged_at": "2026-08-26T00:30:00.000Z",
+        "log_source": "manual",
+        "server_version": 2
+      }
+    },
+    {
+      "entity_type": "weight_entry",
+      "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334417",
+      "change_type": "upsert",
+      "version": 1,
+      "changed_at": "2026-08-26T00:33:45.000Z",
+      "record": {
+        "sync_id": "0198b7f6-4d2a-7a8b-bc9d-001122334417",
+        "weight_kg": 80.7,
+        "logged_at": "2026-08-26T00:33:40.000Z",
+        "log_source": "health_connect",
+        "server_version": 1
+      }
+    }
+  ],
+  "next_page_token": "sp1_fixture_next_page_not_a_credential"
+}

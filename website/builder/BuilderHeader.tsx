@@ -7,6 +7,7 @@ import { useAuth } from './useAuth';
 import type { LoadedPlanFromSupabaseResult } from './loadFromDevice';
 import { loadDevicePlanIntoBuilder } from './devicePlanImport';
 import { loadCompletedPlannerActivities } from './completedActivities';
+import { hasOnlyStarterPlanTargets } from './premadeTemplates';
 import CompileReviewModal from './CompileReviewModal';
 import {
     compileBuilderPlan,
@@ -183,12 +184,32 @@ const GuestSendModal: React.FC<{
 
 /* ─── Send to Device Modal ─────────────────────────────────────── */
 
+/** null when the plan has no calorie targets to send. */
+type CalorieTargetsChoice = { replace: boolean; onChange: (replace: boolean) => void } | null;
+
+const CalorieTargetsCheckbox: React.FC<{ choice: CalorieTargetsChoice; disabled: boolean }> = ({ choice, disabled }) => choice && (
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-builder text-builder-text">
+        <input
+            type="checkbox"
+            checked={choice.replace}
+            disabled={disabled}
+            onChange={(event) => choice.onChange(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-builder-accent"
+        />
+        <span>
+            Also replace my calorie targets
+            <span className="block text-xs text-builder-muted">Leave this off to keep the targets you have in the app.</span>
+        </span>
+    </label>
+);
+
 const SendToDeviceModal: React.FC<{
     open: boolean;
     onClose: () => void;
     onSend: (startDate: string) => void;
     sending: boolean;
-}> = ({ open, onClose, onSend, sending }) => {
+    calorieTargets: CalorieTargetsChoice;
+}> = ({ open, onClose, onSend, sending, calorieTargets }) => {
     const [startDate, setStartDate] = useState(() => {
         return getCurrentDateString(); // default to today in the browser's local timezone
     });
@@ -229,6 +250,8 @@ const SendToDeviceModal: React.FC<{
                         This will replace your current plan on the mobile app. Day 1 of your plan will be scheduled for the date above.
                     </p>
 
+                    <CalorieTargetsCheckbox choice={calorieTargets} disabled={sending} />
+
                     <button
                         onClick={() => onSend(startDate)}
                         disabled={sending || !startDate}
@@ -256,7 +279,8 @@ const LoadedPlanSendChoiceModal: React.FC<{
     onUpdateCurrent: () => void;
     onSendAsNew: () => void;
     sending: boolean;
-}> = ({ open, onClose, onUpdateCurrent, onSendAsNew, sending }) => {
+    calorieTargets: CalorieTargetsChoice;
+}> = ({ open, onClose, onUpdateCurrent, onSendAsNew, sending, calorieTargets }) => {
     const panelRef=useRef<HTMLDivElement>(null);
     const dialogId=useId();
     useDialogFocus(open,panelRef,onClose,sending);
@@ -285,6 +309,8 @@ const LoadedPlanSendChoiceModal: React.FC<{
                     <p className="text-sm text-builder-muted font-builder">
                         This draft matches the plan currently loaded on your device.
                     </p>
+
+                    <CalorieTargetsCheckbox choice={calorieTargets} disabled={sending} />
 
                     <button
                         onClick={onUpdateCurrent}
@@ -1179,6 +1205,15 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
         }
     }, [addToast, collectCurrentPlanIssues, openReviewModal]);
 
+    // A starter plan brings its own calorie targets; replacing the person's goal is their choice.
+    const [targetsChoice, setTargetsChoice] = useState<{ targets: typeof nutritionTargets; replace: boolean } | null>(null);
+    const hasCalorieTargets = builderSettings.nutritionEnabled && Object.keys(nutritionTargets).length > 0;
+    const starterTargets = useMemo(() => hasOnlyStarterPlanTargets(nutritionTargets), [nutritionTargets]);
+    const replaceTargets = targetsChoice?.targets === nutritionTargets ? targetsChoice.replace : !starterTargets;
+    const calorieTargets: CalorieTargetsChoice = hasCalorieTargets
+        ? { replace: replaceTargets, onChange: (replace) => setTargetsChoice({ targets: nutritionTargets, replace }) }
+        : null;
+
     const handleSendToDevice = useCallback(async ({
         publishMode,
         startDate,
@@ -1207,7 +1242,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
             const publishInput = {
                 name: name || 'Untitled Plan', description: description || 'Created with Saker Builder',sessions,weekCount,
                 ...(startDate ? {startDate} : {}),
-                ...(builderSettings.nutritionEnabled ? {nutritionTargets} : {}),exerciseSelectionsBySession,publishMode,
+                ...(builderSettings.nutritionEnabled && (replaceTargets || !hasCalorieTargets) ? {nutritionTargets} : {}),exerciseSelectionsBySession,publishMode,
                 ...(publishMode === 'update_current' && loadedDeviceProgramId != null ? {
                     loadedDeviceProgramId,loadedDeviceRevision:loadedDeviceRevision ?? undefined,loadedDeviceSessionIdentityByBuilderSessionId,
                 } : {}),
@@ -1281,6 +1316,8 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
         description,
         builderSettings.nutritionEnabled,
         nutritionTargets,
+        replaceTargets,
+        hasCalorieTargets,
         onPlanSaved,
     ]);
 
@@ -1721,6 +1758,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                 onClose={() => setSendModalOpen(false)}
                 onSend={(startDate) => void handleSendToDevice({ publishMode: 'create_new', startDate })}
                 sending={sending}
+                calorieTargets={calorieTargets}
             />
 
             <LoadedPlanSendChoiceModal
@@ -1729,6 +1767,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                 onUpdateCurrent={() => void handleSendToDevice({ publishMode: 'update_current' })}
                 onSendAsNew={handleSendAsNewPlan}
                 sending={sending}
+                calorieTargets={calorieTargets}
             />
 
             <CompileReviewModal

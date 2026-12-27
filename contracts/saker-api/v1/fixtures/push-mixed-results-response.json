@@ -1,0 +1,57 @@
+{
+  "request_id": "0198b7f6-4d2a-7a8b-8c9d-001122334401",
+  "request_status": "accepted",
+  "server_time": "2026-08-26T00:32:01.000Z",
+  "operation_results": [
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334404",
+      "operation_status": "applied",
+      "server_version": 1,
+      "server_record": {
+        "sync_id": "0198b7f6-4d2a-7a8b-bc9d-001122334411",
+        "weight_kg": 81.2,
+        "logged_at": "2026-08-26T00:30:00.000Z",
+        "log_source": "manual",
+        "server_version": 1
+      }
+    },
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334405",
+      "operation_status": "duplicate",
+      "server_version": 4,
+      "server_record": {
+        "sync_id": "0198b7f6-4d2a-7a8b-bc9d-001122334412",
+        "amount_ml": 500,
+        "logged_at": "2026-08-25T18:00:00.000Z",
+        "server_version": 4
+      }
+    },
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334406",
+      "operation_status": "conflict",
+      "conflict": {
+        "code": "stale_base_version",
+        "entity_type": "weight_entry",
+        "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334413",
+        "base_version": 1,
+        "server_version": 2,
+        "server_change_type": "upsert",
+        "server_changed_at": "2026-08-26T00:31:50.000Z",
+        "message": "The entry changed on another device.",
+        "server_record": {
+          "sync_id": "0198b7f6-4d2a-7a8b-bc9d-001122334413",
+          "weight_kg": 80.1,
+          "logged_at": "2026-08-25T14:00:00.000Z",
+          "log_source": "manual",
+          "server_version": 2
+        }
+      }
+    },
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334407",
+      "operation_status": "rejected",
+      "error_code": "invalid_amount_ml",
+      "error_message": "amount_ml must be positive."
+    }
+  ]
+}

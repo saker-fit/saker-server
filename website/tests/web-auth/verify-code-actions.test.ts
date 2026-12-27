@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { cookieJar, verifyOtp, resend, record, redirectMock } = vi.hoisted(() => ({
+const { cookieJar, verifyOtp, updateUser, verifierSignOut, setSession, resend, record, redirectMock } = vi.hoisted(() => ({
+  updateUser: vi.fn(),
+  verifierSignOut: vi.fn(),
+  setSession: vi.fn(),
   cookieJar: new Map<string, string>(),
   verifyOtp: vi.fn(),
   resend: vi.fn(),
@@ -21,7 +24,10 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
-  createSupabaseServerClient: async () => ({ auth: { verifyOtp, resend } }),
+  createSupabaseServerClient: async () => ({ auth: { setSession, resend } }),
+}));
+vi.mock("@/lib/supabase/stateless", () => ({
+  createSupabaseStatelessClient: () => ({ auth: { verifyOtp, updateUser, signOut: verifierSignOut } }),
 }));
 vi.mock("@/lib/auth/email-ownership", () => ({ recordVerifiedEmailOwnership: record }));
 const rate = vi.hoisted(() => ({ allowed: true, subjects: [] as string[], refuse: null as string | null }));
@@ -44,8 +50,11 @@ import {
 
 const EMAIL = "new.athlete@example.invalid";
 
+const PASSWORD = "Typed Pass 12";
+
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("password", PASSWORD);
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
@@ -60,9 +69,12 @@ describe("sign-up code entry", () => {
     rate.refuse = null;
     rate.subjects = [];
     verifyOtp.mockReset().mockResolvedValue({
-      data: { session: { access_token: "session" }, user: { id: "user-1", email: EMAIL } },
+      data: { session: { access_token: "session", refresh_token: "refresh" }, user: { id: "user-1", email: EMAIL } },
       error: null,
     });
+    updateUser.mockReset().mockResolvedValue({ data: {}, error: null });
+    verifierSignOut.mockReset().mockResolvedValue({ error: null });
+    setSession.mockReset().mockResolvedValue({ data: {}, error: null });
     resend.mockReset().mockResolvedValue({ data: {}, error: null });
     record.mockReset().mockResolvedValue(true);
     await writePendingSignup({ email: EMAIL, sentAt: Date.now() - 120_000 });
@@ -75,6 +87,51 @@ describe("sign-up code entry", () => {
     expect(verifyOtp).toHaveBeenCalledWith({ email: EMAIL, token: "123456", type: "signup" });
     expect(record).toHaveBeenCalledWith({ id: "user-1", email: EMAIL });
     expect(cookieJar.has(PENDING_SIGNUP_COOKIE)).toBe(false);
+  });
+
+  it("makes the typed password the account's password before the browser gets the session", async () => {
+    const order: string[] = [];
+    updateUser.mockImplementation(async (value: unknown) => { order.push("password"); expect(value).toEqual({ password: PASSWORD }); return { error: null }; });
+    setSession.mockImplementation(async () => { order.push("session"); return { error: null }; });
+    await expect(verifySignupCode({ message: "" }, form({ code: "123456" }))).rejects.toThrow("redirect:/dashboard");
+    expect(order).toEqual(["password", "session"]);
+    expect(setSession).toHaveBeenCalledWith({ access_token: "session", refresh_token: "refresh" });
+    expect([...cookieJar.values()].join()).not.toContain(PASSWORD);
+  });
+
+  it("treats 'same password' as saved, also after a lost reply", async () => {
+    updateUser
+      .mockRejectedValueOnce(new Error("socket closed"))
+      .mockResolvedValue({ error: { code: "same_password", status: 422 } });
+    await expect(verifySignupCode({ message: "" }, form({ code: "123456" }))).rejects.toThrow("redirect:/dashboard");
+    expect(updateUser).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["a refusal", { code: "weak_password", status: 422 }, 1],
+    ["an outage", { status: 503 }, 3],
+  ])("never lets anyone in when the password was not saved: %s", async (_name, error, tries) => {
+    updateUser.mockResolvedValue({ error });
+    const result = await verifySignupCode({ message: "" }, form({ code: "123456" }));
+    expect(result).toEqual({ message: expect.stringContaining("couldn't save your password"), continueAt: "reset" });
+    expect(updateUser).toHaveBeenCalledTimes(tries);
+    expect(setSession).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect(verifierSignOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("asks for a usable password before spending the code", async () => {
+    for (const password of ["", "short1A", "alllowercase1"]) {
+      const result = await verifySignupCode({ message: "" }, form({ code: "123456", password }));
+      expect(result.message).toMatch(password ? /at least 10 characters/ : /password/);
+    }
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("sends the person to sign in when only the session could not be handed over", async () => {
+    setSession.mockResolvedValue({ error: { status: 500 } });
+    expect(await verifySignupCode({ message: "" }, form({ code: "123456" }))).toMatchObject({ continueAt: "sign-in" });
   });
 
   it("never takes the address from the form", async () => {

@@ -76,7 +76,9 @@ export default function SelfHostPage() {
             <li>On the sign-in screen, tap <strong className="text-white">Use my own server</strong>.</li>
             <li>Enter the address and tap <strong className="text-white">Check server</strong>.</li>
             <li>Tap <strong className="text-white">Use this server</strong>, then close Saker and open it again.</li>
-            <li>Tap <strong className="text-white">Sign Up</strong>. The account exists only on your server.</li>
+            <li>Tap <strong className="text-white">Sign Up</strong>. The account exists only on your server. If it asks for an
+              invite code (the usual choice from server version 0.11), run <code className="text-slate-200">./users.sh invite</code> on the computer to make one.
+            </li>
           </ol>
         </Section>
 
@@ -103,7 +105,7 @@ export default function SelfHostPage() {
         <Section title="Before you invite people">
           <ul className="list-disc space-y-2 pl-6 marker:text-slate-500">
             <li>Whoever runs the server can read everything on it. Tell the people who join.</li>
-            <li>Use long passwords. Once everyone has an account, close sign-ups: the manual shows the one line to change.</li>
+            <li>Use long passwords. From version 0.11, sign-ups are by invite unless you choose otherwise; the quick try is open to anyone with the address. Once everyone has an account, you can close sign-ups: the manual shows how.</li>
             <li>Never delete the <code className="text-slate-200">.env</code> file. It holds the keys to every account.</li>
             <li>You look after updates and backups. We can&apos;t recover data from a server we don&apos;t run.</li>
           </ul>
@@ -113,10 +115,13 @@ export default function SelfHostPage() {
           <ul className="list-disc space-y-2 pl-6 marker:text-slate-500">
             <li>Workouts, plans, food, weight, health imports, photos and the feed come from the same app and database design.</li>
             <li>You can follow people and join clubs on other Saker servers. This needs an address that stays the same.</li>
-            <li>AI works with your own Anthropic key for everyone on the server, or each person&apos;s own key.</li>
+            <li>AI works with your own Anthropic key for everyone on the server, or each person&apos;s own key. From version 0.11 it can also use a model you run yourself with Ollama.</li>
             <li>Garmin Connect, leaderboards and connecting ChatGPT or Claude accounts work only on Saker Cloud.</li>
             <li>The race list starts empty. People can add their own races.</li>
-            <li>Accounts can&apos;t be moved between servers yet.</li>
+            <li>
+              From server version 0.11, you can take an account from one server to another in the app, under{" "}
+              <strong className="text-white">Settings &gt; Move to another server</strong>. Garmin data stays behind.
+            </li>
           </ul>
         </Section>
 

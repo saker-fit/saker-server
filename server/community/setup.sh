@@ -264,12 +264,23 @@ project_in_use() { # project_in_use NAME: true when another folder runs a projec
   [[ -n "$dirs" && "$dirs" != "$here" ]]
 }
 copy=1
-while project_in_use "$COMPOSE_PROJECT_NAME"; do
+running=false
+while :; do
+  if project_in_use "$COMPOSE_PROJECT_NAME"; then
+    running=true
+  elif docker volume inspect "${COMPOSE_PROJECT_NAME}_pgdata" >/dev/null 2>&1; then
+    # Data without its .env: new keys cannot open it, so it is left alone.
+    echo "Docker still holds the data of an earlier Saker server (\"$COMPOSE_PROJECT_NAME\"). It is left as it is."
+    # Its containers can still be there, and hold its ports.
+    [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")" ]] || running=true
+  else
+    break
+  fi
   copy=$((copy + 1))
   COMPOSE_PROJECT_NAME="saker-community-$copy"
 done
 SAKER_LOCAL_BIND=127.0.0.1:8000
-if (( copy > 1 )); then
+if $running; then
   offset=$(( (copy - 1) * 10 ))
   SAKER_LOCAL_BIND="127.0.0.1:$((8000 + offset))"
   if [[ "$SAKER_HTTP_BIND" == 127.0.0.1:* ]]; then
@@ -280,6 +291,8 @@ if (( copy > 1 )); then
   fi
   if $local_trial; then SAKER_ORIGIN="http://$SAKER_LOCAL_BIND"; fi
   echo "Another Saker server already runs on this computer, so this one is \"$COMPOSE_PROJECT_NAME\" on $SAKER_LOCAL_BIND."
+elif (( copy > 1 )); then
+  echo "This server starts empty and is called \"$COMPOSE_PROJECT_NAME\"."
 fi
 local_port="${SAKER_LOCAL_BIND##*:}"
 

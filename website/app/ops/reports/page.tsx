@@ -220,6 +220,14 @@ function FederationReportCard({ report }: { report: FederationReport }) {
         report {report.id} · post {report.postId}
         {report.commentId ? ` · comment ${report.commentId}` : ""}
       </p>
+      {report.postServer ? (
+        <p className="mt-2 text-sm text-builder-text">
+          On a post from {report.postServer}, which sent this text and the name under it.
+          {report.handle.endsWith(`@${report.postServer}`)
+            ? ""
+            : ` Saker can't check that ${report.handle} wrote it. Blocking here blocks ${report.postServer}.`}
+        </p>
+      ) : null}
       <div className="mt-3 space-y-1 whitespace-pre-wrap break-words rounded-2xl border border-builder-border bg-builder-bg/60 p-4 text-sm">
         {report.shownText.length === 0 ? <p className="text-builder-muted">No text.</p> : null}
         {report.shownText.map((line, index) => (

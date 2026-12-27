@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { headers } from "next/headers";
 
+import { createAuthFetch } from "./auth-fetch.ts";
 import type { Database } from "./database.types.ts";
 import { getSupabaseAnonKey, getSupabaseUrl } from "./env.ts";
 
@@ -10,6 +12,7 @@ import { getSupabaseAnonKey, getSupabaseUrl } from "./env.ts";
  */
 export function createSupabaseStatelessClient() {
   return createClient<Database>(getSupabaseUrl(), getSupabaseAnonKey(), {
+    global: { fetch: createAuthFetch(headers).fetch },
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
 }

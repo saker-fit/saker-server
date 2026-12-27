@@ -161,7 +161,23 @@ export type ChangesetApplied = z.infer<typeof changesetAppliedDecoder>;
 export function domainScopes(domain: AssistantChangeDomain): readonly SakerScope[] {
   return assistantToolSpec.changeDomains[domain].scopes as readonly SakerScope[];
 }
-export function changesetScopes(changes: readonly { domain: AssistantChangeDomain }[]): SakerScope[] {
-  return [...new Set(changes.flatMap((change) => domainScopes(change.domain)))];
+/** A change as proposed (`payload`) or as previewed (`after`). */
+interface ScopedChange {
+  readonly domain: AssistantChangeDomain;
+  readonly payload?: unknown;
+  readonly after?: unknown;
+}
+/** The database asks for the same: a program can also replace the daily calorie and macro targets. */
+export function changesetScopes(changes: readonly ScopedChange[]): SakerScope[] {
+  const setsTargets = (value: unknown) =>
+    Array.isArray((value as { nutrition_targets?: unknown } | null | undefined)?.nutrition_targets);
+  return [
+    ...new Set(
+      changes.flatMap((change) => [
+        ...domainScopes(change.domain),
+        ...(change.domain === "programs" && (setsTargets(change.payload) || setsTargets(change.after)) ? domainScopes("nutrition") : []),
+      ]),
+    ),
+  ];
 }
 export const changeDomains = domains;

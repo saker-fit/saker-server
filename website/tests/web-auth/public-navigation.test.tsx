@@ -39,6 +39,14 @@ describe("public header", () => {
     const nav = screen.getByRole("navigation", { name: "Mobile navigation" });
     expect(linkNames(nav)).toEqual(expectedOrder);
   });
+
+  it("closes the mobile menu with Escape and puts focus back on its button", () => {
+    render(<Header />);
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open navigation" })).toHaveFocus();
+  });
 });
 
 describe("footer and /start", () => {

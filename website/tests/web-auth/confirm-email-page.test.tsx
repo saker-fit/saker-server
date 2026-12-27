@@ -1,8 +1,9 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { resend, writePending, redirectMock } = vi.hoisted(() => ({
+const { resend, writePending, readPending, redirectMock } = vi.hoisted(() => ({
+  readPending: vi.fn(async (): Promise<unknown> => null),
   resend: vi.fn(),
   writePending: vi.fn(),
   redirectMock: vi.fn((url: string) => {
@@ -18,7 +19,7 @@ vi.mock("next/link", () => ({
     React.createElement("a", { href, className }, children),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => ({ auth: { resend } }) }));
-vi.mock("@/lib/auth/pending-signup", () => ({ writePendingSignup: writePending }));
+vi.mock("@/lib/auth/pending-signup", () => ({ writePendingSignup: writePending, readPendingSignup: readPending }));
 vi.mock("@/components/auth/TurnstileWidget", () => ({ default: () => <div data-testid="turnstile" /> }));
 
 import { resendConfirmation } from "@/app/auth/confirm-email/actions";
@@ -50,6 +51,29 @@ describe("confirm-email page", () => {
   it("still asks before spending a link's one-use token (scanner-safe)", async () => {
     render(await ConfirmEmailPage({ searchParams: Promise.resolve({ token_hash: "opaque", type: "signup" }) }));
     expect(screen.getByRole("button", { name: "Confirm email" })).toBeInTheDocument();
+  });
+
+  it("asks for the password before a sign-up link can be confirmed", async () => {
+    render(await ConfirmEmailPage({ searchParams: Promise.resolve({ token_hash: "opaque", type: "signup" }) }));
+    const button = screen.getByRole("button", { name: "Confirm email" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/^Password for your Saker account/), { target: { value: "TypedPass12" } });
+    expect(button).toBeEnabled();
+  });
+
+  it("asks for it with a code link only while a sign-up waits in this browser", async () => {
+    const page = () => ConfirmEmailPage({ searchParams: Promise.resolve({ code: "single-use" }) });
+    const { unmount } = render(await page());
+    expect(screen.queryByLabelText(/^Password for/)).not.toBeInTheDocument();
+    unmount();
+    readPending.mockResolvedValueOnce({ email: "a@b.co", sentAt: 1 });
+    render(await page());
+    expect(screen.getByLabelText(/^Password for/)).toBeInTheDocument();
+  });
+
+  it("sends the person to choose a password when it could not be saved", async () => {
+    render(await ConfirmEmailPage({ searchParams: Promise.resolve({ status: "password_failed" }) }));
+    expect(screen.getByRole("link", { name: "Choose a password" })).toHaveAttribute("href", "/auth/reset-password?mode=request");
   });
 
   it("puts a security check on the resend form", async () => {

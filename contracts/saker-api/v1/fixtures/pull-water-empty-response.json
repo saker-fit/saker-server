@@ -1,0 +1,9 @@
+{
+  "pull_status": "changes",
+  "domain": "water",
+  "from_cursor": 42,
+  "next_cursor": 42,
+  "has_more": false,
+  "server_time": "2026-08-26T00:35:00.000Z",
+  "changes": []
+}

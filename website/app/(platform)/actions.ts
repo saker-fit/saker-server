@@ -29,7 +29,7 @@ function normalizeActivityVisibility(value: unknown): ActivityVisibility {
 }
 
 export async function signOutAction() {
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient({ signingOut: true });
   await supabase.auth.signOut({ scope: "local" });
   redirect(buildSignedOutRedirectPath("/"));
 }

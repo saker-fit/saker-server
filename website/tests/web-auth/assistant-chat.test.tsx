@@ -51,6 +51,8 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
           changes: [{ title: "Move workout: Easy run", before: { scheduled_date: "2026-11-08" }, after: { scheduled_date: "2026-11-09" } }],
         },
       });
+    if (body.name === "get_training_context")
+      return json({ ok: true, result: { time_zone: "UTC", weight_goal: { target_weight_kg: 75.5 }, nutrition_targets: { energy_kcal: 2345 } } });
     return json({ ok: true, result: { items: [] } });
   }
   throw new Error("Unexpected fetch " + url);
@@ -84,7 +86,7 @@ describe("assistant chat", () => {
   });
 
   it("asks for consent before the first message and sends only allowed tools", async () => {
-    saveAssistantSettings({ provider: "openai", model: "gpt-5-mini", key: "sk-test-key-1234567890", remember: false });
+    saveAssistantSettings({ provider: "openai", model: "gpt-6-luna", key: "sk-test-key-1234567890", remember: false });
     render(<AssistantChat />);
     await typeAndSend("How is my weight?");
     const dialog = await screen.findByRole("dialog", { name: "Choose what OpenAI can see" });
@@ -118,8 +120,33 @@ describe("assistant chat", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("shows an approval card for a preview and applies only on Approve", async () => {
+  it("sends no goals of a category that is not shared, and no program with nutrition targets", async () => {
     saveAssistantSettings({ provider: "openai", model: "gpt-5-mini", key: "sk-test-key-1234567890", remember: false });
+    render(<AssistantChat />);
+    modelTurns = [
+      [toolCall("c1", "get_training_context", {})],
+      [toolCall("c2", "propose_changes", {
+        request_id: PREVIEW_ID,
+        changes: [{ domain: "programs", command: "create_program", expected_version: 0, payload: { name: "Base", nutrition_targets: [{ calorie_target: 2400 }] } }],
+      })],
+      [text("Done.")],
+    ];
+    await typeAndSend("Plan my training");
+    const dialog = await screen.findByRole("dialog", { name: "Choose what OpenAI can see" });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Nutrition/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Body weight/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Share and start chatting" }));
+    await screen.findByText("Done.");
+    const sent = JSON.stringify(modelRequests);
+    expect(sent).toContain("not_shared");
+    expect(sent).not.toContain("75.5");
+    expect(sent).not.toContain("2345");
+    expect(sent).toContain("without nutrition_targets, and tell them");
+    expect(routeRequests.map((request) => request.name)).toEqual(["get_training_context"]);
+  });
+
+  it("shows an approval card for a preview and applies only on Approve", async () => {
+    saveAssistantSettings({ provider: "openai", model: "gpt-6-luna", key: "sk-test-key-1234567890", remember: false });
     render(<AssistantChat />);
     modelTurns = [
       [

@@ -759,7 +759,7 @@ describe("deleteAccountAction", () => {
 
     deleteSakerAccount.mockResolvedValueOnce({ status: "failed", message: "storage bucket private-x unreachable" });
     const failedMessage = await deleteAccountAction(actionState(), validDeletionForm());
-    expect(failedMessage).toEqual({ ok: false, message: "Account deletion failed in the backend." });
+    expect(failedMessage).toEqual({ ok: false, message: "We couldn't confirm the deletion. Contact support@saker.fit before trying again." });
     error.mockRestore();
   });
 
@@ -801,7 +801,7 @@ describe("deleteAccountAction", () => {
 
 it("distinguishes verified deletion from its unfinished receipt without asking the deleted owner to authenticate again", () => {
   render(createElement(AccountDeletion, { deleted: true, receiptPending: true, requestReference: "request-1" }));
-  expect(screen.getByText(/final receipt still needs server reconciliation/)).toBeInTheDocument();
+  expect(screen.getByText(/still recording the final receipt/)).toBeInTheDocument();
   expect(screen.getByText(/do not sign in and try to delete again/)).toBeInTheDocument();
   expect(screen.getByText("request-1")).toBeInTheDocument();
 });

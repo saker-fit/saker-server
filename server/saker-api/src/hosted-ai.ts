@@ -3,8 +3,13 @@
 // Routes, registered only when SAKER_HOSTED_AI_ENABLED=true (otherwise 404):
 //   POST /v1/ai/messages    a non-streaming proxy of the Anthropic Messages API; 30/min per account
 //   GET  /v1/ai/allowance   the caller's tier and percent of the monthly allowance used; 60/min
+//   GET  /v1/ai/replies/:id the answer to an earlier message whose connection was lost; 60/min
 //
-// Both need a first-party Supabase session (delegated and external tokens get 403) and answer
+// A message sent with a Saker-AI-Request id is finished and paid for even when the phone locks
+// or loses its connection. Its answer stays in this process's memory for a short while
+// (AiReplies), so the app collects it instead of asking, and paying, again.
+//
+// The first two need a first-party Supabase session (delegated and external tokens get 403) and answer
 // CORS only for the Saker website origins. The messages route also needs Saker Pro (402
 // pro_required), accepts only the request fields the app's Anthropic adapter sends
 // (lib/services/ai/anthropic_provider.dart) and only the two ADR-0009 models, keeps the prompt
@@ -40,7 +45,7 @@ import {
   warnIfSemanticRoleReachesNet,
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
-import { ByteGate, UnknownCallerLimit } from './load-limits.js';
+import { ByteGate, CallerLookups } from './load-limits.js';
 import { ApiError, authenticationRequired } from './errors.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
@@ -48,6 +53,10 @@ import { authenticateRequest } from './request-auth.js';
 export const hostedAiMessagesPath = '/v1/ai/messages';
 export const hostedAiAllowancePath = '/v1/ai/allowance';
 export const anthropicBaseUrl = 'https://api.anthropic.com';
+/** Followed by the request id the app chose. */
+export const hostedAiRepliesPath = '/v1/ai/replies';
+/** A UUID the app makes for one message; see AiReplies. */
+export const requestIdHeader = 'saker-ai-request';
 export const allowanceHeader = 'saker-ai-allowance';
 export const allowanceTierHeader = 'saker-ai-allowance-tier';
 
@@ -130,6 +139,85 @@ export class AiRequestGate {
     };
   }
 }
+
+/** A request's place in the AiRequestGate. */
+interface AiPlace {
+  readonly leave: () => void;
+  working: boolean;
+  closed: boolean;
+}
+
+/** How one message ended: Anthropic's reply, or the error to answer with. */
+interface AiOutcome {
+  /** The allowance to report in the headers, when it is known. */
+  readonly state?: AllowanceState;
+  readonly raw?: string;
+  readonly error?: unknown;
+}
+
+/** How long a finished answer waits for a phone that lost its connection. */
+export const replyKeptMilliseconds = 30 * 60_000;
+export const maximumReplyBytesKept = 32 * 1024 * 1024;
+/** One wait for a running answer; the app asks again, so a dead connection shows quickly. */
+export const replyWaitMilliseconds = 20_000;
+
+/**
+ * Messages in progress and recently finished, by account and request id, so an answer that was
+ * paid for is not lost with the connection. Memory only: nothing is written anywhere, a restart
+ * forgets everything, and with more than one instance a phone could ask the wrong one.
+ */
+export class AiReplies {
+  readonly #entries = new Map<
+    string,
+    { readonly outcome: Promise<AiOutcome>; bytes?: number }
+  >();
+  #bytes = 0;
+
+  public constructor(
+    private readonly keptMilliseconds = replyKeptMilliseconds,
+    private readonly maximumBytes = maximumReplyBytesKept,
+  ) {}
+
+  /** Starts [run], or joins the same message when it was already sent. */
+  public start(
+    account: string,
+    id: string,
+    run: () => Promise<AiOutcome>,
+  ): Promise<AiOutcome> {
+    const key = `${account}:${id}`;
+    const known = this.#entries.get(key);
+    if (known !== undefined) return known.outcome;
+    const entry: { outcome: Promise<AiOutcome>; bytes?: number } = {
+      outcome: run(),
+    };
+    this.#entries.set(key, entry);
+    void entry.outcome.then((outcome) => {
+      entry.bytes = Buffer.byteLength(outcome.raw ?? '');
+      this.#bytes += entry.bytes;
+      // The oldest finished answers make room first.
+      for (const [other, { bytes }] of this.#entries) {
+        if (this.#bytes <= this.maximumBytes) break;
+        if (bytes !== undefined) this.#forget(other);
+      }
+      setTimeout(() => {
+        this.#forget(key);
+      }, this.keptMilliseconds).unref();
+    });
+    return entry.outcome;
+  }
+
+  public find(account: string, id: string): Promise<AiOutcome> | undefined {
+    return this.#entries.get(`${account}:${id}`)?.outcome;
+  }
+
+  #forget(key: string): void {
+    const entry = this.#entries.get(key);
+    if (entry === undefined) return;
+    this.#entries.delete(key);
+    this.#bytes -= entry.bytes ?? 0;
+  }
+}
+
 /**
  * Images per request, counting photos replayed from earlier turns of the same chat: a photo
  * food chat sends its photos again with every follow-up, at most 3 per turn
@@ -1438,6 +1526,8 @@ export interface HostedAiRuntime {
   readonly everyoneEntitled?: boolean;
   /** True when the operator runs their own model: requests cost nothing. */
   readonly localModel?: boolean;
+  /** How long one GET of a running answer waits; replyWaitMilliseconds unless a test says. */
+  readonly replyWaitMilliseconds?: number;
 }
 
 export function createHostedAiRuntime(
@@ -1515,11 +1605,14 @@ function requireJson(
 /** The built-in AI for Saker Pro bought from a self-hosted account (no Saker Cloud session). */
 export const selfHostAiMessagesPath = '/v1/ai/selfhost/messages';
 export const selfHostAiAllowancePath = '/v1/ai/selfhost/allowance';
+export const selfHostAiRepliesPath = '/v1/ai/selfhost/replies';
 
 interface HostedAiRouteSet {
   readonly gate: AiRequestGate;
+  readonly replies: AiReplies;
   readonly messagesPath: string;
   readonly allowancePath: string;
+  readonly repliesPath: string;
   /** The account the request is for; throws when there is none. */
   readonly auth: (request: FastifyRequest) => Promise<string>;
   /** Saker Cloud sessions: checked by the app-wide gate and rate-limited by account. */
@@ -1535,10 +1628,13 @@ export function registerHostedAiRoutes(
   },
 ): void {
   const gate = new AiRequestGate();
+  const replies = new AiReplies();
   registerHostedAiRouteSet(app, options, {
     gate,
+    replies,
     messagesPath: hostedAiMessagesPath,
     allowancePath: hostedAiAllowancePath,
+    repliesPath: hostedAiRepliesPath,
     sessions: true,
     auth: async (request) => {
       const principal = await authenticateRequest(
@@ -1560,21 +1656,21 @@ export function registerHostedAiRoutes(
     billing.store.resolveCustomer !== undefined
   ) {
     const resolve = billing.store.resolveCustomer.bind(billing.store);
-    const unknownIds = new UnknownCallerLimit(3000);
+    const lookups = new CallerLookups();
     registerHostedAiRouteSet(app, options, {
       gate,
+      replies,
       messagesPath: selfHostAiMessagesPath,
       allowancePath: selfHostAiAllowancePath,
+      repliesPath: selfHostAiRepliesPath,
       sessions: false,
       auth: async (request) => {
         const id = selfHostCustomerFromAuthorization(
           request.headers.authorization,
         );
         if (id === null) throw authenticationRequired('invalid_token');
-        unknownIds.check(id);
-        const user = await resolve(id);
+        const user = await lookups.find(id, () => resolve(id));
         if (user === null) throw proRequired();
-        unknownIds.learn(id);
         return user;
       },
     });
@@ -1634,7 +1730,10 @@ function registerHostedAiRouteSet(
         .status(204)
         .header('access-control-allow-origin', origin)
         .header('access-control-allow-methods', method)
-        .header('access-control-allow-headers', 'authorization, content-type')
+        .header(
+          'access-control-allow-headers',
+          `authorization, content-type, ${requestIdHeader}`,
+        )
         .header('access-control-max-age', '600')
         .header('vary', 'origin')
         .send();
@@ -1654,6 +1753,51 @@ function registerHostedAiRouteSet(
       return { tier: state.tier, percent_used: state.percentUsed };
     },
   );
+
+  const deliver = (reply: FastifyReply, outcome: AiOutcome): FastifyReply => {
+    if (outcome.state !== undefined) setAllowanceHeaders(reply, outcome.state);
+    if (outcome.raw === undefined) throw outcome.error;
+    return reply
+      .type('application/json; charset=utf-8')
+      .header('cache-control', 'no-store')
+      .send(outcome.raw);
+  };
+
+  // Only the account that sent the message finds it. Costs nothing: no Anthropic call.
+  app.get<{ Params: { id: string } }>(
+    `${set.repliesPath}/:id`,
+    { config: routeConfig(60, false) },
+    async (request, reply) => {
+      const userId = await auth(request);
+      const running = set.replies.find(userId, request.params.id.toLowerCase());
+      if (running === undefined)
+        throw new ApiError(
+          404,
+          'ai_reply_not_found',
+          'permanent_request',
+          'There is no answer for that request.',
+        );
+      let timer: NodeJS.Timeout | undefined;
+      const outcome = await Promise.race([
+        running,
+        new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => {
+            resolve(undefined);
+          }, runtime.replyWaitMilliseconds ?? replyWaitMilliseconds);
+        }),
+      ]);
+      clearTimeout(timer);
+      if (outcome === undefined)
+        return reply.status(202).send({ status: 'running' });
+      request.log.info(
+        { code: 'hosted_ai_reply_collected' },
+        'Hosted AI answer collected after a lost connection',
+      );
+      return deliver(reply, outcome);
+    },
+  );
+
+  const places = new WeakMap<FastifyRequest, AiPlace>();
 
   // B7-05: everything that can refuse a request without its body runs before the body
   // (up to maximumAiRequestBytes) is read and parsed. Order: the signature check
@@ -1691,9 +1835,18 @@ function registerHostedAiRouteSet(
           ? Math.min(declared, maximumAiRequestBytes)
           : maximumAiRequestBytes,
       );
-      // Closes after the answer is sent, and also when the caller hangs up.
-      if (reply.raw.destroyed) leave();
-      else reply.raw.once('close', leave);
+      if (reply.raw.destroyed) {
+        leave();
+        return payload;
+      }
+      const place: AiPlace = { leave, working: false, closed: false };
+      places.set(request, place);
+      // Closes after the answer is sent, and also when the caller hangs up. A message being
+      // worked on goes on and still holds its body, so it keeps its place until it is done.
+      reply.raw.once('close', () => {
+        place.closed = true;
+        if (!place.working) leave();
+      });
       return payload;
     };
     // A self-hosted server with its operator's key has no Saker Pro: everyone may use it.
@@ -1728,6 +1881,12 @@ function registerHostedAiRouteSet(
 
       const { model, maxTokens } = validateHostedAiRequest(request.body);
       const body = request.body as Record<string, unknown>;
+      const requestId = request.headers[requestIdHeader];
+      if (
+        requestId !== undefined &&
+        (typeof requestId !== 'string' || !uuidPattern.test(requestId))
+      )
+        throw invalid('invalid_request_id', 'The request id must be a UUID.');
       const log = (fields: Record<string, unknown>): void => {
         request.log.info(
           {
@@ -1740,132 +1899,151 @@ function registerHostedAiRouteSet(
         );
       };
 
-      // Cheap refusals first, so a paused service or a used-up account spends no count call.
-      const early = await runtime.store.precheck(
-        userId,
-        model,
-        runtime.dailyBudgetMicroUsd,
-      );
-      if (early.status !== 'ok') {
-        setAllowanceHeaders(reply, early);
-        log({ outcome: early.status });
-        throw refusal(early.status, now());
-      }
-
-      let promptTokens: number;
-      try {
-        promptTokens = await runtime.upstream.countTokens(body);
-      } catch (error) {
-        log({
-          outcome: 'count_failed',
-          upstream_status: upstreamStatus(error),
-        });
-        throw mapUpstreamError(error, now());
-      }
-      if (!Number.isSafeInteger(promptTokens) || promptTokens < 0)
-        throw upstreamUnavailable();
-      if (promptTokens > maximumPromptTokens) {
-        log({ outcome: 'prompt_too_large', prompt_tokens: promptTokens });
-        throw invalid(
-          'prompt_too_large',
-          `The conversation is too long (more than ${String(maximumPromptTokens)} tokens). Start a new chat.`,
-        );
-      }
-
-      const worst =
-        runtime.localModel === true
-          ? 0
-          : worstCaseMicroUsd(model, promptTokens, maxTokens);
-      const reservation = await runtime.store.reserve(
-        userId,
-        model,
-        worst,
-        runtime.dailyBudgetMicroUsd,
-      );
-      setAllowanceHeaders(reply, reservation);
-      if (
-        reservation.status !== 'reserved' ||
-        reservation.reservationId === undefined
-      ) {
-        log({ outcome: reservation.status, prompt_tokens: promptTokens });
-        throw refusal(reservation.status, now());
-      }
-      const reservationId = reservation.reservationId;
-
-      let raw: string;
-      try {
-        raw = await runtime.upstream.createMessage(body);
-      } catch (error) {
-        const refused = cleanlyRefused(error);
+      // Runs to the end whether or not the caller is still connected.
+      const place = places.get(request);
+      const run = async (): Promise<AiOutcome> => {
+        if (place !== undefined) place.working = true;
+        let state: AllowanceState | undefined;
         try {
-          // Anything but a clean refusal may have been billed: keep the worst case, which is
-          // never reduced later. If every write fails, the reservation is charged at its worst
-          // case when it expires.
-          if (refused)
-            await withRetries(() =>
-              runtime.store.release(reservationId, userId),
+          // Cheap refusals first, so a paused service or a used-up account spends no count call.
+          const early = await runtime.store.precheck(
+            userId,
+            model,
+            runtime.dailyBudgetMicroUsd,
+          );
+          if (early.status !== 'ok') {
+            state = early;
+            log({ outcome: early.status });
+            throw refusal(early.status, now());
+          }
+
+          let promptTokens: number;
+          try {
+            promptTokens = await runtime.upstream.countTokens(body);
+          } catch (error) {
+            log({
+              outcome: 'count_failed',
+              upstream_status: upstreamStatus(error),
+            });
+            throw mapUpstreamError(error, now());
+          }
+          if (!Number.isSafeInteger(promptTokens) || promptTokens < 0)
+            throw upstreamUnavailable();
+          if (promptTokens > maximumPromptTokens) {
+            log({ outcome: 'prompt_too_large', prompt_tokens: promptTokens });
+            throw invalid(
+              'prompt_too_large',
+              `The conversation is too long (more than ${String(maximumPromptTokens)} tokens). Start a new chat.`,
             );
-          else
-            await withRetries(() =>
+          }
+
+          const worst =
+            runtime.localModel === true
+              ? 0
+              : worstCaseMicroUsd(model, promptTokens, maxTokens);
+          const reservation = await runtime.store.reserve(
+            userId,
+            model,
+            worst,
+            runtime.dailyBudgetMicroUsd,
+          );
+          state = reservation;
+          if (
+            reservation.status !== 'reserved' ||
+            reservation.reservationId === undefined
+          ) {
+            log({ outcome: reservation.status, prompt_tokens: promptTokens });
+            throw refusal(reservation.status, now());
+          }
+          const reservationId = reservation.reservationId;
+
+          let raw: string;
+          try {
+            raw = await runtime.upstream.createMessage(body);
+          } catch (error) {
+            const refused = cleanlyRefused(error);
+            try {
+              // Anything but a clean refusal may have been billed: keep the worst case, which is
+              // never reduced later. If every write fails, the reservation is charged at its worst
+              // case when it expires.
+              if (refused)
+                await withRetries(() =>
+                  runtime.store.release(reservationId, userId),
+                );
+              else
+                await withRetries(() =>
+                  runtime.store.settle(reservationId, userId, model, {
+                    inputTokens: 0,
+                    outputTokens: 0,
+                    cacheReadTokens: 0,
+                    cacheWriteTokens: 0,
+                    costMicroUsd: worst,
+                  }),
+                );
+            } catch {
+              log({ outcome: 'ledger_update_failed' });
+            }
+            log({
+              outcome: isSpendLimitError(error)
+                ? 'anthropic_spend_limit'
+                : refused
+                  ? 'upstream_refused'
+                  : 'upstream_failed_charged',
+              upstream_status: upstreamStatus(error),
+            });
+            throw mapUpstreamError(error, now());
+          }
+
+          const usage = replyUsage(raw);
+          const cost =
+            usage === null || runtime.localModel === true
+              ? worst
+              : feeMicroUsd(model, usage);
+          try {
+            state = await withRetries(() =>
               runtime.store.settle(reservationId, userId, model, {
-                inputTokens: 0,
-                outputTokens: 0,
-                cacheReadTokens: 0,
-                cacheWriteTokens: 0,
-                costMicroUsd: worst,
+                inputTokens: usage?.input ?? 0,
+                outputTokens: usage?.output ?? 0,
+                cacheReadTokens: usage?.cacheRead ?? 0,
+                cacheWriteTokens:
+                  (usage?.cacheWrite5m ?? 0) + (usage?.cacheWrite1h ?? 0),
+                costMicroUsd: cost,
               }),
             );
-        } catch {
-          log({ outcome: 'ledger_update_failed' });
+          } catch {
+            // The reply was paid for; return it. The reservation keeps counting and is charged at
+            // its worst case when it expires, so the spend is never lost.
+            log({ outcome: 'ledger_update_failed' });
+          }
+          if (usage === null) {
+            log({ outcome: 'upstream_invalid_reply' });
+            throw upstreamUnavailable('ai_upstream_invalid_reply', 30, 502);
+          }
+          log({
+            outcome: 'ok',
+            prompt_tokens: promptTokens,
+            input_tokens: usage.input,
+            output_tokens: usage.output,
+            cache_read_tokens: usage.cacheRead,
+            cache_write_tokens: usage.cacheWrite5m + usage.cacheWrite1h,
+            cost_micro_usd: cost,
+          });
+          return { state, raw };
+        } catch (error) {
+          return { ...(state === undefined ? {} : { state }), error };
+        } finally {
+          if (place !== undefined) {
+            place.working = false;
+            if (place.closed) place.leave();
+          }
         }
-        log({
-          outcome: isSpendLimitError(error)
-            ? 'anthropic_spend_limit'
-            : refused
-              ? 'upstream_refused'
-              : 'upstream_failed_charged',
-          upstream_status: upstreamStatus(error),
-        });
-        throw mapUpstreamError(error, now());
-      }
-
-      const usage = replyUsage(raw);
-      const cost =
-        usage === null || runtime.localModel === true
-          ? worst
-          : feeMicroUsd(model, usage);
-      let state: AllowanceState = reservation;
-      try {
-        state = await withRetries(() =>
-          runtime.store.settle(reservationId, userId, model, {
-            inputTokens: usage?.input ?? 0,
-            outputTokens: usage?.output ?? 0,
-            cacheReadTokens: usage?.cacheRead ?? 0,
-            cacheWriteTokens:
-              (usage?.cacheWrite5m ?? 0) + (usage?.cacheWrite1h ?? 0),
-            costMicroUsd: cost,
-          }),
-        );
-      } catch {
-        // The reply was paid for; return it. The reservation keeps counting and is charged at
-        // its worst case when it expires, so the spend is never lost.
-        log({ outcome: 'ledger_update_failed' });
-      }
-      if (usage === null) {
-        log({ outcome: 'upstream_invalid_reply' });
-        throw upstreamUnavailable('ai_upstream_invalid_reply', 30, 502);
-      }
-      log({
-        outcome: 'ok',
-        prompt_tokens: promptTokens,
-        input_tokens: usage.input,
-        output_tokens: usage.output,
-        cache_read_tokens: usage.cacheRead,
-        cache_write_tokens: usage.cacheWrite5m + usage.cacheWrite1h,
-        cost_micro_usd: cost,
-      });
-      setAllowanceHeaders(reply, state);
-      return reply.type('application/json; charset=utf-8').send(raw);
+      };
+      return deliver(
+        reply,
+        requestId === undefined
+          ? await run()
+          : await set.replies.start(userId, requestId.toLowerCase(), run),
+      );
     },
   );
 }

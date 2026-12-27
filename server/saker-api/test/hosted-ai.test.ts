@@ -14,12 +14,14 @@ import {
   type BillingStore,
 } from '../src/billing.js';
 import {
+  AiReplies,
   PgHostedAiStore,
   createHostedAiRuntime,
   feeMicroUsd,
   hostedAiAllowancePath,
   hostedAiFunctionsQuery,
   hostedAiMessagesPath,
+  hostedAiRepliesPath,
   selfHostAiMessagesPath,
   loadHostedAiSettings,
   maximumImageBase64Characters,
@@ -339,6 +341,7 @@ async function harness(
     budget?: number;
     authVerifier?: AuthVerifier;
     enabled?: boolean;
+    replyWaitMilliseconds?: number;
   } = {},
 ) {
   const store = new MemoryAiStore();
@@ -368,7 +371,13 @@ async function harness(
           hostedAi:
             options.upstream === undefined
               ? runtime
-              : { ...runtime, upstream: options.upstream },
+              : {
+                  ...runtime,
+                  upstream: options.upstream,
+                  ...(options.replyWaitMilliseconds === undefined
+                    ? {}
+                    : { replyWaitMilliseconds: options.replyWaitMilliseconds }),
+                },
         }),
     logger: {
       level: 'trace',
@@ -1401,6 +1410,10 @@ void test('CORS answers only the Saker website origins, without credentials', as
       assert.equal(preflight.headers['access-control-allow-origin'], origin);
       assert.equal(preflight.headers['access-control-allow-methods'], method);
       assert.equal(
+        preflight.headers['access-control-allow-headers'],
+        'authorization, content-type, saker-ai-request',
+      );
+      assert.equal(
         preflight.headers['access-control-allow-credentials'],
         undefined,
       );
@@ -1555,4 +1568,149 @@ void test('a self-hosted Pro customer uses the AI with its customer id', async (
   const ended = await send(`Bearer ${selfHostCustomer}`);
   assert.equal(ended.statusCode, 402);
   await h.app.close();
+});
+
+/** Anthropic that answers only when told to, so a test can hang up first. */
+function slowUpstream() {
+  let finish = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let messages = 0;
+  const upstream: HostedAiUpstream = {
+    countTokens: () => Promise.resolve(5400),
+    createMessage: async () => {
+      messages += 1;
+      await answered;
+      return replyText();
+    },
+  };
+  return { upstream, finish: () => finish(), messages: () => messages };
+}
+
+void test('an answer whose connection was lost is collected without paying again', async (t) => {
+  const slow = slowUpstream();
+  const { app, store, logs } = await harness({
+    upstream: slow.upstream,
+    replyWaitMilliseconds: 20,
+  });
+  t.after(() => app.close());
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const id = randomUUID();
+  const authorization = await bearer();
+  const hangUp = new AbortController();
+  const lost = fetch(address + hostedAiMessagesPath, {
+    method: 'POST',
+    headers: {
+      authorization,
+      'content-type': 'application/json',
+      'saker-ai-request': id,
+    },
+    body: JSON.stringify(messageBody()),
+    signal: hangUp.signal,
+  }).catch(() => 'lost');
+  while (slow.messages() === 0)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  hangUp.abort();
+  assert.equal(await lost, 'lost');
+
+  const collect = (as = authorization, which = id) =>
+    app.inject({
+      method: 'GET',
+      url: `${hostedAiRepliesPath}/${which}`,
+      headers: { authorization: as },
+    });
+  const waiting = await collect();
+  assert.equal(waiting.statusCode, 202);
+  assert.deepEqual(waiting.json(), { status: 'running' });
+
+  slow.finish();
+  // Sending the same message again joins it as well.
+  const again = await post(app, messageBody(), { 'saker-ai-request': id });
+  const collected = await collect();
+  for (const response of [again, collected]) {
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.payload, replyText());
+    assert.equal(response.headers['saker-ai-allowance-tier'], 'full');
+  }
+  assert.equal(slow.messages(), 1);
+  assert.equal(store.settled.length, 1);
+
+  // Nobody else can read it, and an unknown id is a plain 404.
+  for (const response of [
+    await collect(await bearer(other)),
+    await collect(authorization, randomUUID()),
+  ]) {
+    assert.equal(response.statusCode, 404);
+    assert.equal(code(response), 'ai_reply_not_found');
+  }
+  assert.equal(
+    (await app.inject({ url: `${hostedAiRepliesPath}/${id}` })).statusCode,
+    401,
+  );
+  assert.ok(!logs.join('').includes(replyMarker));
+});
+
+void test('hanging up does not make room for more messages while the work goes on', async (t) => {
+  const slow = slowUpstream();
+  const { app, store } = await harness({ upstream: slow.upstream });
+  t.after(() => app.close());
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const authorization = await bearer();
+  const hangUp = new AbortController();
+  const lost = Array.from({ length: 4 }, () =>
+    fetch(address + hostedAiMessagesPath, {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json' },
+      body: JSON.stringify(messageBody()),
+      signal: hangUp.signal,
+    }).catch(() => 'lost'),
+  );
+  while (slow.messages() < 4)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  hangUp.abort();
+  await Promise.all(lost);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const fifth = await post(app, messageBody());
+  assert.equal(fifth.statusCode, 429);
+  assert.equal(code(fifth), 'ai_requests_in_progress');
+
+  slow.finish();
+  while (store.settled.length < 4)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal((await post(app, messageBody())).statusCode, 200);
+});
+
+void test('a refusal is collected with its code, and a bad request id is refused', async (t) => {
+  const { app, store, anthropic } = await harness();
+  t.after(() => app.close());
+  store.month.set(owner, HARD);
+  store.day.set(owner, DAILY);
+  const id = randomUUID();
+  await post(app, messageBody(), { 'saker-ai-request': id });
+  const collected = await app.inject({
+    url: `${hostedAiRepliesPath}/${id}`,
+    headers: { authorization: await bearer() },
+  });
+  assert.equal(collected.statusCode, 429);
+  assert.equal(code(collected), 'allowance_exhausted');
+  assert.equal(collected.headers['saker-ai-allowance-tier'], 'exhausted');
+  const bad = await post(app, messageBody(), { 'saker-ai-request': 'x' });
+  assert.equal(bad.statusCode, 400);
+  assert.equal(code(bad), 'invalid_request_id');
+  assert.equal(anthropic.calls.length, 0);
+});
+
+void test('finished answers are forgotten after a while and when they take too much room', async () => {
+  const answer = (raw: string) => () => Promise.resolve({ raw });
+  const small = new AiReplies(60_000, 10);
+  await small.start(owner, 'a', answer('123456'));
+  await small.start(owner, 'b', answer('123456'));
+  assert.equal(small.find(owner, 'a'), undefined);
+  assert.equal((await small.find(owner, 'b'))?.raw, '123456');
+  const brief = new AiReplies(5);
+  await brief.start(owner, 'a', answer('1'));
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(brief.find(owner, 'a'), undefined);
 });

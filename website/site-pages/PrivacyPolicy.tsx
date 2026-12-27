@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
-const LAST_UPDATED = 'December 23, 2026';
+const LAST_UPDATED = 'December 27, 2026';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-4">
@@ -423,7 +423,9 @@ const PrivacyPolicy: React.FC = () => {
             </p>
             <p>
               <strong className="text-white">What Saker keeps.</strong> Saker stores no prompt, reply or photo from
-              the built-in AI. To enforce the monthly allowance, Saker records, for your account, the month, the
+              the built-in AI. A finished reply waits in our server&apos;s memory for up to 30 minutes, so your phone can
+              still collect it after it locks or loses its connection. It is never written to storage. To enforce the
+              monthly allowance, Saker records, for your account, the month, the
               model used, the number of requests, the number of tokens (units of text) in and out, and the estimated
               cost. Monthly records are kept for 13 months and daily totals for 35 days. Our server logs for these
               requests hold only the model, the outcome, token counts, cost and timing, with no account ID and no
@@ -610,6 +612,7 @@ const PrivacyPolicy: React.FC = () => {
             <List>
               <li><strong className="text-white">Open Food Facts</strong>, a public food database: when you scan a barcode, your device sends the barcode to Open Food Facts; when you search foods by name, our server sends your search text to Open Food Facts on your behalf.</li>
               <li><strong className="text-white">OpenStreetMap Nominatim</strong>, <strong className="text-white">Apple Weather</strong> and <strong className="text-white">OpenWeatherMap</strong>: to show weather and air quality, your device sends the location text from your profile to Nominatim to find its coordinates (and, if you tap &ldquo;Use my location&rdquo;, your approximate position rounded to about 1 km, to find your city). When you are signed in, the app asks Saker&apos;s server for the weather: the server rounds the coordinates to about 1 km and asks Apple Weather (WeatherKit), or OpenWeatherMap as a backup, without your account details or IP address. Saker keeps that weather for the rounded place, not for your account, for up to 6 hours. Air quality, race and event weather (which uses the event&apos;s location), and the weather when Saker&apos;s server can&apos;t be reached, come from OpenWeatherMap directly from your device.</li>
+              <li><strong className="text-white">Open-Meteo</strong>: only if you use your own Saker server and choose Open-Meteo for weather in the app. Your device then sends the coordinates of the weather place directly to Open-Meteo, which also sees your device&apos;s IP address. Saker doesn&apos;t send your account details.</li>
               <li><strong className="text-white">U.S. Census Bureau</strong> and <strong className="text-white">OpenStreetMap Nominatim</strong> (address search): when you search for where a run starts or where it goes, your device sends them the address or place you typed, so they see it and your device&apos;s IP address. Saker doesn&apos;t send your account details or your location.</li>
               <li><strong className="text-white">OpenFreeMap</strong> (OpenStreetMap map tiles): when Saker shows a route on a map: in your own activity, on the running loop screens, while you record a run, when a route map is added to a post you&apos;re about to share, and when someone opens the map in a post. The device showing the map downloads it for the area on screen, so OpenFreeMap sees that device&apos;s IP address and that area. Saker doesn&apos;t send it your GPS points or account details. A post in the feed shows only a picture of the map, which doesn&apos;t contact OpenFreeMap.</li>
               <li><strong className="text-white">Apple App Store</strong> and <strong className="text-white">Google Play</strong>: if you buy Saker Pro, the store processes the payment and shares the purchase records described under Saker Pro Purchases.</li>

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AiRequestGate, maximumAiRequestBytes } from '../src/hosted-ai.js';
-import { HourlyShare, UnknownCallerLimit } from '../src/load-limits.js';
+import {
+  CallerLookups,
+  HourlyShare,
+  UnknownCallerLimit,
+} from '../src/load-limits.js';
 
 const mebibyte = 1024 * 1024;
 
@@ -16,19 +20,68 @@ void test('one account cannot spend the budget all accounts share', () => {
   assert.equal(share.tryTake('a'), true);
 });
 
-void test('made-up ids share one hourly limit; ids that worked are never held', () => {
-  const limit = new UnknownCallerLimit(3, () => 0);
-  limit.check('real');
-  limit.learn('real');
-  limit.check('made-up-1');
-  limit.check('made-up-2');
+void test('ids nobody has share one hourly limit', () => {
+  let clock = 0;
+  const limit = new UnknownCallerLimit(2, () => clock);
+  limit.check();
+  limit.check();
   assert.throws(
     () => {
-      limit.check('made-up-3');
+      limit.check();
     },
     { statusCode: 429, code: 'rate_limited' },
   );
-  limit.check('real');
+  clock += 3_600_000;
+  limit.check();
+});
+
+void test('made-up ids are looked up one at a time and never shut out real ones', async () => {
+  const lookups = new CallerLookups(50, 2);
+  for (let i = 0; i < 5000; i++)
+    assert.equal(
+      await lookups.find(`made-up-${String(i)}`, () => Promise.resolve(null)),
+      null,
+    );
+  // Real, and not seen before.
+  assert.equal(
+    await lookups.find('real', () => Promise.resolve('user')),
+    'user',
+  );
+
+  // One stuck lookup: other unknown ids wait their turn, then are told to come back.
+  let finish = (): void => undefined;
+  const stuck = lookups.find(
+    'stuck',
+    () =>
+      new Promise<null>((resolve) => {
+        finish = () => {
+          resolve(null);
+        };
+      }),
+  );
+  let asked = 0;
+  const other = () => {
+    asked += 1;
+    return Promise.resolve(null);
+  };
+  const refused = { statusCode: 429, code: 'rate_limited' };
+  const waiting = [lookups.find('b', other), lookups.find('c', other)];
+  await assert.rejects(lookups.find('d', other), refused);
+  // The id that worked before is not held up.
+  assert.equal(
+    await lookups.find('real', () => Promise.resolve('user')),
+    'user',
+  );
+  for (const one of waiting) await assert.rejects(one, refused);
+  assert.equal(asked, 0);
+  finish();
+  await stuck;
+  // A failed lookup makes room again.
+  await assert.rejects(
+    lookups.find('e', () => Promise.reject(new Error('db down'))),
+    /db down/,
+  );
+  assert.equal(await lookups.find('f', other), null);
 });
 
 void test('AI bodies in memory are bounded for one account and for everyone', async (t) => {

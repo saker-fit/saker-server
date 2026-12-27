@@ -16,7 +16,7 @@ import {
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
 import { ApiError } from './errors.js';
-import { UnknownCallerLimit } from './load-limits.js';
+import { CallerLookups } from './load-limits.js';
 
 export const personalKeysCapability = 'personal_keys_v1';
 export const personalSummaryPath = '/api/v1/personal/summary';
@@ -98,13 +98,13 @@ export function registerPersonalKeyRoutes(
       ? undefined
       : createHash('sha256').update(key).digest('hex');
   };
-  const unknownKeys = new UnknownCallerLimit(3000);
+  const lookups = new CallerLookups();
   app.get(
     personalSummaryPath,
     {
       config: {
-        // Per key: behind the host's proxy everyone shares one address. Made-up keys share
-        // one hourly limit; a request without a key does no work.
+        // Per key: behind the host's proxy everyone shares one address. Made-up keys are
+        // looked up one at a time; a request without a key does no work.
         rateLimit: {
           max: 60,
           timeWindow: '1 minute',
@@ -115,8 +115,10 @@ export function registerPersonalKeyRoutes(
     },
     async (request, reply) => {
       const key = keyOf(request);
-      if (key !== undefined) unknownKeys.check(key);
-      const summary = key === undefined ? null : await store.summary(key);
+      const summary =
+        key === undefined
+          ? null
+          : await lookups.find(key, () => store.summary(key));
       if (summary === null || typeof summary !== 'object')
         throw new ApiError(
           401,
@@ -124,7 +126,6 @@ export function registerPersonalKeyRoutes(
           'authentication_required',
           'This key does not work. Make a new one in Saker.',
         );
-      if (key !== undefined) unknownKeys.learn(key);
       return reply.header('cache-control', 'private, no-store').send(summary);
     },
   );

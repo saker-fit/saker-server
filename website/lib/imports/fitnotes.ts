@@ -99,7 +99,7 @@ function readWeight(row: CsvRecord): Weight | null {
 const KG_PER_LB = 0.45359237;
 
 /** Sets the unit of a file whose weights have none; see `needsWeightUnit`. */
-export function withFitNotesWeightUnit(workouts: ParsedWorkouts, unit: "kg" | "lb"): ParsedWorkouts {
+export function withWorkoutWeightUnit(workouts: ParsedWorkouts, unit: "kg" | "lb"): ParsedWorkouts {
   return {
     ...workouts,
     exercises: workouts.exercises.map((set) => ({

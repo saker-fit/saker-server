@@ -7,7 +7,10 @@ import {
   CHAT_TOOL_NAMES,
   allowedChatTools,
   changesetConsentError,
+  chatTool,
+  chatToolDescription,
   describeChangeCommands,
+  sharedToolResult,
   type ChatTool,
   type ConsentDomain,
 } from "@/lib/assistant/catalog";
@@ -81,6 +84,31 @@ describe("chat tool catalog", () => {
     const enabled = new Set<ConsentDomain>(["nutrition"]);
     expect(changesetConsentError({ changes: [{ domain: "water" }] }, enabled)).toBeNull();
     expect(changesetConsentError({ changes: [{ domain: "water" }, { domain: "weight" }] }, enabled)).toMatch(/weight/);
+  });
+
+  it("lets a program set nutrition targets only when nutrition is shared", () => {
+    const program = (nutrition_targets?: unknown) => ({
+      changes: [{ domain: "programs", command: "create_program", expected_version: 0, payload: { name: "Base", nutrition_targets } }],
+    });
+    const training = new Set<ConsentDomain>(["training"]);
+    expect(changesetConsentError(program([{ calorie_target: 2400 }]), training)).toMatch(/without nutrition_targets/);
+    expect(changesetConsentError(program(), training)).toBeNull();
+    expect(changesetConsentError(program(null), training)).toBeNull();
+    expect(changesetConsentError(program([{ calorie_target: 2400 }]), new Set<ConsentDomain>(["training", "nutrition"]))).toBeNull();
+    // The model is told before it tries, once.
+    const described = describeChangeCommands({ domain: "programs" }, training);
+    expect(described.content.split("It needs permission to change nutrition")).toHaveLength(2);
+  });
+
+  it("leaves goals of a category that is not shared out of the training context", () => {
+    const context = { time_zone: "UTC", weight_goal: { target_weight_kg: 75 }, nutrition_targets: { mode: "static" } };
+    const seen = (...domains: ConsentDomain[]) => sharedToolResult("get_training_context", context, new Set(domains));
+    expect(seen("profile")).toEqual({ time_zone: "UTC", not_shared: ["weight_goal", "nutrition_targets"] });
+    expect(seen("profile", "body")).toEqual({ time_zone: "UTC", weight_goal: context.weight_goal, not_shared: ["nutrition_targets"] });
+    expect(seen("profile", "nutrition")).toEqual({ time_zone: "UTC", nutrition_targets: context.nutrition_targets, not_shared: ["weight_goal"] });
+    expect(seen("profile", "body", "nutrition")).toBe(context);
+    expect(sharedToolResult("get_my_profile", context, new Set())).toBe(context);
+    expect(chatToolDescription(chatTool("get_training_context"))).toMatch(/left out or null/);
   });
 });
 

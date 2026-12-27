@@ -121,6 +121,8 @@ export type AppUserSummary = {
 };
 
 export type AppHubDashboardData = {
+  /** The person's own time zone, for times of day. */
+  timeZone: string;
   sourceStatus?: {planner:'loaded'|'error';activities:'loaded'|'error';progress:'loaded'|'error'};
   plannerObjective: PlannerObjective;
   plannerObjectives: PlannerObjective[];

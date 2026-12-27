@@ -126,7 +126,7 @@ export default async function RaceReviewPage() {
                       (opening it is recorded in the audit log)
                     </p>
                   ) : null}
-                  <ActionForm action={decideRaceAction} hidden={{ race_id: race.id }} className="mt-4">
+                  <ActionForm action={decideRaceAction} hidden={{ race_id: race.id, reviewed_at: race.updatedAt }} className="mt-4">
                     <div className="flex flex-wrap items-end gap-2">
                       <ActionButton name="decision" value="approve" tone="primary" label="Approve" pendingLabel="Approving…" />
                       <ActionButton name="decision" value="reject" tone="danger" label="Reject" pendingLabel="Rejecting…" />

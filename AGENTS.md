@@ -130,9 +130,11 @@ SAKER_DOMAIN=<domain> ./setup.sh
 ```
 
 The HTTPS certificate is fetched and renewed automatically. If `start.sh`
-times out, the usual cause is that ports 80/443 don't reach this machine
-(router forwarding, a firewall, or an internet provider that blocks them);
-then switch to the Cloudflare Tunnel way.
+ends with `WARNING: https://<domain> did not answer from this computer`, open
+the address it names on a phone with Wi-Fi off. If that fails too, the usual
+cause is that ports 80/443 don't reach this machine (router forwarding, a
+firewall, or an internet provider that blocks them); then switch to the
+Cloudflare Tunnel way.
 
 **Own domain, no open ports (Cloudflare Tunnel):** the domain's DNS must be on
 Cloudflare. Have the person, in the Cloudflare dashboard, open **Tunnels**
@@ -161,6 +163,9 @@ The first `./start.sh` downloads a few GB and builds two images. It can take
 Saker Community Server <version> is running.
 In the Saker app choose "Use my own server" and enter: <address>
 ```
+
+A `WARNING` between those lines means the server runs, but its public address
+did not answer from this computer. Do what it says before you connect a phone.
 
 ## 5. Check it works
 
@@ -216,7 +221,11 @@ Change**, then **Switch back to Saker Cloud**.
 - Quick try: after the computer restarts, run `./start.sh` again. It prints
   the new address; each phone enters it under **Server: ... · Change** and
   signs in again.
-- Updates: `./update.sh` (it backs up first).
+- Verified foods: offer `./foods.sh`, which downloads the public-domain USDA food
+  list (about 22 MB) and turns on verified foods in food search. Ask before running it.
+- Updates: `./update.sh` (it backs up first). Never run the `restore.sh` of version
+  0.10.x, even if a failed update prints it; see "If you ever restored a backup"
+  in the full manual.
 
 ## When something goes wrong
 
@@ -228,6 +237,9 @@ Change**, then **Switch back to Saker Cloud**.
 | `The quick tunnel did not get an address` | The computer can't reach Cloudflare. Check the internet connection, firewall or VPN, then `./start.sh` again. `docker compose logs tunnel` shows details |
 | `The database setup failed` | Show the person the lines it printed. Run `./start.sh` once more; if it fails the same way, stop and report it |
 | `$'\r': command not found` or `bad interpreter` | The files were checked out with Windows line endings. In the `saker-server` folder run `git config core.autocrlf false && git rm -rq --cached . && git reset --hard`, then try again |
+| `container ...-auth-1 is unhealthy` on a first start, and `docker compose logs auth` says `password authentication failed` | Docker still holds the data of an earlier server with the same name, and this server's new keys can't open it. Don't delete that data. In `.env` change `COMPOSE_PROJECT_NAME` to a name that is not in use (check with `docker volume ls`), then `./start.sh` |
+| `restore.sh` says the backup's server is on this computer too | It protects the running server. Restore in the folder it names, or practise on another computer |
+| `WARNING: https://... did not answer from this computer` | Follow the checks it prints. Only a phone outside the home network shows for certain whether the address works |
 | `port is already allocated` / address already in use | Another program uses that port. Quick try and Tailscale use 8000, 8080 and 8443 on 127.0.0.1; set other free ports in `.env` with `SAKER_LOCAL_BIND`, `SAKER_HTTP_BIND` and `SAKER_HTTPS_BIND` (for example `"127.0.0.1:8010"`, `"127.0.0.1:8090"`, `"127.0.0.1:8453"`), then `./start.sh`. For Tailscale, point `tailscale serve`/`funnel` at the new `SAKER_LOCAL_BIND` port. Your own domain needs 80 and 443 free |
 | `The server did not answer in time` | Run `docker compose ps` and `docker compose logs --tail 50 <service>` for any service that is not running, and report what they say |
 | The app says it can't reach the server | Check step 5 from the phone's browser. For private Tailscale, the phone must have Tailscale on |

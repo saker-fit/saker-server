@@ -120,6 +120,11 @@ export interface BuildAppOptions {
   readonly authVerifier: AuthVerifier;
   readonly store: SyncStore;
   readonly semanticStore?: SemanticStore;
+  /**
+   * Whether a first-party session may still be used (not signed out, banned or being
+   * deleted). Used when there is no semanticStore to ask.
+   */
+  readonly sessionCheck?: Required<Pick<SemanticStore, 'isPrimarySessionLive'>>;
   /** PROG-04: advertised and served only with SAKER_PROGRESSION_ENABLED=true. */
   readonly progressionStore?: ProgressionStore;
   readonly connectStore?: ConnectStore;
@@ -226,6 +231,10 @@ export async function buildApp(
     keyGenerator: authenticatedRateKey,
   });
 
+  const sessionCheck =
+    options.semanticStore?.isPrimarySessionLive === undefined
+      ? options.sessionCheck
+      : options.semanticStore;
   app.addHook('onRequest', async (request) => {
     if (request.routeOptions.config.sakerAuthenticated === true) {
       const principal = await authenticateRequest(
@@ -234,8 +243,8 @@ export async function buildApp(
       );
       if (
         principal.delegation === undefined &&
-        options.semanticStore?.isPrimarySessionLive !== undefined &&
-        !(await options.semanticStore.isPrimarySessionLive(principal))
+        sessionCheck?.isPrimarySessionLive !== undefined &&
+        !(await sessionCheck.isPrimarySessionLive(principal))
       )
         throw authenticationRequired('session_unavailable');
     }

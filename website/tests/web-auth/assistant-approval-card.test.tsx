@@ -95,6 +95,28 @@ describe("approval cards", () => {
     expect(screen.getByText("Removed")).toBeInTheDocument();
   });
 
+  it("puts changed fields first and can show every field and long value", () => {
+    const before = Object.fromEntries(Array.from({ length: 200 }, (_, index) => ["field " + index, "old"]));
+    const note = "x".repeat(5000) + " end of note";
+    const after = { ...before, "field 150": note, "field 199": "new" };
+    const { rerender } = render(<ApprovalCard card={{ ...card, changes: [{ title: "Edit", before, after }] }} onApply={vi.fn()} now={beforeExpiry} />);
+    const rows = screen.getAllByText(/^field /);
+    expect(rows).toHaveLength(80);
+    expect(rows[0]).toHaveTextContent("field 150");
+    expect(rows[1]).toHaveTextContent("field 199");
+    expect(rows[0].closest("li")).toHaveTextContent("end of note");
+    fireEvent.click(screen.getByRole("button", { name: "Show all 200 fields" }));
+    expect(screen.getAllByText(/^field /)).toHaveLength(200);
+
+    // More changes than fit: the button says how many are waiting.
+    rerender(<ApprovalCard key="new" card={{ ...card, changes: [{ title: "Add", before: null, after }] }} onApply={vi.fn()} now={beforeExpiry} />);
+    expect(screen.getByRole("button", { name: "Show all 200 fields (120 more changes)" })).toBeInTheDocument();
+  });
+
+  it("shows values nested deeper than the rows go", () => {
+    expect([...flatten({ a: { b: { c: { d: { e: { note: "deep" } } } } } }).values()]).toEqual(['{"note":"deep"}']);
+  });
+
   it("flattens nested records into readable paths", () => {
     expect([...flatten({ exercises: [{ name: "Squat", sets: [{ target_reps: 5 }] }], notes: null })]).toEqual([
       ["exercises › #1 › name", "Squat"],

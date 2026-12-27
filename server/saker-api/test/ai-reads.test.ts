@@ -19,6 +19,7 @@ import {
   waterDecoder,
 } from '../client/src/contracts.js';
 import { SakerClient, SakerClientError } from '../client/src/index.js';
+import type { AuthenticatedPrincipal } from '../src/protocol.js';
 
 const owner = '11111111-2222-4333-8444-555555555555';
 const instanceId = '99999999-8888-4777-8666-555555555555';
@@ -446,6 +447,92 @@ void test('decoders copy declared fields and enforce types', () => {
   const decoded = contextDecoder(context);
   assert.equal('email' in decoded, false);
   assert.equal(decoded.training?.max_heart_rate_bpm, 190);
+});
+
+void test('a connected assistant sees goals only with permission for that data', async (t) => {
+  const full = {
+    ...context,
+    nutrition_targets: {
+      mode: 'static',
+      goal_direction: 'maintain',
+      goal_pace: 'moderate',
+      start_date: null,
+      end_date: null,
+      same_every_day: true,
+      days: [
+        {
+          day_index: 0,
+          energy_kcal: 2400,
+          protein_g: 150,
+          carbs_g: null,
+          fat_g: null,
+        },
+      ],
+    },
+  };
+  const assistant: AuthenticatedPrincipal = {
+    subject: 'aaaaaaaa-2222-4333-8444-555555555555',
+    accessToken: '',
+    delegation: {
+      issuer: 'https://saker.fit/mcp',
+      audience: 'https://api.saker.fit/api/v1',
+      clientId: 'saker_website',
+    },
+  };
+  const read = async (
+    principal: AuthenticatedPrincipal,
+    me: () => Promise<unknown>,
+  ) => {
+    const app = await buildApp({
+      config,
+      authVerifier: { verifyBearerToken: () => Promise.resolve(principal) },
+      store: new UnavailableSyncStore(),
+      semanticStore: { read: () => Promise.resolve(full), me },
+    });
+    t.after(() => app.close());
+    const response = await app.inject({ url: '/api/v1/context', headers });
+    assert.equal(response.statusCode, 200);
+    const body = response.json<Record<string, unknown>>();
+    // The shape stays what every client expects.
+    assert.doesNotThrow(() => contextDecoder(body));
+    assert.equal(body.time_zone, 'America/Phoenix');
+    return [body.weight_goal !== null, body.nutrition_targets !== null];
+  };
+  for (const [permissions, expected] of [
+    [['profile:read'], [false, false]],
+    [
+      ['profile:read', 'weight:write', 'nutrition:write'],
+      [false, false],
+    ],
+    [
+      ['profile:read', 'weight:read'],
+      [true, false],
+    ],
+    [
+      ['profile:read', 'nutrition:read'],
+      [false, true],
+    ],
+    [
+      ['profile:read', 'weight:read', 'nutrition:read'],
+      [true, true],
+    ],
+    ['weight:read', [false, false]],
+  ] as const)
+    assert.deepEqual(
+      await read(assistant, () => Promise.resolve({ id: owner, permissions })),
+      expected,
+    );
+  assert.deepEqual(
+    await read(assistant, () => Promise.reject(new Error('down'))),
+    [false, false],
+  );
+  // The athlete's own app and website keep both.
+  assert.deepEqual(
+    await read({ subject: owner, accessToken: 'first' }, () =>
+      Promise.reject(new Error('not asked')),
+    ),
+    [true, true],
+  );
 });
 
 void test('delegated AI reads pass the resource to the scope-checked executor', async () => {

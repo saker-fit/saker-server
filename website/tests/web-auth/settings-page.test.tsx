@@ -151,6 +151,14 @@ describe("settings page", () => {
     vi.restoreAllMocks();
   });
 
+  it("names the avatar file field and lets it shrink, and splits the account card only on very wide screens", () => {
+    render(<SakerSettingsPage data={settingsData()} />);
+    expect(screen.getByLabelText("Choose a new avatar picture")).toHaveClass("min-w-0");
+    const split = document.querySelector('input[name="email"]')?.closest("form")?.parentElement?.parentElement;
+    expect(split?.className).toContain("2xl:grid-cols-");
+    expect(split?.className).not.toMatch(/(^|\s)(lg|xl):grid-cols-/);
+  });
+
   it("renders all release settings sections and persisted values", () => {
     render(<SakerSettingsPage data={settingsData()} />);
 

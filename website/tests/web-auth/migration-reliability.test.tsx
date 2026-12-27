@@ -1,13 +1,14 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ owner: null as { id: string } | null, rpc: vi.fn(), parse: vi.fn(), from: vi.fn() }));
-vi.mock("@/builder/useAuth", () => ({ useAuth: () => ({ user: state.owner, loading: false, isConfigured: true, signOut: vi.fn(), signInWithEmail: vi.fn() }) }));
+const state = vi.hoisted(() => ({ owner: null as { id: string } | null, rpc: vi.fn(), parse: vi.fn(), from: vi.fn(), signIn: vi.fn() }));
+vi.mock("@/builder/useAuth", () => ({ useAuth: () => ({ user: state.owner, loading: false, isConfigured: true, signOut: vi.fn(), signInWithEmail: state.signIn }) }));
 vi.mock("@/builder/supabaseClient", () => ({ supabase: { rpc: state.rpc, from: state.from } }));
 vi.mock("@/lib/imports/parse-migration-file", () => ({ parseMigrationFile: state.parse }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/components/auth/SignedOutFlash", () => ({ default: () => null }));
+vi.mock("@/components/auth/TurnstileWidget", () => ({ default: ({ onToken }: any) => <button type="button" onClick={() => onToken("security-token")}>security check</button> }));
 vi.mock("@/components/auth/SignOutButton", () => ({ default: () => null }));
 import MigratePage from "@/site-pages/MigratePage";
 
@@ -39,6 +40,18 @@ describe("migration account isolation and honest results", () => {
     view.rerender(<MigratePage />);
     await waitFor(() => expect(screen.queryByText("fixture.csv")).not.toBeInTheDocument());
     expect(state.rpc).not.toHaveBeenCalled();
+  });
+
+  it("signs in with the security check, as the Builder does", async () => {
+    state.signIn.mockReset().mockResolvedValue({});
+    render(<MigratePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Email"), { target: { value: "athlete@saker.fit" } });
+    fireEvent.change(dialog.getByLabelText("Password"), { target: { value: "secret" } });
+    fireEvent.click(dialog.getByRole("button", { name: "security check" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Sign In" }));
+    await waitFor(() => expect(state.signIn).toHaveBeenCalledWith("athlete@saker.fit", "secret", "security-token"));
   });
 
   it("does not report complete success when a later atomic chunk fails", async () => {

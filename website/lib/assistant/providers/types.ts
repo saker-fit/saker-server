@@ -95,8 +95,8 @@ export const PROVIDERS: readonly (ProviderInfo & { id: KeyProviderId })[] = [
   {
     id: "openai",
     label: "OpenAI",
-    defaultModel: "gpt-5-mini",
-    models: ["gpt-5-mini", "gpt-5", "gpt-4.1"],
+    defaultModel: "gpt-6-luna",
+    models: ["gpt-6-luna", "gpt-6-sol"],
     keyHint: "sk-…",
   },
   {
@@ -109,8 +109,8 @@ export const PROVIDERS: readonly (ProviderInfo & { id: KeyProviderId })[] = [
   {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-2.5-flash",
-    models: ["gemini-2.5-flash", "gemini-2.5-pro"],
+    defaultModel: "gemini-3.8-flash",
+    models: ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
     keyHint: "AIza…",
   },
 ];

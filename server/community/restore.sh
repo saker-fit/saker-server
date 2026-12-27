@@ -6,6 +6,9 @@
 #   ./restore.sh --use-backup-env backups/saker-...   on a new machine: also
 #                                  take the server's keys (.env) from the backup
 #
+# It refuses when the backup's server also runs from another folder on this
+# computer: restoring here would replace that one.
+#
 # Before it replaces anything it makes one more backup of the server as it is
 # now (it starts the database for that if needed). Without a keyboard it needs
 # SAKER_RESTORE_CONFIRM=yes.
@@ -44,11 +47,7 @@ if newer "$backup_version" "$kit_version"; then
 fi
 
 if $use_backup_env; then
-  if [[ -e .env ]] && ! cmp -s .env "$backup/env"; then
-    cp .env ".env.before-restore-$(date -u +%Y%m%d-%H%M%S)"
-  fi
-  umask 077
-  cp "$backup/env" .env
+  : # .env is replaced further down, after the question and the first backup
 elif [[ ! -e .env ]]; then
   echo "This copy has no .env. On a new machine use: ./restore.sh --use-backup-env $backup" >&2
   exit 1
@@ -62,6 +61,38 @@ else
   done
 fi
 
+# The restore replaces the Docker project named in the .env it ends up with.
+# Stop when that is another server on this computer.
+project_of() { # project_of ENV_FILE
+  local name
+  name="$(grep -E '^COMPOSE_PROJECT_NAME=' "$1" | tail -1 | cut -d= -f2- | tr -d '"\r' || true)"
+  printf '%s' "${name:-saker-community}"
+}
+own_project=""
+if [[ -e .env ]]; then own_project="$(project_of .env)"; fi
+project="$own_project"
+if $use_backup_env; then project="$(project_of "$backup/env")"; fi
+while IFS= read -r dir; do
+  if [[ -z "$dir" ]]; then continue; fi
+  if [[ -e "$dir/.env" && ! "$dir" -ef . ]]; then
+    echo "This backup is from the Saker server \"$project\", which is on this computer too, in" >&2
+    echo "$dir. Restoring here would replace that server's data. Nothing changed." >&2
+    echo "To go back to this backup, run ./restore.sh in that folder. To practise, use another computer." >&2
+    exit 1
+  fi
+  # This folder's own containers, or those of a folder that was moved or deleted.
+  own_project="$project"
+done < <(docker ps -a --filter "label=com.docker.compose.project=$project" \
+  --format '{{.Label "com.docker.compose.project.working_dir"}}' | sort -u)
+if [[ "$project" != "$own_project" ]] && docker volume inspect "${project}_pgdata" >/dev/null 2>&1; then
+  echo "Docker already holds the data of a Saker server \"$project\", and this folder's .env is not that" >&2
+  echo "server's. Restoring here would replace its data. Nothing changed." >&2
+  echo "To go back to this backup, run ./restore.sh in that server's own folder. If that folder is gone:" >&2
+  echo "in a new copy of the kit without .env, save the backup's file \"env\" as .env and run ./restore.sh" >&2
+  echo "without --use-backup-env. It saves the old data first." >&2
+  exit 1
+fi
+
 if [[ "${SAKER_RESTORE_CONFIRM:-}" != "yes" ]]; then
   if [[ ! -t 0 ]]; then
     echo "restore.sh replaces everything on this server. To run it without a keyboard, set SAKER_RESTORE_CONFIRM=yes." >&2
@@ -69,6 +100,11 @@ if [[ "${SAKER_RESTORE_CONFIRM:-}" != "yes" ]]; then
   fi
   read -r -p "Replace everything on this server with $backup? Type yes: " answer
   [[ "$answer" == "yes" ]] || { echo "Nothing changed."; exit 1; }
+fi
+new_env=false
+if [[ ! -e .env ]]; then
+  ( umask 077; cp "$backup/env" .env )
+  new_env=true
 fi
 
 # One more backup of the server as it is now, so a wrong restore can be undone.
@@ -90,6 +126,7 @@ else
   elif db_ready; then
     echo "This server has no Saker data yet, so there is nothing to save first."
   else
+    if $new_env; then rm -f .env; fi
     echo "The database does not start, so the server as it is now cannot be saved first." >&2
     echo "Nothing changed. If you are sure, run again with SAKER_RESTORE_SKIP_SAFETY_BACKUP=yes" >&2
     exit 1
@@ -99,8 +136,15 @@ fi
 
 echo "Stopping the server..."
 docker compose stop
-project="$(docker compose config | sed -n 's/^name: //p' | head -1)"
 docker compose rm -f >/dev/null
+if $use_backup_env && ! cmp -s .env "$backup/env"; then
+  cp -p .env ".env.before-restore-$(date -u +%Y%m%d-%H%M%S)"
+  ( umask 077; cp "$backup/env" .env )
+  # The backup's server can have another name, with containers of its own.
+  docker compose stop
+  docker compose rm -f >/dev/null
+fi
+project="$(docker compose config | sed -n 's/^name: //p' | head -1)"
 for volume in pgdata objects; do
   docker volume rm "${project}_${volume}" >/dev/null 2>&1 || true
 done
@@ -160,7 +204,11 @@ fi
 rm -f roles-restore.log database-restore.log
 
 echo "Restoring uploaded files..."
-docker compose run --rm --no-deps -T --entrypoint sh storage \
+# Compose makes the volume; Caddy's image unpacks into it, because the storage
+# image might have to be built first.
+docker compose create imgproxy >/dev/null 2>&1
+caddy_image="$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' docker-compose.yml | head -1)"
+docker run --rm -i -v "${project}_objects:/var/lib/storage" --entrypoint sh "$caddy_image" \
   -c 'find /var/lib/storage -mindepth 1 -delete && tar -C /var/lib/storage -xzf -' < "$backup/files.tgz"
 
 echo "Starting the server..."

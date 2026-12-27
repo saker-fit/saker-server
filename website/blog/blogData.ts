@@ -93,7 +93,7 @@ const BLOG_POSTS: BlogPost[] = [
                 body: [
                     'This is where you step back. Sign in on the web and you get a calendar of your plan, your activity history, and a Performance page built from the work you have logged.',
                     'Performance shows estimated one-rep maxes for your lifts, your best running efforts, personal records, and scores for strength and endurance side by side, so you can see whether one is moving at the expense of the other.',
-                    'Runs and rides arrive from Apple Health or Health Connect, from Garmin Connect if you connect it in the app, or from a .fit file you upload, and land next to your strength work. Coming from another app? Importers for Hevy, Strong, MacroFactor and Strava bring your history with you.',
+                    'Runs and rides arrive from the app\'s own GPS recording, from Apple Health or Health Connect, from Garmin Connect if you connect it in the app, or from a .fit file you upload, and land next to your strength work. Coming from another app? Importers for Hevy, Strong, MacroFactor and Strava bring your history with you.',
                     'It is free, like the app. The only paid part is optional: built-in AI and a few extras.',
                 ],
             },
@@ -156,7 +156,7 @@ const BLOG_POSTS: BlogPost[] = [
                     'Time-crunched race prep: "I have a 5K in four weeks. I\'ve been lifting three days a week for the past year but I haven\'t run since college. What\'s realistic?" The AI knows not to throw you into a high-mileage plan. You get two easy runs, one walk-run interval session, and your strength days restructured so your legs aren\'t smoked before your running days. That kind of context-aware scheduling is exactly what a good coach does.',
                     'Post-rehab return to training: "I just finished six weeks of physical therapy for a rotator cuff issue. My PT cleared me for light pressing. Build me a progressive return plan that starts conservative." The AI starts with band work and light dumbbell pressing, progresses to cable work, and doesn\'t introduce barbell bench until week six. It builds in the patience that most athletes don\'t have on their own.',
                     'Hybrid competing goals: "I want to add 20 pounds to my bench press while also dropping my 5K time from 28 minutes to 25. I can train five days a week." This is where AI really shines, because it understands the interference effect. It\'ll structure your week so your heavy bench days and your hard running sessions are spaced far enough apart that neither one cannibalizes the other. Upper body pressing gets prioritized early in the week when you\'re fresh, your tempo run slots in mid-week with a recovery day on each side, and your long easy run sits on the weekend away from your heavy pull day. A generic template would never account for that kind of session-level scheduling conflict.',
-                    'Training around a fast or caloric restriction: "I\'m doing a 72-hour fast next week and I still want to train. What should my sessions look like so I don\'t wreck myself?" The AI dials everything back intelligently. It drops volume by 40-50%, removes heavy compounds that spike cortisol, and shifts the focus to lighter, neural-maintenance work like tempo sets and controlled eccentrics. It knows you don\'t have the glycogen to grind through heavy squats on day two of a fast, so it programs something that keeps the movement patterns sharp without digging a recovery hole you can\'t climb out of. After the fast, it can ramp you back up progressively instead of throwing you straight back into your normal loading.',
+                    'This is not medical advice. Ask your doctor or physio before you train with an injury.',
                 ],
             },
             {
@@ -230,7 +230,7 @@ const BLOG_POSTS: BlogPost[] = [
                 heading: 'Free Where It Counts',
                 body: [
                     'Saker is free to use, on your phone and on the web: logging, plans, food, health sync, social and the Event Passport, with no ads and no limits on tracking.',
-                    'The one paid option, Pro in the app, pays for the built-in AI, which costs us money every time it runs, plus a few extras like colour themes. Bring your own AI key or connect your own ChatGPT or Claude and that stays free. What you have logged stays yours either way.',
+                    'The one paid option, Pro in the app, pays for the built-in AI, which costs us money every time it runs, plus a few extras like color themes. Bring your own AI key or connect your own ChatGPT or Claude and that stays free. What you have logged stays yours either way.',
                     'If you are trying to balance strength and endurance without running yourself into the ground, Saker was built for you.',
                     'That\'s the whole pitch.',
                 ],

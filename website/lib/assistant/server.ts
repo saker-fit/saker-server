@@ -5,7 +5,6 @@ import {
   SakerApiError,
   SakerClient,
   SakerClientError,
-  assistantChangeCommands,
   type AssistantChangeDomain,
   type ClientOptions,
   type Discovery,
@@ -13,6 +12,7 @@ import {
 import { AccessDenied } from "../mcp/access.ts";
 import { chatTool, chatToolInputSchema, CHAT_TOOLS, type ChatToolName } from "./catalog.ts";
 import { schemaErrors } from "./schema.ts";
+import { changeCommands } from "./shared-data.ts";
 import type { ApprovalCard, AssistantErrorCode } from "./types.ts";
 
 /** Byte limits: what a model sees, what one tool may send, and what Saker may answer. */
@@ -216,7 +216,7 @@ export async function runChatTool(context: AssistantContext, name: ChatToolName,
   let run: ToolRun;
   if (name === "get_today_summary") run = { result: await todaySummary(context, discovery, String(input.timezone)) };
   else if (name === "describe_change_commands")
-    run = { result: assistantChangeCommands(input.domain as AssistantChangeDomain) };
+    run = { result: changeCommands(input.domain as AssistantChangeDomain) };
   else {
     const endpoint = ENDPOINTS[name];
     const data = await sakerRequest(

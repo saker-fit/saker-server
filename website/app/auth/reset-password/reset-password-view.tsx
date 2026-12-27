@@ -1,16 +1,19 @@
 "use client";
 
+import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { PasswordChecklist } from "@/components/auth/CredentialFields";
+import SignOutForm from "@/components/auth/SignOutForm";
 import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import { AuthMessages, PASSWORD_RESET_EMAIL_HINT_KEY, authErrorFields } from "@/lib/auth/auth-messages";
 import { CAPTCHA_REQUIRED_MESSAGE, isCaptchaError } from "@/lib/auth/turnstile";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { createSupabaseBrowserClient, createSupabaseRecoveryClient, createSupabaseThrowawayClient, forgetRecoverySession } from "@/lib/supabase/browser";
 import { revokeAiConnectionsBeforeSignOutAction, verifyRecoveryCodeAction } from "./actions";
 import { authRedirectOrigin } from "@/lib/auth/callback-url";
+import { retireFirstPassword } from "@/lib/auth/first-password";
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, passwordPolicyError } from "@/lib/auth/password-policy";
 
 const RECOVERY_SESSION_MARKER = "saker-password-recovery-active";
@@ -27,6 +30,7 @@ type ResetState =
   | "submitting"
   | "mfa"
   | "invalid"
+  | "other-account"
   | "signout-pending"
   | "success";
 type RequestState = "idle" | "submitting" | "success";
@@ -134,6 +138,7 @@ export default function ResetPasswordView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabaseRef = useRef<ReturnType<typeof createSupabaseBrowserClient> | null>(null);
+  const recoveryClientRef = useRef<ReturnType<typeof createSupabaseRecoveryClient> | null>(null);
   const recovery = useRef<{ owner: string; expires: number } | null>(null);
   const recoveryParams = useRef<RecoveryParams | null>(null);
   const [confirmedIntent, setConfirmedIntent] = useState(false);
@@ -150,6 +155,7 @@ export default function ResetPasswordView() {
   const [codeMessage, setCodeMessage] = useState<string | null>(null);
   const [codeSubmitting, setCodeSubmitting] = useState(false);
   const [codeVerified, setCodeVerified] = useState(false);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const mode = searchParams.get("mode");
   const isCodeMode = mode === "code";
@@ -178,6 +184,18 @@ export default function ResetPasswordView() {
     return supabaseRef.current;
   }
 
+  /** The reset's own session. It signs this browser in only once the new password is saved. */
+  function getRecovery() {
+    recoveryClientRef.current ??= createSupabaseRecoveryClient();
+    return recoveryClientRef.current;
+  }
+
+  function forgetRecovery() {
+    recovery.current = null;
+    forgetRecoverySession();
+    try { window.sessionStorage.removeItem(RECOVERY_SESSION_MARKER); } catch { /* Storage may be disabled. */ }
+  }
+
   useEffect(() => {
     if (isRequestMode) {
       setErrorMessage(null);
@@ -197,19 +215,19 @@ export default function ResetPasswordView() {
     }
 
     const setInvalid = () => {
-      recovery.current = null;
-      try { window.sessionStorage.removeItem(RECOVERY_SESSION_MARKER); } catch { /* Storage may be disabled. */ }
+      forgetRecovery();
       if (!cancelled) {
         setState("invalid");
         setErrorMessage(INVALID_LINK_MESSAGE);
       }
     };
 
-    const setReady = (owner: string, expires = Date.now() + 15 * 60_000) => {
+    const setReady = (owner: string, address: string | undefined, expires = Date.now() + 15 * 60_000) => {
       if (!owner || expires <= Date.now()) { setInvalid(); return; }
       recovery.current = { owner, expires };
       try { window.sessionStorage.setItem(RECOVERY_SESSION_MARKER, JSON.stringify(recovery.current)); } catch { /* The in-memory proof still works for this page. */ }
       if (!cancelled) {
+        setAccountEmail(address ?? null);
         setState("ready");
         setErrorMessage(null);
       }
@@ -217,7 +235,7 @@ export default function ResetPasswordView() {
 
     async function initializeRecovery() {
       try {
-        const supabase = getSupabase();
+        const supabase = getRecovery();
         const params = recoveryParams.current!;
 
         if (params.errorDescription) {
@@ -232,12 +250,41 @@ export default function ResetPasswordView() {
             return;
           }
 
-          setReady(data.session.user.id);
+          await retireFirstPassword(supabase, data.session.user);
+          setReady(data.session.user.id, data.session.user.email);
           return;
         }
 
+        // The links below work in any browser, so one of them may belong to
+        // someone else's account. Look at it on a client that keeps nothing and
+        // never let it replace the account signed in here.
+        const adopt = async (tokens: { access_token: string; refresh_token: string }, owner: string, confirmed?: User) => {
+          const { data: current, error: currentError } = await getSupabase().auth.getSession();
+          const { status } = authErrorFields(currentError);
+          if (currentError && (!status || status === 429 || status >= 500)) {
+            // Who is signed in here is not known right now.
+            setInvalid();
+            return;
+          }
+          if (current.session && current.session.user.id !== owner) {
+            if (!cancelled) {
+              setAccountEmail(current.session.user.email ?? null);
+              setState("other-account");
+            }
+            return;
+          }
+          const { data, error } = await supabase.auth.setSession(tokens);
+          if (error || !data.session || data.session.user.id !== owner) {
+            setInvalid();
+            return;
+          }
+          if (confirmed) await retireFirstPassword(supabase, confirmed);
+          setReady(owner, data.session.user.email);
+        };
+
         if (params.tokenHash && params.searchType === "recovery") {
-          const { data, error } = await supabase.auth.verifyOtp({
+          const verifier = createSupabaseThrowawayClient();
+          const { data, error } = await verifier.auth.verifyOtp({
             token_hash: params.tokenHash,
             type: "recovery",
           });
@@ -246,21 +293,19 @@ export default function ResetPasswordView() {
             return;
           }
 
-          setReady(data.session.user.id);
+          await retireFirstPassword(verifier, data.session.user);
+          await adopt(data.session, data.session.user.id);
           return;
         }
 
         if (params.hashType === "recovery" && params.accessToken && params.refreshToken) {
-          const { data, error } = await supabase.auth.setSession({
-            access_token: params.accessToken,
-            refresh_token: params.refreshToken,
-          });
-          if (error || !data.session) {
+          const { data, error } = await createSupabaseThrowawayClient().auth.getUser(params.accessToken);
+          if (error || !data.user) {
             setInvalid();
             return;
           }
 
-          setReady(data.session.user.id);
+          await adopt({ access_token: params.accessToken, refresh_token: params.refreshToken }, data.user.id, data.user);
           return;
         }
 
@@ -281,7 +326,7 @@ export default function ResetPasswordView() {
             return;
           }
 
-          setReady(marker.owner, marker.expires);
+          setReady(marker.owner, session.user.email, marker.expires);
           return;
         }
 
@@ -314,7 +359,7 @@ export default function ResetPasswordView() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const supabase = getSupabase();
+    const supabase = getRecovery();
 
     const validationError = getPasswordError(password, confirmPassword);
     if (validationError) {
@@ -332,8 +377,7 @@ export default function ResetPasswordView() {
     } = await supabase.auth.getSession();
 
     if (sessionError || !session || !recovery.current || recovery.current.owner !== session.user.id || recovery.current.expires <= Date.now()) {
-      recovery.current = null;
-      try { window.sessionStorage.removeItem(RECOVERY_SESSION_MARKER); } catch { /* Storage may be disabled. */ }
+      forgetRecovery();
       setState("invalid");
       setErrorMessage(INVALID_LINK_MESSAGE);
       return;
@@ -382,11 +426,10 @@ export default function ResetPasswordView() {
     setState("submitting");
     setErrorMessage(null);
     try {
-      const supabase = getSupabase();
+      const supabase = getRecovery();
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session || !recovery.current || recovery.current.owner !== session.user.id || recovery.current.expires <= Date.now()) {
-        recovery.current = null;
-        try { window.sessionStorage.removeItem(RECOVERY_SESSION_MARKER); } catch { /* Storage may be disabled. */ }
+        forgetRecovery();
         setState("invalid");
         setErrorMessage(INVALID_LINK_MESSAGE);
         return;
@@ -425,13 +468,11 @@ export default function ResetPasswordView() {
     setCodeMessage(null);
     try {
       const result = await verifyRecoveryCodeAction(email, resetCode);
-      if (!result.ok || !result.owner) {
+      if (!result.ok || !result.owner || !result.tokens) {
         setCodeMessage(result.message ?? "Couldn't check that code right now. Please try again.");
         return;
       }
-      // The server set the recovery session cookies; confirm this browser sees
-      // the same owner before asking for the new password.
-      const { data: { session }, error } = await getSupabase().auth.getSession();
+      const { data: { session }, error } = await getRecovery().auth.setSession(result.tokens);
       if (error || !session || session.user.id !== result.owner) {
         setCodeMessage("Couldn't check that code right now. Please try again.");
         return;
@@ -444,6 +485,7 @@ export default function ResetPasswordView() {
       } catch { /* The in-memory proof still works for this page. */ }
       setResetCode("");
       setErrorMessage(null);
+      setAccountEmail(session.user.email ?? null);
       setState("ready");
       setCodeVerified(true);
       // Drop ?mode= so a reload resumes from the saved recovery marker
@@ -459,6 +501,13 @@ export default function ResetPasswordView() {
   async function finishSignOut() {
     try {
       const supabase = getSupabase();
+      // The new password is saved, so this browser may use the account now.
+      const { data: { session: recovered } } = await getRecovery().auth.getSession();
+      if (recovered) {
+        const { error: adoptError } = await supabase.auth.setSession(recovered);
+        if (adoptError) throw adoptError;
+        forgetRecoverySession();
+      }
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session || session.user.id !== recovery.current?.owner) throw new Error("Recovery owner changed.");
       // Connected AI assistants are not sessions: end them first, while this
@@ -466,8 +515,7 @@ export default function ResetPasswordView() {
       try { await revokeAiConnectionsBeforeSignOutAction(); } catch { /* The global sign-out below still runs. */ }
       const { error } = await supabase.auth.signOut({ scope: "global" });
       if (error) throw error;
-      recovery.current = null;
-      try { window.sessionStorage.removeItem(RECOVERY_SESSION_MARKER); } catch { /* Storage may be disabled. */ }
+      forgetRecovery();
       setState("success");
     } catch {
       setState("signout-pending");
@@ -655,7 +703,11 @@ export default function ResetPasswordView() {
           <>
             <h1 className="mt-3 text-3xl font-semibold">Set a new password</h1>
             <p className="mt-4 text-sm leading-6 text-builder-muted">
-              Enter your new password to finish recovering your account.
+              {accountEmail ? (
+                <>This sets a new password for <strong className="break-words text-builder-text">{accountEmail}</strong>. If that is not your account, close this page and do not continue.</>
+              ) : (
+                "Enter your new password to finish recovering your account."
+              )}
             </p>
 
             <form onSubmit={handleSubmit} className="mt-8 space-y-4">
@@ -723,6 +775,27 @@ export default function ResetPasswordView() {
                 Finish reset
               </button>
             </form>
+          </>
+        ) : null}
+
+        {!isRequestMode && state === "other-account" ? (
+          <>
+            <h1 className="mt-3 text-3xl font-semibold">This link is for a different account</h1>
+            <p role="status" className="mt-4 text-sm leading-6 text-builder-muted">
+              {accountEmail ? <>You are still signed in as <strong className="break-words text-builder-text">{accountEmail}</strong>. </> : null}
+              To reset the other account&apos;s password, sign out, then ask for a new reset email.
+            </p>
+            <Link
+              href="/dashboard"
+              className="mt-6 block w-full rounded-xl bg-builder-accent px-4 py-2 text-center text-sm font-semibold text-white"
+            >
+              Stay in my account
+            </Link>
+            <SignOutForm className="mt-3">
+              <button type="submit" className="w-full rounded-xl border border-builder-border px-4 py-2 text-center text-sm font-semibold">
+                Sign out
+              </button>
+            </SignOutForm>
           </>
         ) : null}
 

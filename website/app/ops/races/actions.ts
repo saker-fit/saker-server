@@ -10,13 +10,18 @@ const PATHS = ["/ops/races", "/ops"];
 /**
  * Approve, reject or merge one race a person added. Each runs only while the
  * race is still pending, so a second click or a second admin cannot undo a
- * decision by accident.
+ * decision by accident, and only while it is unchanged since the page showed
+ * it: the person who added it can still edit it while it waits.
  */
 export async function decideRaceAction(_state: OpsActionState, formData: FormData): Promise<OpsActionState> {
   const id = String(formData.get("race_id") ?? "");
   const decision = String(formData.get("decision") ?? "");
+  const reviewedAt = String(formData.get("reviewed_at") ?? "");
   const mergeInto = String(formData.get("merge_into") ?? "");
   if (!UUID_RE.test(id)) return { status: "error", message: "That race could not be found. Reload the page." };
+  if (!reviewedAt || Number.isNaN(Date.parse(reviewedAt))) {
+    return { status: "error", message: "Reload the page, check the race again, then decide." };
+  }
   if (!["approve", "reject", "merge"].includes(decision)) return { status: "error", message: "Choose approve, reject or merge." };
   if (decision === "merge" && (!UUID_RE.test(mergeInto) || mergeInto === id)) {
     return { status: "error", message: "Choose the approved race it duplicates first." };
@@ -42,13 +47,14 @@ export async function decideRaceAction(_state: OpsActionState, formData: FormDat
           .update(update)
           .eq("id", id)
           .eq("approval_status", "pending")
+          .eq("updated_at", reviewedAt)
           .is("duplicate_of_event_instance_id", null)
           .select("id");
         if (error) throw new Error("update failed");
         return { result: (data ?? []).length, targetId: id, payload: { decision, rows: (data ?? []).length } };
       },
     });
-    if (changed === 0) return { status: "error", message: "Nothing changed: the race was already decided. Reload to see it." };
+    if (changed === 0) return { status: "error", message: "Nothing changed: the race was edited or already decided. Reload the page and check it again." };
     return opsSuccess(
       decision === "approve"
         ? "Approved. Everyone can find it now, and its medal can be made."

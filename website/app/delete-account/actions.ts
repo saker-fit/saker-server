@@ -24,6 +24,8 @@ function failure(message: string): DeleteAccountActionState {
 
 const GENERIC_DELETION_FAILURE =
   "Account deletion failed. No deletion was confirmed from the website.";
+const UNCONFIRMED_DELETION =
+  "We couldn't confirm the deletion. Contact support@saker.fit before trying again.";
 
 /** OPF-02: an admin account is never deleted while it holds the role. */
 const ADMIN_ACCOUNT_MESSAGE =
@@ -40,7 +42,7 @@ function toErrorMessage(error: unknown) {
 
 function getBackendFailureMessage(data: unknown) {
   if (!data || typeof data !== "object") {
-    return "Account deletion was not confirmed by the backend.";
+    return UNCONFIRMED_DELETION;
   }
 
   const payload = data as Record<string, unknown>;
@@ -70,7 +72,7 @@ function getBackendFailureMessage(data: unknown) {
     status === "incomplete" ||
     status === "pending";
   if (failed) {
-    return "Account deletion failed in the backend.";
+    return UNCONFIRMED_DELETION;
   }
 
   const succeeded =
@@ -84,7 +86,7 @@ function getBackendFailureMessage(data: unknown) {
     return null;
   }
 
-  return "Account deletion was not confirmed by the backend.";
+  return UNCONFIRMED_DELETION;
 }
 
 export async function deleteAccountAction(

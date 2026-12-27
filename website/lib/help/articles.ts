@@ -101,13 +101,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
             "Tap **Connect** and allow the kinds of data you want Saker to read.",
             "Record on your watch as usual. New activities show up in Saker after your watch has synced with your phone.",
           ),
-          text("Any watch or ring that writes to Apple Health or Health Connect works this way. Saker writes back only your weight and the meals you log in Saker."),
+          text("Any watch or ring that writes to Apple Health or Health Connect works this way. Saker writes back only the weight and meals you log in Saker and, if you turn it on, the activities you record."),
         ],
       },
       {
         heading: "Garmin",
         blocks: [
-          text("Garmin has its own section in **Health Connections**. Connecting it brings in activities straight from Garmin Connect. Garmin data is never sent to an AI or to other Saker servers. The Garmin connection works on Saker Cloud, not on a server you run yourself."),
+          text("Garmin has its own section in **Health Connections**. Connecting it brings in activities straight from Garmin Connect. Garmin data is never sent to other Saker servers, to an AI you connect, or to an AI you use with your own key. Saker Pro's built-in AI gets it only if you allow **Device health**. The Garmin connection works on Saker Cloud, not on a server you run yourself."),
         ],
       },
       {
@@ -242,7 +242,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "Food and weight",
     title: "How your calorie target works",
     summary: "Saker starts from an estimate, then adjusts it to your own weight trend and food log.",
-    keywords: "tdee expenditure maintenance deficit surplus weekly check-in adaptive macro goal lose gain weight strategy",
+    keywords: "tdee expenditure maintenance deficit surplus weekly check-in adaptive macro goal lose gain weight strategy targets",
     sections: [
       {
         blocks: [
@@ -253,7 +253,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "The weekly check-in",
         blocks: [
-          text("Open the **Food** tab and switch to **Strategy** to see your estimated burn, your plan for the week and your check-in. You see each suggested change and can accept it or keep last week's numbers."),
+          text("Open the **Food** tab and switch to **Targets** to see your estimated burn, your plan for the week and your check-in. You see each suggested change and can accept it or keep last week's numbers."),
           list(
             "Weigh yourself a few mornings a week. One reading says little, because water moves your weight from day to day.",
             "Log whole days. A day with only breakfast in it looks like a day of very little food.",
@@ -286,7 +286,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         blocks: [
           text("Open **Settings > Privacy**."),
           list(
-            "**Content Visibility** sets who sees your posts and workouts.",
+            "**Content Visibility** sets who sees your workouts, routines, food and sleep, and who can compare stats with you, all at once.",
             "**Passport Visibility** sets who sees your races.",
             "**Sharing & search** covers activity details, heart rate, lift numbers, body weight, and whether people can find you by your handle.",
             "Muted and blocked accounts are listed there too.",
@@ -338,9 +338,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
             "Enter the server's address and tap **Check server**.",
             "Check the name, then tap **Use this server**.",
             "Close Saker completely and open it again.",
-            "Tap **Sign Up**. The account exists only on that server.",
+            "Tap **Sign Up**. The account exists only on that server. If it asks for an invite code, get one from the person who runs the server.",
           ),
-          text("To go back, tap **Server: ... · Change** on the sign-in screen, then **Switch back to Saker Cloud**. Accounts can't be moved between servers yet."),
+          text("To go back, tap **Server: ... · Change** on the sign-in screen, then **Switch back to Saker Cloud**. To take your data with you, use **Settings > Move to another server**. A server you run needs version 0.11 or newer for this, and Garmin data stays behind."),
           text("Whoever runs a server can read everything stored on it. Only join one run by someone you trust."),
         ],
       },
@@ -357,9 +357,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
         blocks: [
           text("Open **Settings > AI assistant** and pick one."),
           list(
-            "**No assistant** turns AI off.",
-            "**Basic AI** is free and runs on the phone itself. It needs a recent phone.",
-            "**Connected account** lets your own ChatGPT or Claude read your Saker data and suggest changes. See [Connect AI](/start#connect-ai).",
+            "**No AI** turns AI off.",
+            "**On this phone** is Basic AI: free, and it runs on the phone itself. It needs a recent phone.",
+            "**My ChatGPT or Claude account** lets your own ChatGPT or Claude read your Saker data and suggest changes. See [Connect AI](/start#connect-ai).",
             "**Saker Pro** includes an assistant with nothing to set up. See [Saker Pro](/help/saker-pro).",
             "**My API key** uses your own key from OpenAI, Anthropic or Google Gemini. You pay them directly.",
           ),
@@ -377,7 +377,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         blocks: [
-          text("Logging, history, food tracking, plans, imports and races are free, with no caps. Saker Pro adds the built-in AI assistant, more photo storage, and extras such as themes, app icons, medal frames and timer sounds."),
+          text("Logging, history, food tracking, plans, imports and races are free, with no caps. Saker Pro adds the built-in AI assistant and extras such as themes, app icons, medal frames and timer sounds."),
           text("You can buy it only in the app. The store shows the price before you pay."),
         ],
       },

@@ -1134,3 +1134,15 @@ export const PREMADE_TEMPLATES: PremadeTemplate[] = [
         build: buildCyclingBase,
     },
 ];
+
+const targetKey = (target: NutritionTarget) => [target.targetType, target.calories, target.protein, target.carbs, target.fat,
+    target.tdeeOffset, target.proteinPerLb, target.carbPercentage].join('|');
+
+/** Whether every calorie target is still one that a starter plan came with, so the person never chose it. */
+export function hasOnlyStarterPlanTargets(targets: Record<string, NutritionTarget>): boolean {
+    const keys = new Set(Object.values(targets).map(targetKey));
+    return keys.size > 0 && PREMADE_TEMPLATES.some((template) => {
+        const starter = new Set(Object.values(template.build().nutritionTargets ?? {}).map(targetKey));
+        return [...keys].every((key) => starter.has(key));
+    });
+}

@@ -1,0 +1,8 @@
+{
+  "error": {
+    "failure_kind": "authentication_required",
+    "code": "invalid_access_token",
+    "message": "Authentication is required.",
+    "request_id": "0198b7f6-4d2a-7a8b-8c9d-001122334421"
+  }
+}

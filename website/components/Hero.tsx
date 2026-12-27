@@ -18,7 +18,7 @@ const uses = [
   },
   {
     name: 'Run',
-    detail: 'Plan runs beside your lifts. Finished runs come in from Apple Health or Health Connect.',
+    detail: 'Plan runs beside your lifts. Record with GPS, or bring runs in from Apple Health or Health Connect.',
     icon: Footprints,
     image: '/media/app-screens/hero-run.jpg',
     alt: 'Saker planner: an easy run tomorrow, then a strength session and a bike ride',
