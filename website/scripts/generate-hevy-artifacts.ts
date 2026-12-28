@@ -9,7 +9,7 @@ import {
   type HevyReviewRow,
   type HevyTemplateInput,
 } from '../lib/hevy/audit.ts';
-import type { ExerciseCandidate, HevyExerciseMeta } from '../lib/hevy/types.ts';
+import type { ExerciseCandidate } from '../lib/hevy/types.ts';
 import {
   HEVY_EXERCISE_RESOLUTION_MAP as CURRENT_HEVY_EXERCISE_RESOLUTION_MAP,
 } from '../builder/hevyExerciseMap.ts';

@@ -36,13 +36,13 @@ export default async function AdminMfaPage({
   return (
     <main className="mx-auto max-w-xl px-6 py-16">
       <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">Ops</p>
-      <h1 className="mt-3 text-3xl font-semibold">Two-step verification</h1>
+      <h1 className="mt-3 font-headline text-3xl font-bold tracking-tight">Two-step verification</h1>
       <p className="mt-4 text-sm leading-7 text-builder-muted">
         The admin console can read and change other people&apos;s accounts, so it needs a code from an
         authenticator app (for example 1Password, Google Authenticator or Authy) as well as your password. The code
         is asked for again every 12 hours.
       </p>
-      <div className="mt-8 rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+      <div className="mt-8 rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
         {verified ? (
           <>
             <p className="text-sm text-builder-text">This session passed two-step verification.</p>

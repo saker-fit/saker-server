@@ -390,3 +390,126 @@ void test('a server that serves the website says so in discovery', async () => {
     }
   }
 });
+
+const localEnv = {
+  SAKER_OPERATOR_AI_ENABLED: 'true',
+  SAKER_LOCAL_AI_URL: 'http://ollama.lan:11434/v1/',
+  SAKER_LOCAL_AI_MODEL: 'qwen3:14b',
+};
+
+void test("an operator's own model needs no Anthropic key and its address is checked", () => {
+  const settings = loadHostedAiSettings(localEnv);
+  assert.equal(settings.anthropicApiKey, undefined);
+  assert.deepEqual(settings.local, {
+    baseUrl: 'http://ollama.lan:11434',
+    model: 'qwen3:14b',
+  });
+  for (const [name, value] of [
+    ['SAKER_LOCAL_AI_URL', 'ollama.lan'],
+    ['SAKER_LOCAL_AI_URL', 'http://user:secret@ollama.lan'],
+    ['SAKER_LOCAL_AI_URL', 'file:///etc/passwd'],
+    ['SAKER_LOCAL_AI_MODEL', ''],
+    ['SAKER_LOCAL_AI_MODEL', 'a model'],
+  ] as const)
+    assert.throws(
+      () => loadHostedAiSettings({ ...localEnv, [name]: value }),
+      new RegExp(name === 'SAKER_LOCAL_AI_URL' ? name : 'SAKER_LOCAL_AI_MODEL'),
+    );
+  // Saker Cloud's own AI never goes anywhere but Anthropic.
+  assert.throws(
+    () =>
+      loadHostedAiSettings({
+        ...localEnv,
+        SAKER_OPERATOR_AI_ENABLED: 'false',
+        SAKER_HOSTED_AI_ENABLED: 'true',
+      }),
+    /ANTHROPIC_API_KEY/,
+  );
+});
+
+void test('requests to a local model carry only what such servers support and cost nothing', async () => {
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  const app = await buildApp({
+    config,
+    authVerifier: verifier,
+    store: new UnavailableSyncStore(),
+    hostedAi: createHostedAiRuntime(
+      loadHostedAiSettings(localEnv),
+      new OperatorKeyAiStore(),
+      (input, init) => {
+        sent.push({
+          url: input instanceof Request ? input.url : String(input),
+          body: JSON.parse(
+            typeof init?.body === 'string' ? init.body : '{}',
+          ) as Record<string, unknown>,
+        });
+        return Promise.resolve(
+          Response.json({
+            ...(JSON.parse(reply) as Record<string, unknown>),
+            model: 'qwen3:14b',
+            content: [
+              { type: 'thinking', thinking: 'hm' },
+              { type: 'tool_use', id: 'call_1', name: 'log', input: { a: 1 } },
+            ],
+            stop_reason: 'tool_use',
+          }),
+        );
+      },
+    ),
+  });
+  try {
+    const discovery = await app.inject({
+      method: 'GET',
+      url: '/.well-known/saker',
+    });
+    const { capabilities } = discovery.json<{ capabilities: string[] }>();
+    assert.ok(capabilities.includes('operator_ai_v1'));
+    assert.ok(capabilities.includes('local_ai_v1'));
+    for (let turn = 0; turn < 3; turn += 1) {
+      const answer = await app.inject({
+        method: 'POST',
+        url: hostedAiMessagesPath,
+        headers: {
+          authorization: await bearer(),
+          'content-type': 'application/json',
+        },
+        payload: JSON.stringify({
+          model: 'claude-haiku-5-5',
+          max_tokens: 1000,
+          system: [
+            {
+              type: 'text',
+              text: 'be kind',
+              cache_control: { type: 'ephemeral' },
+            },
+          ],
+          messages: [{ role: 'user', content: 'hi' }],
+          tools: [
+            {
+              name: 'log',
+              input_schema: { type: 'object' },
+              strict: true,
+            },
+          ],
+          tool_choice: { type: 'auto' },
+        }),
+      });
+      assert.equal(answer.statusCode, 200);
+      assert.equal(answer.headers['saker-ai-allowance'], '0');
+      assert.deepEqual(answer.json<{ content: unknown }>().content, [
+        { type: 'tool_use', id: 'call_1', name: 'log', input: { a: 1 } },
+      ]);
+    }
+    assert.equal(sent.length, 3);
+    assert.equal(sent[0]?.url, 'http://ollama.lan:11434/v1/messages');
+    assert.deepEqual(sent[0].body, {
+      model: 'qwen3:14b',
+      max_tokens: 1000,
+      system: [{ type: 'text', text: 'be kind' }],
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [{ name: 'log', input_schema: { type: 'object' } }],
+    });
+  } finally {
+    await app.close();
+  }
+});

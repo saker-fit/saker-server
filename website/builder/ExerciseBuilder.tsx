@@ -28,8 +28,10 @@ import {
     reorderSessionExerciseSelections,
 } from './exerciseSelections';
 import {
+    formatExerciseDisplayLabel,
     formatStableExerciseProtocolLabel,
     loadApprovedExerciseCatalog,
+    parseExerciseSearchLabel,
     searchApprovedExerciseOptions,
     type ApprovedExerciseCatalog,
     type ApprovedExerciseOption,
@@ -399,8 +401,13 @@ const ExerciseCard: React.FC<ExerciseCardProps> = ({ dragId, entry, selection, i
     const [restDraft, setRestDraft] = useState(formatRestSecondsForInput(entry.restSeconds));
     const [editingRest, setEditingRest] = useState(false);
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: dragId });
-    const title = selection?.displayLabel || entry.name;
-    const subtitle = selection?.equipmentLabel || '';
+    // Without a catalog match (signed out, or not resolved yet) the row still
+    // holds the catalog's full label, such as "Bench Press — Incline — Supine —
+    // Neutral — Dumbbell". Show it the way the catalog does: "Incline Bench
+    // Press", with the equipment underneath.
+    const parsedName = selection ? null : parseExerciseSearchLabel(entry.name);
+    const title = selection?.displayLabel || (parsedName && formatExerciseDisplayLabel(parsedName)) || entry.name;
+    const subtitle = selection?.equipmentLabel || parsedName?.equipment || '';
     const prescriptionType = resolveExerciseEntryPrescriptionType({ entry, selection });
     const effortMode = prescriptionType === 'time' ? 'off' : sessionEffortMode;
     const durationOnlySelection = isDurationOnlyExercise(selection);

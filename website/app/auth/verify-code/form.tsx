@@ -1,16 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
+import { PasswordChecklist } from "@/components/auth/CredentialFields";
 import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import { SIGNUP_CODE_LENGTH } from "@/lib/auth/auth-messages";
+import { MAX_PASSWORD_LENGTH, passwordPolicyError } from "@/lib/auth/password-policy";
 import { TURNSTILE_SITE_KEY } from "@/lib/auth/turnstile";
+import { clearTypedPassword, typedPasswordFor } from "@/lib/auth/typed-password";
 import {
   forgetPendingSignup,
   resendSignupCode,
   verifySignupCode,
   type ResendCodeResult,
+  type VerifyCodeResult,
 } from "./actions";
 
 function VerifyButton({ disabled }: { disabled: boolean }) {
@@ -30,18 +35,22 @@ function VerifyButton({ disabled }: { disabled: boolean }) {
  * Enter the 6-digit code from the sign-up email (the app's VerifyEmailScreen).
  * A sixth digit submits. "Resend code" waits 60 s between sends and passes a
  * fresh Turnstile token; `sendOnOpen` requests one code as soon as the check
- * is ready (sign-in found the email unconfirmed).
+ * is ready (sign-in found the email unconfirmed). The password goes with the
+ * code: the one just typed on the create-account form, or asked for here after
+ * a reload, in another tab or when coming from sign-in.
  */
 export default function VerifyCodeForm({
+  email,
   next,
   initialCooldown,
   sendOnOpen,
 }: {
+  email: string;
   next: string;
   initialCooldown: number;
   sendOnOpen: boolean;
 }) {
-  const [verifyState, verifyAction] = useActionState(verifySignupCode, { message: "" });
+  const [verifyState, verifyAction] = useActionState<VerifyCodeResult, FormData>(verifySignupCode, { message: "" });
   const [resendState, resendAction, resending] = useActionState<ResendCodeResult, FormData>(resendSignupCode, {
     ok: false,
     message: "",
@@ -49,6 +58,10 @@ export default function VerifyCodeForm({
     attempt: 0,
   });
   const [code, setCode] = useState("");
+  const [heldPassword] = useState(() => typedPasswordFor(email));
+  const [password, setPassword] = useState(heldPassword ?? "");
+  // From here on only this page holds it.
+  useEffect(() => clearTypedPassword(), []);
   const [secondsLeft, setSecondsLeft] = useState(initialCooldown);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const verifyForm = useRef<HTMLFormElement>(null);
@@ -87,6 +100,23 @@ export default function VerifyCodeForm({
 
   const { error, info } = notice;
   const codeComplete = code.length === SIGNUP_CODE_LENGTH;
+  const passwordReady = passwordPolicyError(password) === null;
+
+  if (verifyState.continueAt) {
+    const reset = verifyState.continueAt === "reset";
+    return (
+      <>
+        <p role="alert" className="mt-6 text-sm leading-6">{verifyState.message}</p>
+        <Link
+          href={reset ? "/auth/reset-password?mode=request" : "/login"}
+          prefetch={false}
+          className="mt-6 block w-full rounded-xl bg-builder-accent px-4 py-3 text-center text-sm font-semibold text-white"
+        >
+          {reset ? "Choose a password" : "Sign in"}
+        </Link>
+      </>
+    );
+  }
 
   return (
     <>
@@ -101,7 +131,7 @@ export default function VerifyCodeForm({
               const digits = event.target.value.replace(/\D/g, "").slice(0, SIGNUP_CODE_LENGTH);
               setCode(digits);
               if (notice.error) setNotice({});
-              if (digits.length === SIGNUP_CODE_LENGTH) {
+              if (digits.length === SIGNUP_CODE_LENGTH && passwordReady) {
                 // Submit after React commits the sixth digit.
                 window.setTimeout(() => verifyForm.current?.requestSubmit(), 0);
               }
@@ -117,9 +147,27 @@ export default function VerifyCodeForm({
             className="w-full rounded-xl border border-builder-border bg-builder-bg px-3 py-3 text-center text-2xl font-bold tracking-[0.5em]"
           />
         </label>
+        {heldPassword ? (
+          <input type="hidden" name="password" value={heldPassword} />
+        ) : (
+          <label className="block space-y-2">
+            <span className="text-sm text-builder-muted">Password for your Saker account</span>
+            <input
+              type="password"
+              name="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              maxLength={MAX_PASSWORD_LENGTH}
+              required
+              className="w-full rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm"
+            />
+            <PasswordChecklist password={password} />
+          </label>
+        )}
         {error ? <p role="alert" className="text-sm text-red-400">{error}</p> : null}
         {info ? <p role="status" className="text-sm text-green-300">{info}</p> : null}
-        <VerifyButton disabled={!codeComplete || resending} />
+        <VerifyButton disabled={!codeComplete || !passwordReady || resending} />
       </form>
 
       <form ref={resendForm} action={resendAction} className="mt-4 space-y-3">

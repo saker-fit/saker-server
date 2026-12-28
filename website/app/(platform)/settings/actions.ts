@@ -1,5 +1,7 @@
 "use server";
 
+import { checkPasswordWithoutSession } from "@/lib/auth/password-check";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { isArenaEnabled } from "@/lib/arena/feature.mjs";
 import { randomUUID } from "node:crypto";
 
@@ -196,7 +198,6 @@ function classifyFriendSearchRpcError(error: unknown): FriendSearchDiagnostic {
 
   return "network_or_env_mismatch";
 }
-
 
 function logFriendSearchDiagnostic(diagnostic: FriendSearchDiagnostic) {
   reportDiagnostic('settings.friend_search', diagnostic, undefined, 'warn');
@@ -504,23 +505,27 @@ export async function requestEmailChangeSettingsAction(
     return failure("Enter your current password to change your email.");
   }
 
-  const supabase = await createSupabaseServerClient();
   // A live session alone is not enough to move the account to another address:
-  // re-verify the password for this exact owner, as account deletion does.
-  try {
-    const { data: reauthenticated, error: reauthenticationError } = await supabase.auth.signInWithPassword({
-      email: user.email,
-      password,
-      options: { captchaToken: readCaptchaToken(formData) },
-    });
-    if (reauthenticationError && isCaptchaError(reauthenticationError)) return failure(CAPTCHA_REQUIRED_MESSAGE);
-    if (reauthenticationError || reauthenticated.user?.id !== user.id) {
-      return failure("Password confirmation failed. Try again or reset your password first.");
-    }
-  } catch {
+  // re-verify the password for this exact owner, as account deletion does. The
+  // check leaves this session alone, so an earned second factor is kept.
+  if (!(await checkRateLimit(RATE_LIMITS.passwordCheck, user.id)).allowed) {
+    return failure("Too many tries. Wait a minute and try again.");
+  }
+  const check = await checkPasswordWithoutSession({
+    userId: user.id,
+    email: user.email,
+    password,
+    captchaToken: readCaptchaToken(formData),
+  });
+  if (check === "captcha") return failure(CAPTCHA_REQUIRED_MESSAGE);
+  if (check === "wrong") {
+    return failure("Password confirmation failed. Try again or reset your password first.");
+  }
+  if (check !== "ok") {
     return failure("Password confirmation is temporarily unavailable. Wait a moment and try again.");
   }
 
+  const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser(
     { email },
     { emailRedirectTo: `${getAppUrl()}/settings` },
@@ -555,6 +560,10 @@ export async function uploadProfileAvatarSettingsAction(
 
   if (!isAllowedAvatarMimeType(file.type)) {
     return failure("Avatar image must be PNG, JPEG, or WebP.");
+  }
+
+  if (!(await checkRateLimit(RATE_LIMITS.avatarUpload, user.id)).allowed) {
+    return failure("That is a lot of pictures at once. Wait a minute and try again.");
   }
 
   let image: Buffer;
@@ -643,11 +652,15 @@ export async function searchFriendCandidatesSettingsAction(
     return searchFailure(rawQuery, "Search with an exact @handle.");
   }
 
+  if (!(await checkRateLimit(RATE_LIMITS.search, user.id)).allowed) {
+    return searchFailure(query, "Too many searches. Wait a minute and try again.");
+  }
+
   let supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
   try {
     supabase = await createSupabaseServerClient();
-  } catch (error) {
+  } catch {
     logFriendSearchDiagnostic("network_or_env_mismatch");
     return searchFailure(query, FRIEND_SEARCH_UNAVAILABLE_COPY);
   }
@@ -658,7 +671,7 @@ export async function searchFriendCandidatesSettingsAction(
     response = await supabase.rpc("search_friend_candidates", {
       query,
     });
-  } catch (error) {
+  } catch {
     logFriendSearchDiagnostic("network_or_env_mismatch");
     return searchFailure(query, FRIEND_SEARCH_UNAVAILABLE_COPY);
   }
@@ -784,20 +797,6 @@ export async function respondFollowRequestSettingsAction(
 
   revalidateSettingsSurfaces();
   return success("Connection request updated.");
-}
-
-export async function removeFollowerSettingsAction(
-  _: SettingsActionResult,
-  formData: FormData,
-): Promise<SettingsActionResult> {
-  return await runTargetUserRpcAction(formData, "remove_follower", "Follower removed.");
-}
-
-export async function unfollowUserSettingsAction(
-  _: SettingsActionResult,
-  formData: FormData,
-): Promise<SettingsActionResult> {
-  return await runTargetUserRpcAction(formData, "unfollow_user", "Account unfollowed.");
 }
 
 export async function unblockUserSettingsAction(

@@ -11,7 +11,6 @@ import {
 } from "@/lib/progression/model";
 import type {
   ProgressionLoadedPageData,
-  ProgressionPageData,
 } from "@/lib/progression/progression-data";
 import {
   badgesPayload,

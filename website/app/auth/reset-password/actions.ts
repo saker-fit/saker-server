@@ -14,7 +14,8 @@ import { revokeMyAiConnections } from "@/lib/connect-ai/self-revoke";
 import { reportDiagnostic } from "@/lib/security/diagnostics";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { reportSource } from "@/lib/security/report-source";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { retireFirstPassword } from "@/lib/auth/first-password";
+import { createSupabaseStatelessClient } from "@/lib/supabase/stateless";
 
 /**
  * Called by the reset page just before it signs out everywhere: a connected
@@ -32,7 +33,12 @@ export async function revokeAiConnectionsBeforeSignOutAction(): Promise<{ ok: bo
   }
 }
 
-export type RecoveryCodeResult = { ok: boolean; owner?: string; message?: string };
+export type RecoveryCodeResult = {
+  ok: boolean;
+  owner?: string;
+  tokens?: { access_token: string; refresh_token: string };
+  message?: string;
+};
 
 /**
  * Code guesses per address and network source, on top of Supabase Auth's own
@@ -52,9 +58,9 @@ async function requestSource(): Promise<string> {
 }
 
 /**
- * Redeems the code from a password reset email. Success sets the recovery
- * session cookies (the same session a reset link gives) and returns its owner;
- * the page then asks for the new password, exactly as after a link.
+ * Redeems the code from a password reset email. Success gives the page the
+ * same session a reset link gives. No cookie is set: this browser is signed in
+ * only after the new password is saved.
  */
 export async function verifyRecoveryCodeAction(rawEmail: unknown, rawCode: unknown): Promise<RecoveryCodeResult> {
   const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
@@ -72,7 +78,7 @@ export async function verifyRecoveryCodeAction(rawEmail: unknown, rawCode: unkno
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
+    const supabase = createSupabaseStatelessClient();
     const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "recovery" });
     if (error || !data.session?.user?.id) {
       if (error && isAuthRateLimit(error)) return { ok: false, message: RecoveryCodeMessages.tooManyAttempts };
@@ -82,7 +88,9 @@ export async function verifyRecoveryCodeAction(rawEmail: unknown, rawCode: unkno
         message: message === VerifyCodeMessages.verifyFailed ? RecoveryCodeMessages.failed : RecoveryCodeMessages.wrongCode,
       };
     }
-    return { ok: true, owner: data.session.user.id };
+    await retireFirstPassword(supabase, data.session.user);
+    const { access_token, refresh_token } = data.session;
+    return { ok: true, owner: data.session.user.id, tokens: { access_token, refresh_token } };
   } catch {
     /* Never log codes or provider messages. */
     return { ok: false, message: RecoveryCodeMessages.failed };

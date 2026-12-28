@@ -361,3 +361,21 @@ test("premade smart-pin leaves structured official ambiguities unresolved", () =
   assert.equal(result.status, "review");
   assert.equal(result.issues[0].kind, "unresolved_not_found");
 });
+
+test("every starter plan compiles against the live catalog once premade lifts are pinned", () => {
+  const approvedCatalog = buildApprovedExerciseCatalog({
+    officialExercises: loadLivePremadeCatalogRows(),
+    userExercises: [],
+  });
+
+  for (const template of PREMADE_TEMPLATES) {
+    const plan = template.build();
+    const sessions = plan.sessions.map((session, index) => ({ ...session, id: `${template.id}-${index + 1}` }));
+    const lastDay = Math.max(...sessions.map((session) => Number.parseInt(session.date, 10)));
+    assert.ok(lastDay <= template.weeks * 7, `${template.id} has a session after its last week`);
+
+    const selectionsBySession = buildPremadeOfficialSelections(sessions, approvedCatalog);
+    const result = compileBuilderPlan({ sessions, selectionsBySession, approvedCatalog });
+    assert.equal(result.status, "ok", `${template.id} did not compile: ${JSON.stringify(result.status === "ok" ? [] : result.issues.slice(0, 3))}`);
+  }
+});

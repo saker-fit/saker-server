@@ -67,6 +67,14 @@ describe("app hub dashboard", () => {
     expect(screen.queryByRole("link", { name: /lower body strength/i })).not.toBeInTheDocument();
   });
 
+  it("shows recent work at the time on the person's own clock", () => {
+    const data = getMockAppHubDashboardData();
+    data.timeZone = "America/New_York";
+    data.recentActivities = [{ ...data.recentActivities[0]!, completedAt: "2026-12-07T00:05:00.000Z" }];
+    render(<DashboardPage data={data} />);
+    expect(screen.getByText(/^Dec 6, 7:05/)).toBeInTheDocument();
+  });
+
   it("renders a planner empty state when no objective is available", () => {
     const plannerObjective: AppHubDashboardData["plannerObjective"] = {
       id: null,
@@ -278,6 +286,25 @@ describe("app hub dashboard", () => {
       "href",
       "/arena?room=RUN42",
     );
+  });
+
+  it("moves keyboard focus into the phone menu and back to its button on Escape", () => {
+    render(
+      <SakerAppShell dashboardHref="/dashboard" user={{ name: "Test Athlete", email: "athlete@saker.fit" }}>
+        <button type="button">Behind the menu</button>
+      </SakerAppShell>,
+    );
+    const opener = screen.getByRole("button", { name: "Open navigation" });
+    opener.focus();
+    fireEvent.click(opener);
+    const menu = screen.getByRole("dialog", { name: "Platform navigation" });
+    expect(menu.contains(document.activeElement)).toBe(true);
+    screen.getByRole("button", { name: "Behind the menu" }).focus();
+    expect(menu.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Platform navigation" })).toBeNull();
+    expect(opener).toHaveFocus();
   });
 
   it("renders the platform shell skip link and mobile navigation state", () => {

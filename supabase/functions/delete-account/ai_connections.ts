@@ -11,7 +11,7 @@
  * retired by either path looks the same.
  */
 
-import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2.120.0';
 import type { FetchLike } from './revenuecat.ts';
 
 export interface AiConnectionRetirer {

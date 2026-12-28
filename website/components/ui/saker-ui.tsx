@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, HTMLAttributes, LabelHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes } from "react";
 
 type SakerTone = "primary" | "secondary" | "danger" | "success" | "ghost";
 
@@ -58,18 +58,6 @@ export function SakerIconButton({
   );
 }
 
-export function SakerPanel({
-  className,
-  ...props
-}: HTMLAttributes<HTMLElement>) {
-  return (
-    <section
-      {...props}
-      className={cx("rounded-lg border border-white/10 bg-white/[0.03]", className)}
-    />
-  );
-}
-
 export function SakerDialogPanel({
   className,
   ...props
@@ -79,54 +67,6 @@ export function SakerDialogPanel({
       {...props}
       className={cx(
         "w-full rounded-lg border border-white/10 bg-[#0b0f14] shadow-2xl shadow-black/50",
-        className,
-      )}
-    />
-  );
-}
-
-export function SakerFieldLabel({
-  className,
-  ...props
-}: LabelHTMLAttributes<HTMLLabelElement>) {
-  return (
-    <label
-      {...props}
-      className={cx("block min-w-0 text-xs font-semibold uppercase text-zinc-500", className)}
-    />
-  );
-}
-
-export function sakerInputClass(className?: string) {
-  return cx(
-    "min-h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white placeholder:text-zinc-600",
-    focusRing,
-    className,
-  );
-}
-
-export function SakerStatusPill({
-  className,
-  tone = "secondary",
-  ...props
-}: HTMLAttributes<HTMLSpanElement> & {
-  tone?: SakerTone;
-}) {
-  const toneClass =
-    tone === "primary"
-      ? "border-blue-400/30 bg-blue-400/10 text-blue-200"
-      : tone === "danger"
-        ? "border-red-400/30 bg-red-400/10 text-red-200"
-        : tone === "success"
-          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-          : "border-white/10 bg-white/[0.04] text-zinc-400";
-
-  return (
-    <span
-      {...props}
-      className={cx(
-        "inline-flex min-h-7 items-center rounded-md border px-2 text-xs font-semibold uppercase",
-        toneClass,
         className,
       )}
     />

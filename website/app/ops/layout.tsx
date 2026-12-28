@@ -19,7 +19,7 @@ export default async function AdminLayout({
   // navigation), so this header only chooses the shell.
   if (pathname === ADMIN_MFA_PATH) {
     await requireAdminRolePage(nextPath);
-    return <div className="min-h-screen bg-builder-bg text-builder-text">{children}</div>;
+    return <div className="ops-theme min-h-screen bg-builder-bg text-builder-text">{children}</div>;
   }
 
   await requireAdminPage(nextPath);

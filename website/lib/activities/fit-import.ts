@@ -6,7 +6,17 @@ import {
   type SessionMesg,
 } from "@garmin/fitsdk";
 
+import { scanFitFile } from "./fit-scan.ts";
+
 export const FIT_ACTIVITY_MAX_BYTES = 4 * 1024 * 1024;
+/** More than a whole day at one sample a second. */
+const FIT_ACTIVITY_MAX_RECORDS = 100_000;
+/**
+ * More than ten hours of beats. The decoder turns each one into up to 21, so
+ * beyond this the average comes from the session or the records alone.
+ */
+const FIT_ACTIVITY_MAX_MERGED_BEATS = 100_000;
+const TOO_MANY_SAMPLES = "That FIT file has more samples than Saker can read.";
 
 export type FitActivityModality =
   | "run"
@@ -281,17 +291,19 @@ function effortPoints(records: RecordMesg[]) {
   });
 }
 
+// The three searches below move both ends of their window forward only, so a
+// file with very many records can't keep the server busy.
 function bestDistanceEffort(
   points: FitEffortPoint[],
   targetDistanceMeters: number,
 ) {
   let bestDuration = Number.POSITIVE_INFINITY;
-  for (let startIndex = 0; startIndex < points.length - 1; startIndex += 1) {
-    const start = points[startIndex];
+  let endIndex = 1;
+  for (const start of points) {
     if (start.distanceMeters == null) continue;
     const targetDistance = start.distanceMeters + targetDistanceMeters;
 
-    for (let endIndex = startIndex + 1; endIndex < points.length; endIndex += 1) {
+    for (; endIndex < points.length; endIndex += 1) {
       const end = points[endIndex];
       const previous = points[endIndex - 1];
       if (
@@ -313,18 +325,19 @@ function bestDistanceEffort(
       if (duration > 0) bestDuration = Math.min(bestDuration, duration);
       break;
     }
+    if (endIndex >= points.length) break;
   }
   return Number.isFinite(bestDuration) ? bestDuration : null;
 }
 
 function bestTimedSpeedEffort(points: FitEffortPoint[], targetSeconds: number) {
   let bestSpeed = 0;
-  for (let startIndex = 0; startIndex < points.length - 1; startIndex += 1) {
-    const start = points[startIndex];
+  let endIndex = 1;
+  for (const start of points) {
     if (start.distanceMeters == null) continue;
     const targetTime = start.elapsedSeconds + targetSeconds;
 
-    for (let endIndex = startIndex + 1; endIndex < points.length; endIndex += 1) {
+    for (; endIndex < points.length; endIndex += 1) {
       const end = points[endIndex];
       const previous = points[endIndex - 1];
       if (
@@ -348,19 +361,21 @@ function bestTimedSpeedEffort(points: FitEffortPoint[], targetSeconds: number) {
       );
       break;
     }
+    if (endIndex >= points.length) break;
   }
   return bestSpeed > 0 ? bestSpeed : null;
 }
 
 function bestTimedPowerEffort(points: FitEffortPoint[], targetSeconds: number) {
   let bestPower = 0;
+  let total = 0;
+  let count = 0;
+  let endIndex = 0;
   for (let startIndex = 0; startIndex < points.length - 1; startIndex += 1) {
-    const startTime = points[startIndex].elapsedSeconds;
-    let total = 0;
-    let count = 0;
-    for (let index = startIndex; index < points.length; index += 1) {
-      const point = points[index];
-      if (point.elapsedSeconds > startTime + targetSeconds) break;
+    const start = points[startIndex];
+    for (; endIndex < points.length; endIndex += 1) {
+      const point = points[endIndex];
+      if (point.elapsedSeconds > start.elapsedSeconds + targetSeconds) break;
       if (point.powerWatts != null) {
         total += point.powerWatts;
         count += 1;
@@ -369,10 +384,14 @@ function bestTimedPowerEffort(points: FitEffortPoint[], targetSeconds: number) {
     if (
       count > 1 &&
       points[Math.min(points.length - 1, startIndex + count - 1)].elapsedSeconds -
-        startTime >=
+        start.elapsedSeconds >=
         targetSeconds * 0.8
     ) {
       bestPower = Math.max(bestPower, total / count);
+    }
+    if (start.powerWatts != null) {
+      total -= start.powerWatts;
+      count -= 1;
     }
   }
   return bestPower > 0 ? bestPower : null;
@@ -472,6 +491,9 @@ export function parseFitActivityBuffer(
       );
     }
 
+    const scan = scanFitFile(buffer);
+    if (!scan.withinLimits) throw new FitActivityImportError(TOO_MANY_SAMPLES);
+
     const { messages, errors, profileVersion } = decoder.read({
       applyScaleAndOffset: true,
       convertDateTimesToDates: true,
@@ -479,7 +501,7 @@ export function parseFitActivityBuffer(
       expandComponents: true,
       expandSubFields: true,
       includeUnknownData: false,
-      mergeHeartRates: true,
+      mergeHeartRates: scan.heartRateSamples <= FIT_ACTIVITY_MAX_MERGED_BEATS,
     });
     const sessions = messages.sessionMesgs ?? [];
     const records = messages.recordMesgs ?? [];
@@ -487,6 +509,10 @@ export function parseFitActivityBuffer(
       throw new FitActivityImportError(
         "This FIT file does not contain a completed activity session.",
       );
+    }
+
+    if (records.length > FIT_ACTIVITY_MAX_RECORDS) {
+      throw new FitActivityImportError(TOO_MANY_SAMPLES);
     }
 
     const sessionStartTimes = sessions

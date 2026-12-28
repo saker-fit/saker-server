@@ -4,17 +4,18 @@ const operations = new Set([
   "settings.mutation", "settings.friend_search", "settings.submit",
   "activities.performance", "activities.health_update", "activities.workout_update", "activities.plan_link",
   "activities.fit_lookup", "activities.fit_link", "activities.fit_decode", "activities.fit_insert",
-  "hub.privacy", "admin.query", "admin.reports", "admin.arena", "admin.dashboard",
+  "hub.privacy", "admin.query", "admin.reports", "admin.arena", "admin.dashboard", "admin.overview", "admin.passport", "admin.moderation",
   "ops.report_rpc", "ops.social_verify", "admin.federation_reports", "ops.federation_report", "athlete.export", "athlete.export_section",
   "onboarding.save",
   "progression.read",
-  "body.read", "strength.read",
+  "body.read", "body.weight_log", "body.weight_delete", "strength.read", "imports.count",
+  "food.day", "food.recent", "food.targets", "food.search", "food.log", "food.copy", "food.update", "food.delete",
   "security.rate_limit",
-  "account.data_export", "account.data_export_table", "account.data_export_social",
+  "account.data_export", "account.data_export_table", "account.data_export_social", "account.data_export_account",
   "connect_ai.signout_revoke",
 ]);
 const outcomes = new Set([
-  "failed", "rpc_missing", "permission_denied", "unauthenticated", "anonymous_unsupported",
+  "failed", "rpc_missing", "table_missing", "permission_denied", "unauthenticated", "anonymous_unsupported",
   "network_or_env_mismatch", "invalid_query", "blocked_privacy_or_no_results",
   "invalid_response", "incomplete",
 ]);

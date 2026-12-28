@@ -16,7 +16,6 @@ import {
   normalizeTimeZone,
 } from "@/lib/plans/planDates";
 import {
-  formatWeightKgForUnit,
   resolveWeightUnitFromProfileUnitSystem,
   type WeightUnit,
 } from "@/lib/plans/weightUnits";
@@ -924,29 +923,6 @@ function sourceStatusFromError(value: ActivityHistoryActivePlan["source"]) {
   if (value === "active_plan") return "loaded";
   if (value === "error") return "error";
   return "empty";
-}
-
-export function formatActivityHistoryDistance(
-  meters: number | null | undefined,
-  unit: ActivityHistoryDistanceUnit,
-) {
-  if (meters == null || meters <= 0) return null;
-  const value = unit === "km" ? meters / 1000 : meters / 1609.344;
-  const rounded = value >= 10 ? Math.round(value).toString() : value.toFixed(1);
-  return `${rounded} ${unit}`;
-}
-
-export function formatActivityHistoryWeight(
-  weightKg: number | null | undefined,
-  unit: WeightUnit,
-) {
-  if (weightKg == null || weightKg <= 0) return null;
-  const formatted = Number.parseFloat(
-    formatWeightKgForUnit(weightKg, unit),
-  ).toLocaleString("en-US", {
-    maximumFractionDigits: 1,
-  });
-  return `${formatted} ${unit}`;
 }
 
 export async function loadActivityHistoryData(input: {

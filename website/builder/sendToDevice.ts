@@ -39,8 +39,6 @@ interface PlanPayload {
     loadedDeviceSessionIdentityByBuilderSessionId?: Record<string, LoadedDeviceSessionIdentity>;
 }
 
-export type GenericExerciseCache = Map<string, { exercise_id?: string; user_exercise_id?: string }>;
-
 export type SendPlanToDeviceResult =
     | { status: 'saved'; programId?: number | string; revision?: string; sessionIdentityByClientId?: Record<string, LoadedDeviceSessionIdentity> }
     | { status: 'review'; issues: CompilePlanIssue[] }
@@ -275,47 +273,6 @@ function buildPlanSessionWriteEntries(input: {
             snapshot,
         };
     }).filter((entry): entry is PlanSessionWriteEntry => entry != null);
-}
-
-export async function buildExerciseCache(client?: any, currentUserId?: string): Promise<GenericExerciseCache> {
-    const activeClient = await resolveSupabaseClient(client);
-    const resolvedUserId = await resolveCurrentUserId(activeClient, currentUserId);
-
-    if (!resolvedUserId) {
-        throw new Error('You must be signed in to load the approved exercise catalog.');
-    }
-
-    const approvedCatalog = await loadApprovedExerciseCatalog(activeClient, resolvedUserId);
-    const cache: GenericExerciseCache = new Map();
-
-    for (const [exactKey, entries] of approvedCatalog.exactMatchIndex.entries()) {
-        const distinctMatches = Array.from(
-            new Map(
-                entries.map((entry) => [
-                    `${entry.option.sourceType}:${entry.option.sourceId}`,
-                    entry.option,
-                ]),
-            ).values(),
-        );
-
-        if (distinctMatches.length !== 1) {
-            continue;
-        }
-
-        const option = distinctMatches[0];
-        cache.set(exactKey, option.sourceType === 'official'
-            ? { exercise_id: option.sourceId }
-            : { user_exercise_id: option.sourceId });
-    }
-
-    return cache;
-}
-
-export function resolveExerciseId(
-    exerciseName: string,
-    exerciseCache: GenericExerciseCache | null,
-): { exercise_id?: string; user_exercise_id?: string } {
-    return exerciseCache?.get(exerciseName.trim()) ?? {};
 }
 
 export async function sendPlanToDevice(

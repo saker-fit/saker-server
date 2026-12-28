@@ -2,6 +2,7 @@ import "server-only";
 
 import React from 'react';
 import Link from 'next/link';
+import { CALCULATORS, calculatorPath } from '@/lib/calculators/catalog';
 import { getBuilderUrl } from '@/lib/site-url';
 
 const Footer: React.FC = () => {
@@ -11,13 +12,13 @@ const Footer: React.FC = () => {
   return (
     <footer className="border-t border-border-dark bg-background-dark py-12">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        {/* 3-Column Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10">
+        {/* Link columns */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
 
           {/* Column 1: Product */}
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-4">Product</h3>
-            <ul className="space-y-3 text-sm text-slate-500">
+            <ul className="space-y-3 text-sm text-slate-400">
               <li>
                 <Link href="/#app" className="hover:text-slate-300 transition-colors">
                   App
@@ -48,13 +49,42 @@ const Footer: React.FC = () => {
                   Connect AI
                 </Link>
               </li>
+              <li>
+                <Link href="/self-host" className="hover:text-slate-300 transition-colors">
+                  Run Your Own Server
+                </Link>
+              </li>
+              <li>
+                <Link href="/changelog" className="hover:text-slate-300 transition-colors">
+                  Changelog
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* Column 2: Support */}
+          {/* Column 2: Free tools */}
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-4">Free Tools</h3>
+            <ul className="space-y-3 text-sm text-slate-400">
+              {CALCULATORS.map((item) => (
+                <li key={item.slug}>
+                  <Link href={calculatorPath(item.slug)} className="hover:text-slate-300 transition-colors">
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Column 3: Support */}
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-4">Support</h3>
-            <ul className="space-y-3 text-sm text-slate-500">
+            <ul className="space-y-3 text-sm text-slate-400">
+              <li>
+                <Link href="/help" className="hover:text-slate-300 transition-colors">
+                  Help Center
+                </Link>
+              </li>
               <li>
                 <Link href="/support" className="hover:text-slate-300 transition-colors">
                   Help &amp; Support
@@ -81,10 +111,10 @@ const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 3: Legal */}
+          {/* Column 4: Legal */}
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-4">Legal</h3>
-            <ul className="space-y-3 text-sm text-slate-500">
+            <ul className="space-y-3 text-sm text-slate-400">
               <li>
                 <Link href="/privacy-policy" className="hover:text-slate-300 transition-colors">
                   Privacy Policy

@@ -12,6 +12,8 @@ export function macroFactorImportRows(rows: FoodLogRow[]) {
     const normalized = {
       log_date: row.log_date, meal_name: row.meal_name.slice(0, 200), food_name: row.food_name.slice(0, 200),
       calories: row.calories, protein_g: row.protein_g, carbs_g: row.carbs_g, fat_g: row.fat_g,
+      // The server refuses rows without these two.
+      serving_size_g: null, quantity: 1,
       quantity_unit: (row.serving_size || "serving").slice(0, 100),
     };
     const identity = JSON.stringify(normalized);

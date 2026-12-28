@@ -8,7 +8,6 @@ import {
   normalizeDeviceExerciseSetType,
   normalizeExerciseSetType,
   serializeExerciseSetTypeForDevice,
-  type ExerciseSetType,
 } from "../plans/setTypes.ts";
 
 import {
@@ -26,7 +25,6 @@ import {
 z.config({ jitless: true });
 
 export const templateOriginSchema = z.enum(["system", "user"]);
-export const templateVisibilityStateSchema = z.enum(["visible", "hidden"]);
 export const workoutFormatSchema = z.enum([
   "strength_lift",
   "recovery_exercise",
@@ -226,16 +224,8 @@ export const sessionSnapshotSchema = rawSessionSnapshotSchema.transform((snapsho
     sessionIntent: classification.sessionIntent,
   };
 });
-
-export type ExerciseRef = z.infer<typeof exerciseRefSchema>;
-export type ExerciseSnapshot = z.infer<typeof exerciseSnapshotSchema>;
 export type StrengthSetSnapshot = z.infer<typeof strengthSetSchema>;
 export type StrengthExerciseSnapshot = z.infer<typeof strengthExerciseSchema>;
-export type StrengthBlockSnapshot = z.infer<typeof strengthBlockSchema>;
-export type StrengthContentSnapshot = z.infer<typeof strengthContentSchema>;
-export type ProtocolStepSnapshot = z.infer<typeof protocolStepSchema>;
-export type ProtocolContentSnapshot = z.infer<typeof protocolContentSchema>;
-export type TemplateProvenanceSnapshot = z.infer<typeof templateProvenanceSchema>;
 export type SessionSnapshot = z.output<typeof sessionSnapshotSchema>;
 
 interface SnapshotSourceSessionLike {

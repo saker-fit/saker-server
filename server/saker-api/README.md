@@ -69,6 +69,9 @@ Required configuration:
 `SAKER_SYNC_STORE=unavailable` remains the global kill switch even when the
 canary allowlist is populated. Enable the PostgREST store and canary subjects as
 two separate deployment decisions; neither setting weakens the other.
+While the store is `unavailable`, the other signed-in routes (built-in AI, billing,
+weather, Garmin) still ask the Data API on the `SAKER_AUTH_ISSUER` origin whether
+the session may be used, and answer `503` when it cannot be reached.
 
 Tokens, domain payloads, server records, database error detail/hints, health
 data, GPS data, and free-form notes must never enter routine logs. The adapter
@@ -140,30 +143,6 @@ two temporary Auth users, and runs
 Its service-role key is used only by the test harness to create and delete the
 temporary Auth users; normal API calls always use the users' real access
 tokens. Do not point this harness at staging or production.
-
-## Canonical synthetic publication composition
-
-The owned `publication-client.mjs --disposable-synthetic` profile explicitly
-composes the publication store into the package's canonical API. Both public
-discovery documents advertise only complete available publication bundles.
-The actual SDK consumes the discovered server descriptor unchanged and selects
-its social graph protocol from that captured account's capabilities.
-
-Ordinary package/API startup remains private-only. Only the positively owned
-publication fixture supplies `SAKER_LOCAL_PUBLICATION_RUNTIME=disposable-synthetic-v1`
-and a narrow, server-only `saker_publication_executor` credential. Startup refuses
-incomplete configuration, non-loopback or split origins, ports outside the owned
-range, proxy trust and enabled canaries. The credential never reaches Flutter,
-public metadata, ordinary private sync or an operator-role grant. This mode does
-not enable an operator store or federation delivery and is not a production
-configuration. The fixture retains resource/identity/configuration attestation,
-source freezing, restart verification and exact owned cleanup.
-
-Capability names describe service availability. They grant no recipient access,
-publication consent, authentication or operator permission. Missing/inconsistent
-social bundles refuse the optional social graph while private account work stays
-available. Canonical discovery evidence alone does not complete the app root,
-operator UI, federation, signed-device or full two-server acceptance gates.
 
 ## Stable external consumers
 

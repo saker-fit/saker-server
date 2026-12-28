@@ -1,47 +1,42 @@
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 
+import OpsNav from "@/app/ops/_components/ops-nav";
+import ResponsiveImage from "@/components/ResponsiveImage";
 import { isArenaEnabled } from "@/lib/arena/feature.mjs";
+import { getAttentionCounts } from "@/lib/admin/overview";
+import { getAppUrl } from "@/lib/site-url";
 
-const links = [
-  { href: "/ops", label: "Dashboard" },
-  { href: "/ops/accounts", label: "Accounts" },
-  { href: "/ops/health", label: "System Health" },
-  { href: "/ops/design", label: "Design" },
-  { href: "/ops/events", label: "Events" },
-  ...(isArenaEnabled() ? [{ href: "/ops/arena/events", label: "Arena Events" }] : []),
-  { href: "/ops/instances", label: "Instances" },
-  { href: "/ops/share-tokens", label: "Share Tokens" },
-  { href: "/ops/reports", label: "Reports" },
-  { href: "/ops/flagged-foods", label: "Flagged Foods" },
-  { href: "/ops/audit", label: "Audit" },
-];
+/** The admin frame: the public site's header and colours, with the admin menu beside every page. */
+export default async function AdminShell({ children }: { children: React.ReactNode }) {
+  const counts = await getAttentionCounts().catch(() => ({}));
 
-export default function AdminShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
   return (
-    <div className="min-h-screen bg-builder-bg text-builder-text">
-      <div className="mx-auto grid min-h-screen w-full max-w-[1800px] grid-cols-1 gap-8 px-4 py-8 lg:grid-cols-[240px_minmax(0,1fr)] xl:px-10">
-        <aside className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
-          <Link href="/" className="text-sm font-semibold uppercase tracking-[0.3em] text-builder-muted">
-            saker.fit
+    <div className="ops-theme min-h-screen bg-background-dark text-white antialiased selection:bg-primary selection:text-white">
+      <header className="sticky top-0 z-40 w-full border-b border-border-dark bg-background-dark/95 backdrop-blur supports-[backdrop-filter]:bg-background-dark/80">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link href="/ops" className="flex items-center gap-3 select-none">
+            <ResponsiveImage width={40} height={40} loading="eager" src="/media/web_icon_nobg.png" alt="" className="size-10 object-contain" />
+            <span className="text-lg font-bold tracking-wider text-white font-headline">SAKER</span>
+            <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+              Admin
+            </span>
           </Link>
-          <h1 className="mt-3 text-2xl font-semibold">Ops Panel</h1>
-          <nav className="mt-8 flex flex-col gap-2">
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="rounded-2xl border border-transparent px-4 py-3 text-sm text-builder-muted transition-colors hover:border-builder-border hover:bg-builder-surface-hover hover:text-builder-text"
-              >
-                {link.label}
-              </Link>
-            ))}
+          <nav aria-label="Saker sites" className="flex items-center gap-5 text-sm font-medium">
+            <Link href="/" className="hidden items-center gap-1.5 text-slate-400 transition-colors hover:text-white sm:inline-flex">
+              saker.fit <ExternalLink className="size-3.5" aria-hidden="true" />
+            </Link>
+            <a href={getAppUrl()} className="inline-flex items-center gap-1.5 text-slate-400 transition-colors hover:text-white">
+              Web app <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
           </nav>
-        </aside>
+        </div>
+      </header>
 
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:px-8 lg:py-10">
+        <aside className="lg:sticky lg:top-26 lg:self-start">
+          <OpsNav counts={counts} arenaEnabled={isArenaEnabled()} />
+        </aside>
         <main className="min-w-0 space-y-6">{children}</main>
       </div>
     </div>

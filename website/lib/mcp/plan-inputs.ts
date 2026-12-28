@@ -82,8 +82,3 @@ export const previewInput = z.strictObject({
     .min(1)
     .max(20),
 });
-export const applyInput = z.strictObject({
-  preview_id: id.describe(
-    "Saved preview explicitly approved on its Saker review page.",
-  ),
-});

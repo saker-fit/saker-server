@@ -13,7 +13,14 @@ import {
   platformSidebarCollapsedPreferenceName,
 } from "@/lib/platform/sidebar-preferences";
 import { isPerformanceEnabled } from "@/lib/performance/feature";
+import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { isProgressionEnabled } from "@/lib/progression/feature";
+
+export const metadata = publicPageMetadata({
+  path: "/builder",
+  title: "Free Workout and Running Plan Builder",
+  description: "Build a training plan for lifting, running or both. Start from a free template, edit it week by week, and send it to your phone.",
+});
 
 export default async function BuilderRoute() {
   const headerStore = await headers();

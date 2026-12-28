@@ -30,13 +30,17 @@ export type LiveCatalogExerciseRow = CatalogExerciseRow;
 
 export interface HevyCatalogModel {
   exercises: ExerciseCandidate[];
+  exerciseIds: Set<string>;
   proofIndex: Map<string, ExerciseCandidate[]>;
   equipmentAllowlist: Set<string>;
   catalogSha256: string;
 }
 
 export interface HevyCatalogCompatibility {
+  /** False only when none of the mapped exercises exist, e.g. an empty catalog. */
   ok: boolean;
+  /** True when the live catalog differs from the one the map was made from. */
+  catalogChanged: boolean;
   catalogSha256: string;
   missingSentinelIds: string[];
 }
@@ -93,14 +97,6 @@ function mergeSetNotes(
 ): string {
   const parts = [sanitizeText(baseNotes, 1000), sanitizeText(extraNote, 1000)].filter(Boolean);
   return sanitizeText(parts.join('\n'), 1000);
-}
-
-function buildSlug(rawTitle: string, equipment: string): string {
-  return `hevy-${normalizeTitle(`${rawTitle} ${equipment}`)}`
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .replace(/-{2,}/g, '-')
-    .slice(0, 80);
 }
 
 function mapHevyEquipmentMetaToCatalogEquipment(
@@ -228,24 +224,27 @@ export async function createHevyCatalogModel(
   const exercises = rows.map((row) => toExerciseCandidate(row));
   return {
     exercises,
+    exerciseIds: new Set(exercises.map((exercise) => exercise.id)),
     proofIndex: buildProofIndex(exercises),
     equipmentAllowlist: new Set(exercises.map((exercise) => exercise.equipment)),
     catalogSha256: await computeCatalogSha256(exercises),
   };
 }
 
+/**
+ * Adding or editing exercises must not stop an import. A mapped exercise that no
+ * longer exists is handled title by title in classifyHevyExerciseTitle.
+ */
 export function verifyHevyCatalogCompatibility(
   model: HevyCatalogModel,
 ): HevyCatalogCompatibility {
-  const liveExerciseIds = new Set(model.exercises.map((exercise) => exercise.id));
   const missingSentinelIds = HEVY_EXERCISE_SENTINEL_UUIDS.filter(
-    (exerciseId) => !liveExerciseIds.has(exerciseId),
+    (exerciseId) => !model.exerciseIds.has(exerciseId),
   );
 
   return {
-    ok:
-      model.catalogSha256 === HEVY_EXERCISE_CATALOG_SHA256 &&
-      missingSentinelIds.length === 0,
+    ok: missingSentinelIds.length < HEVY_EXERCISE_SENTINEL_UUIDS.length,
+    catalogChanged: model.catalogSha256 !== HEVY_EXERCISE_CATALOG_SHA256,
     catalogSha256: model.catalogSha256,
     missingSentinelIds,
   };
@@ -267,7 +266,8 @@ export function classifyHevyExerciseTitle(
     HEVY_TITLE_COLLISIONS,
   );
 
-  if (mappedExerciseId) {
+  // Never import to an exercise the live catalog does not have.
+  if (mappedExerciseId && model.exerciseIds.has(mappedExerciseId)) {
     return {
       status: 'resolved',
       mappedBy: 'generated_map',

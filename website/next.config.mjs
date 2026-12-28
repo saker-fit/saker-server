@@ -15,6 +15,7 @@ const profileAvatarActionBodySizeLimit = "5mb";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
   // A self-hosted server's website runs in its own container
   // (deploy/self-hosted/Dockerfile) from the standalone build.
   ...(process.env.SAKER_STANDALONE_OUTPUT === "1" ? { output: "standalone" } : {}),

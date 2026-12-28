@@ -29,7 +29,6 @@ import type {
   RaceEstimate,
   RunningBestEffort,
   RunningPerformance,
-  SakerAttributeKey,
   StrengthPattern,
   StrengthPatternScore,
   StrengthPerformance,
@@ -451,9 +450,6 @@ function attributeDraftsForWindow(input: {
         date: effort.achievedAt.slice(0, 10),
         value: effort.value,
       })),
-  );
-  const sustainedSpeeds = sustainedSpeedObservations.map(
-    (observation) => observation.value,
   );
   const sprintSpeedObservations = runs
     .filter((run) => run.maxSpeedMetersPerSecond != null)

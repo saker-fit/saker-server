@@ -11,14 +11,14 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import HowItWorks from "@/site-pages/HowItWorks";
 
-const expectedOrder = ["App", "Builder", "Features", "Blog", "Sign in", "Get Started"];
+const expectedOrder = ["App", "Builder", "Features", "Free & Pro", "Blog", "Sign in", "Get Started"];
 
 function linkNames(nav: HTMLElement) {
   return within(nav).getAllByRole("link").map((link) => link.textContent?.trim());
 }
 
 describe("public header", () => {
-  it("lists App, Builder, Features, Blog, Sign in and Get Started, without Connect AI", () => {
+  it("lists App, Builder, Features, Free & Pro, Blog, Sign in and Get Started, without Connect AI", () => {
     render(<Header />);
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     expect(linkNames(nav)).toEqual(expectedOrder);
@@ -29,7 +29,7 @@ describe("public header", () => {
   it("adds Pro after Blog only while Saker Pro is on sale", () => {
     render(<Header showPro />);
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(linkNames(nav)).toEqual(["App", "Builder", "Features", "Blog", "Pro", "Sign in", "Get Started"]);
+    expect(linkNames(nav)).toEqual(["App", "Builder", "Features", "Free & Pro", "Blog", "Pro", "Sign in", "Get Started"]);
     expect(within(nav).getByRole("link", { name: "Pro" })).toHaveAttribute("href", "/pro");
   });
 
@@ -38,6 +38,14 @@ describe("public header", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     const nav = screen.getByRole("navigation", { name: "Mobile navigation" });
     expect(linkNames(nav)).toEqual(expectedOrder);
+  });
+
+  it("closes the mobile menu with Escape and puts focus back on its button", () => {
+    render(<Header />);
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open navigation" })).toHaveFocus();
   });
 });
 

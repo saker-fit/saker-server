@@ -63,9 +63,13 @@ const sorted = (object) => Object.fromEntries(Object.entries(object).sort(([left
 const tables = sorted(captured.tables);
 const enums = sorted(captured.enums ?? {});
 const functions = sorted(captured.functions);
+const otherTables = sorted(captured.other_tables ?? {});
 for (const [table, spec] of Object.entries(tables)) {
   assertIdentifier(table, "table");
   parseColumns(spec);
+}
+for (const [table, people] of Object.entries(otherTables)) {
+  for (const part of [...table.split("."), ...people.split(",")]) assertIdentifier(part, "table or column");
 }
 for (const name of Object.keys(enums)) assertIdentifier(name, "enum");
 for (const [name, overloads] of Object.entries(functions)) {
@@ -80,6 +84,7 @@ const snapshot = {
   migration_count: Number(captured.migration_count ?? 0),
   captured_on: new Date().toISOString().slice(0, 10),
   tables,
+  other_tables: otherTables,
   enums,
   functions,
 };
@@ -107,7 +112,7 @@ writeFileSync(
   SNAPSHOT_PATH,
   "{\n" +
     ["description", "project", "latest_migration", "migration_count", "captured_on"].map((key) => `  ${JSON.stringify(key)}: ${JSON.stringify(snapshot[key])}`).join(",\n") +
-    `,\n  "tables": ${lines(tables)},\n  "enums": ${lines(enums)},\n  "functions": ${lines(functions)}\n}\n`,
+    `,\n  "tables": ${lines(tables)},\n  "other_tables": ${lines(otherTables)},\n  "enums": ${lines(enums)},\n  "functions": ${lines(functions)}\n}\n`,
 );
 
 // --- database.types.ts -------------------------------------------------------

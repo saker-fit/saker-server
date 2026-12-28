@@ -42,11 +42,11 @@ export default async function FlaggedFoodDetailPage({
   return (
     <>
       {/* Header */}
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+      <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
         <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">
           Ops / Flagged Foods
         </p>
-        <h1 className="mt-3 text-3xl font-semibold">
+        <h1 className="mt-3 font-headline text-3xl font-bold tracking-tight">
           {food?.name ?? "Unknown food"}
         </h1>
         <p className="mt-2 text-xs uppercase tracking-[0.28em] text-builder-muted">
@@ -61,6 +61,14 @@ export default async function FlaggedFoodDetailPage({
           >
             Back to Flagged Foods
           </Link>
+          {food?.is_manual_contribution && !food.is_verified ? (
+            <Link
+              href="/ops/submitted-foods"
+              className="rounded-xl border border-builder-border px-4 py-2 text-sm text-builder-text"
+            >
+              Back to submitted foods
+            </Link>
+          ) : null}
         </div>
       </section>
 
@@ -108,7 +116,7 @@ export default async function FlaggedFoodDetailPage({
 
       {/* Verification Toggle */}
       {food && (
-        <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+        <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
           <h2 className="text-xl font-semibold">Verification</h2>
           <p className="mt-1 text-sm text-builder-muted">
             Current status:{" "}
@@ -338,7 +346,7 @@ export default async function FlaggedFoodDetailPage({
       )}
 
       {!food && (
-        <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+        <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
           <h2 className="text-xl font-semibold">No cached food record</h2>
           <p className="mt-1 text-sm text-builder-muted">
             This barcode has flags but no entry in the food cache. The food may have been removed or

@@ -48,6 +48,23 @@ test("a comment report shows the comment and the post's caption", () => {
   assert.equal(report.commentFrom, "reporter");
 });
 
+test("a comment report names the server that sent it", () => {
+  const comment = {
+    ...base,
+    target_type: "remote_comment",
+    remote_comment_id: "c1",
+    handle: "bob@innocent.example",
+    server: "sender.example",
+    snapshot: { comment_body: "mean words", comment_from: "stored", post_server: "sender.example" },
+  };
+  const report = normalizeFederationReport(comment);
+  assert.equal(report?.postServer, "sender.example");
+  assert.equal(report?.server, "sender.example");
+  // Before the database update, and for posts, there is nothing to name.
+  assert.equal(normalizeFederationReport({ ...comment, snapshot: {} })?.postServer, null);
+  assert.equal(normalizeFederationReport(base)?.postServer, null);
+});
+
 test("rows that are not reports from other servers are dropped", () => {
   assert.equal(normalizeFederationReport({ ...base, target_type: "post" }), null);
   assert.equal(normalizeFederationReport({ ...base, id: "" }), null);

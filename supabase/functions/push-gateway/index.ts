@@ -1,4 +1,4 @@
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
+import 'jsr:@supabase/functions-js@2.120.0/edge-runtime.d.ts';
 import { ApnsSender, apnsConfigFrom } from '../_shared/push/apns.ts';
 import { FcmSender, fcmServiceAccountFrom } from '../_shared/push/fcm.ts';
 import { DEFAULT_LIMITS, handleRequest, RateLimiter } from './handler.ts';

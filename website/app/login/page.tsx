@@ -71,7 +71,7 @@ export default async function LoginPage({
         <form action={isCreateMode ? createAccountAction : loginAction} className="mt-8 space-y-4">
           <input type="hidden" name="next" value={nextPath} />
           <input type="hidden" name="authOrigin" value={authOrigin} />
-          <CredentialFields mode={isCreateMode ? "create" : "sign-in"} />
+          <CredentialFields mode={isCreateMode ? "create" : "sign-in"} keepEmail={Boolean(error || existingAccount)} />
 
           <TurnstileWidget />
 

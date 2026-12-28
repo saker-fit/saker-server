@@ -273,7 +273,7 @@ function inferModality(...values: unknown[]): CalendarModality {
   if (/\b(bike|ride|cycling|cycle|spin)\b/.test(haystack)) return "bike";
   if (/\b(swim|swimming)\b/.test(haystack)) return "swim";
   if (/\b(walk|walking|hike|hiking)\b/.test(haystack)) return "walk";
-  if (/\b(strength|lift|lifting|weights?|barbell|dumbbell)\b/.test(haystack)) return "strength";
+  if (/\b(strength|strength_training|lift|lifting|weights?|barbell|dumbbell)\b/.test(haystack)) return "strength";
   if (/\b(mobility|stretch|yoga)\b/.test(haystack)) return "mobility";
   if (/\b(recovery)\b/.test(haystack)) return "recovery";
   if (/\b(rest)\b/.test(haystack)) return "rest";
@@ -772,7 +772,7 @@ async function loadPlanRows(input: {
     const stepResponse = await readRowsForIdsResponse(plannedWorkoutIds, (pageIds) => input.client
       .from("planned_workout_steps")
       .select(
-        "planned_workout_id, step_order, step_type, duration_type, duration_value, distance_unit, target_type, target_value, description",
+        "planned_workout_id, step_order, step_type, duration_type, duration_value, distance_unit, target_type, target_value, repeat_count, repeat_group, description",
       )
       .eq("user_id", input.userId)
       .in("planned_workout_id", pageIds)

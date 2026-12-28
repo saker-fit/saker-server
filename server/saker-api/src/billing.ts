@@ -30,6 +30,7 @@ import {
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
 import type { AuthVerifier } from './auth.js';
+import { CallerLookups, UnknownCallerLimit } from './load-limits.js';
 import { ApiError, authenticationRequired } from './errors.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
@@ -190,6 +191,12 @@ export interface EntitlementWrite {
   readonly store: string | null;
   readonly productId: string | null;
   readonly originalTransactionRef: string | null;
+  /**
+   * Pro reaches this account through Apple Family Sharing (RevenueCat `ownership_type`
+   * FAMILY_SHARED). Such accounts get a smaller built-in AI allowance
+   * (private.ai_allowance_limits_for). Absent counts as bought.
+   */
+  readonly familyShared?: boolean;
 }
 
 export type ApplyStatus = 'applied' | 'stale' | 'duplicate' | 'unknown_user';
@@ -251,6 +258,7 @@ export class PgBillingStore implements BillingStore {
     private readonly customerIdFunctions = false,
     private readonly aiCarryFunction = false,
     private readonly selfHostFunction = false,
+    private readonly familyFunction = false,
   ) {}
   public async selfHostAccount(customerId: string): Promise<string | null> {
     if (!this.selfHostFunction || !selfHostCustomerIdPattern.test(customerId))
@@ -349,6 +357,14 @@ export class PgBillingStore implements BillingStore {
       ],
     )) as { status?: unknown } | null;
     const status = result?.status;
+    // Family Sharing (migration 20261217120000): recorded only with the write that won, so a
+    // stale or repeated delivery cannot flip it. Without the function every account counts as
+    // bought, which is the old behaviour.
+    if (status === 'applied' && this.familyFunction && this.customerIdFunctions)
+      await this.#one(
+        'select saker_semantic.billing_set_family_shared($1::text,$2) as result',
+        [id, write.familyShared === true],
+      );
     if (
       status === 'applied' ||
       status === 'stale' ||
@@ -412,6 +428,9 @@ export const billingCustomerFunctionsQuery = `select ${billingCustomerFunctions
 /** Self-hosted Pro (migration 20261209110000): feature-detected like the BE2-04 overloads. */
 export const billingSelfHostFunctionQuery = `select coalesce(has_function_privilege(current_user,to_regprocedure('saker_semantic.billing_selfhost_account(text)'),'EXECUTE'),false) as ready`;
 
+/** Family Sharing (migration 20261217120000): feature-detected like the BE2-04 overloads. */
+export const billingFamilyFunctionQuery = `select coalesce(has_function_privilege(current_user,to_regprocedure('saker_semantic.billing_set_family_shared(text,boolean)'),'EXECUTE'),false) as ready`;
+
 /** OP-AU-02 (round-6 migration): feature-detected like the BE2-04 overloads. */
 export const billingCarryFunctionQuery = `select coalesce(has_function_privilege(current_user,to_regprocedure('saker_semantic.billing_carry_ai_usage(uuid,uuid)'),'EXECUTE'),false) as ready`;
 
@@ -430,6 +449,7 @@ export async function createPgBillingStore(
   let customerIdFunctions: boolean;
   let aiCarryFunction: boolean;
   let selfHostFunction: boolean;
+  let familyFunction: boolean;
   try {
     const role = await pool.query<SemanticRoleCheck>(
       restrictedSemanticRoleQuery,
@@ -452,6 +472,10 @@ export async function createPgBillingStore(
       billingSelfHostFunctionQuery,
     );
     selfHostFunction = customerIdFunctions && selfHost.rows[0]?.ready === true;
+    const family = await pool.query<{ ready: boolean }>(
+      billingFamilyFunctionQuery,
+    );
+    familyFunction = customerIdFunctions && family.rows[0]?.ready === true;
   } catch {
     await pool.end();
     throw new Error('Billing database is unavailable');
@@ -462,6 +486,7 @@ export async function createPgBillingStore(
       customerIdFunctions,
       aiCarryFunction,
       selfHostFunction,
+      familyFunction,
     ),
     close: () => pool.end(),
   };
@@ -512,6 +537,8 @@ export interface SubscriberSnapshot {
   readonly periodType: 'trial' | 'normal' | null;
   readonly store: string | null;
   readonly productId: string | null;
+  /** Shared by a family member (Apple Family Sharing), not bought by this customer. */
+  readonly familyShared?: boolean;
 }
 
 function upstreamUnavailable(): ApiError {
@@ -598,6 +625,7 @@ export function subscriberSnapshot(
     periodType: subscription?.period_type === 'trial' ? 'trial' : 'normal',
     store,
     productId: productIdPattern.test(product) ? product : null,
+    familyShared: subscription?.ownership_type === 'FAMILY_SHARED',
   };
 }
 
@@ -936,6 +964,16 @@ export function registerBillingRoutes(
       return { manage_url: url };
     },
   );
+  // Anyone can make up a new id for each request. An id with a stand-in account here is never
+  // held up by that; a refresh of any other id costs a RevenueCat call, so those share an
+  // hourly limit. Webhooks still store purchases if that limit is ever reached.
+  const lookups = new CallerLookups();
+  const unknownRefreshes = new UnknownCallerLimit(600);
+  const findSelfHost = (id: string): Promise<string | null> =>
+    lookups.find(
+      id,
+      async () => (await runtime.store.resolveCustomer?.(id)) ?? null,
+    );
   // Saker Pro bought from an account on a self-hosted server (migration 20261209110000).
   // The id is the caller: nothing here needs or gives a Saker Cloud session.
   const selfHostCaller = (request: FastifyRequest): string => {
@@ -956,7 +994,7 @@ export function registerBillingRoutes(
     },
     async (request, reply) => {
       const id = selfHostCaller(request);
-      const user = (await runtime.store.resolveCustomer?.(id)) ?? null;
+      const user = await findSelfHost(id);
       void reply.header('cache-control', 'no-store');
       return { is_pro: user !== null && (await runtime.store.hasPro(user)) };
     },
@@ -984,10 +1022,12 @@ export function registerBillingRoutes(
           'retryable_transport',
           'Saker Pro for self-hosted accounts is not available yet.',
         );
+      const known = await findSelfHost(id);
+      if (known === null) unknownRefreshes.check();
       const snapshot = await runtime.revenueCat.subscriber(id, id);
-      const user = snapshot.active
-        ? await runtime.store.selfHostAccount(id)
-        : ((await runtime.store.resolveCustomer?.(id)) ?? null);
+      const user =
+        known ??
+        (snapshot.active ? await runtime.store.selfHostAccount(id) : null);
       void reply.header('cache-control', 'no-store');
       if (user === null) return { is_pro: false };
       await runtime.store.apply({
@@ -1002,6 +1042,7 @@ export function registerBillingRoutes(
         store: snapshot.store,
         productId: snapshot.productId,
         originalTransactionRef: null,
+        familyShared: snapshot.familyShared === true,
       });
       return { is_pro: await runtime.store.hasPro(user) };
     },
@@ -1099,20 +1140,43 @@ export function registerBillingRoutes(
           lowerOnly?: boolean;
         }
       >();
+      // A self-hosted customer gets its stand-in account here only when the event gives it
+      // the purchase and RevenueCat still shows it active. When none can be made right now,
+      // the other accounts are still written, and then RevenueCat is asked to send the event
+      // again.
+      let standInFailed = false;
+      const early = new Map<string, SubscriberSnapshot>();
       for (const account of accounts) {
-        // A self-hosted customer RevenueCat reports gets its stand-in account now.
-        const user = selfHostCustomerIdPattern.test(account)
-          ? ((await runtime.store.selfHostAccount?.(account)) ?? null)
-          : runtime.store.resolveCustomer === undefined
-            ? account
+        const isPurchaser = transfer
+          ? targets.has(account)
+          : account === purchaser;
+        const selfHost = selfHostCustomerIdPattern.test(account);
+        let user =
+          runtime.store.resolveCustomer === undefined
+            ? selfHost
+              ? null
+              : account
             : await runtime.store.resolveCustomer(account);
+        if (
+          user === null &&
+          selfHost &&
+          isPurchaser &&
+          runtime.store.selfHostAccount !== undefined
+        ) {
+          const snapshot = await runtime.revenueCat.subscriber(account);
+          early.set(account, snapshot);
+          if (snapshot.active)
+            try {
+              user = await runtime.store.selfHostAccount(account);
+            } catch {
+              standInFailed = true;
+              continue;
+            }
+        }
         if (user === null) {
           counts.unknown_user += 1;
           continue;
         }
-        const isPurchaser = transfer
-          ? targets.has(account)
-          : account === purchaser;
         const group = groups.get(user);
         if (group === undefined)
           groups.set(user, {
@@ -1137,12 +1201,13 @@ export function registerBillingRoutes(
         const targetAccounts = [...groups.values()].filter(
           (group) => group.purchaser,
         ).length;
-        if (targetAccounts > 1) {
+        if (targetAccounts + (standInFailed ? 1 : 0) > 1) {
+          standInFailed = false;
           refused += groups.size;
           alert('billing_webhook_ambiguous_transfer', groups.size);
           groups.clear();
         }
-      } else if (groups.size > 1) {
+      } else if (groups.size + (standInFailed ? 1 : 0) > 1) {
         // R6V-06: the other accounts are never granted Pro, but an expiry, cancellation or
         // refund still reaches them: an account that currently holds Pro is read and written
         // only when its snapshot is not Pro (below). An account without Pro is left alone and
@@ -1158,10 +1223,19 @@ export function registerBillingRoutes(
       }
       // OP-AU-02: the built-in AI allowance follows the subscription. Before anything is
       // written, the target of a TRANSFER takes on the sources' usage of the current period
-      // (idempotent, so a retry after a later failure carries nothing twice).
+      // (idempotent, so a retry after a later failure carries nothing twice). Not when it is
+      // named only by its account UUID, which other members can see, and already holds Pro:
+      // anyone could restore a purchase onto it, and it has an allowance of its own.
       if (transfer && runtime.store.carryAiUsage !== undefined) {
-        const target = [...groups].find(([, group]) => group.purchaser)?.[0];
-        if (target !== undefined)
+        const [target, targetGroup] =
+          [...groups].find(([, group]) => group.purchaser) ?? [];
+        if (
+          target !== undefined &&
+          !(
+            targetGroup?.ids.every((id) => uuidPattern.test(id)) === true &&
+            (await runtime.store.hasPro(target))
+          )
+        )
           for (const [user, group] of groups)
             if (!group.purchaser)
               await runtime.store.carryAiUsage(user, target);
@@ -1191,7 +1265,9 @@ export function registerBillingRoutes(
       for (const [account, user, ids, isPurchaser, lowerOnly] of pending) {
         const reads: SubscriberSnapshot[] = [];
         for (const id of ids)
-          reads.push(await runtime.revenueCat.subscriber(id, user));
+          reads.push(
+            early.get(id) ?? (await runtime.revenueCat.subscriber(id, user)),
+          );
         let merged = mergeSnapshots(reads);
         // BE5-02: the same evidence test as the manage route. When the customers read so far
         // hold no entitlement but the account holds Pro, the purchase may sit on the legacy
@@ -1234,6 +1310,7 @@ export function registerBillingRoutes(
           originalTransactionRef: isPurchaser
             ? transactionRef(event.originalTransactionId)
             : null,
+          familyShared: snapshot.familyShared === true,
         });
         counts[status] += 1;
       }
@@ -1241,6 +1318,7 @@ export function registerBillingRoutes(
         { code: 'billing_webhook', event_type: event.type, ...counts, refused },
         'Billing webhook processed',
       );
+      if (standInFailed) throw storeUnavailable();
       return {
         status: 'processed',
         ...counts,

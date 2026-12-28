@@ -1,0 +1,6 @@
+<h2>Reset your Saker password</h2>
+<p>In the Saker app, enter this code to choose a new password:</p>
+<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:24px 0;">{{ .Token }}</p>
+<p>The code expires in one hour. Only the newest code works.</p>
+<p>Asked for this on the server's website? <a href="{{ .SiteURL }}/auth/reset-password?token_hash={{ .TokenHash }}&amp;type=recovery">Reset your password there</a>.</p>
+<p>If you did not ask to reset your password, you can ignore this email.</p>

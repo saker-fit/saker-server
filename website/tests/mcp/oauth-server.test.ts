@@ -264,7 +264,7 @@ test("approval creates one backend grant, a single-use PKCE-bound code, and toke
   assert.equal(body.expires_in, 3600);
   assert.match(body.access_token, /^sk_at_/);
   assert.match(body.refresh_token, /^sk_rt_/);
-  assert.equal((await exchange(clientId, fresh.code, fresh.verifier)).status, 400, "codes are single use");
+  assert.equal((await exchange(otherClient, fresh.code, fresh.verifier)).status, 400, "codes are single use");
   // Re-consent for the same account and client replaced the earlier connections.
   assert.equal(await store.connection(done.connectionId).then((x) => x?.revoked), true);
 
@@ -309,6 +309,30 @@ test("a delegated token never crosses accounts, clients or authorities", async (
   assert.equal((await exchange(clientId, "sk_code_" + "C".repeat(43), "v".repeat(43))).status, 400);
   for (const bad of ["sk_at_short", "sk_at_" + "A".repeat(43), "eyJhbGciOi.fake.jwt"])
     await assert.rejects(deployment.authorize(bad, signal), { status: 401 });
+});
+
+test("a code used twice, or a revoked older refresh token, ends what the code gave out", async (t) => {
+  const { store, c, registerClient, consent, exchange, refresh } = await sakerSetup(t);
+  const id = String((await registerClient()).body.client_id);
+  const other = String((await registerClient()).body.client_id);
+
+  const first = await consent(id);
+  const tokens = await (await exchange(id, first.code, first.verifier)).json();
+  // Someone else's client replaying it ends nothing.
+  assert.equal((await exchange(other, first.code, first.verifier)).status, 400);
+  assert.ok(await verifyAccessToken(store, tokens.access_token));
+  assert.equal((await exchange(id, first.code, first.verifier)).status, 400);
+  await assert.rejects(verifyAccessToken(store, tokens.access_token), { status: 401 });
+  assert.equal((await refresh(id, tokens.refresh_token)).status, 400);
+
+  const second = await consent(id);
+  const old = await (await exchange(id, second.code, second.verifier)).json();
+  const rotated = await (await refresh(id, old.refresh_token)).json();
+  const end = (client_id: string) => revoke(store, form(c.origin + "/oauth/revoke", { token: old.refresh_token, client_id }));
+  assert.equal((await end(other)).status, 200);
+  assert.ok(await verifyAccessToken(store, rotated.access_token));
+  assert.equal((await end(id)).status, 200);
+  await assert.rejects(verifyAccessToken(store, rotated.access_token), { status: 401 });
 });
 
 test("refresh rotates, narrows but never widens, and reuse of a rotated refresh token ends the family", async (t) => {

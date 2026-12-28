@@ -1,0 +1,9 @@
+{
+  "error": {
+    "failure_kind": "rate_limited",
+    "code": "rate_limited",
+    "message": "Retry after the indicated delay.",
+    "request_id": "0198b7f6-4d2a-7a8b-8c9d-001122334423",
+    "retry_after_seconds": 30
+  }
+}

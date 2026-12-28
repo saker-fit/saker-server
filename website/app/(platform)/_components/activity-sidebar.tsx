@@ -26,12 +26,13 @@ function formatVisibilityLabel(privacy: PrivacyState) {
   return "Private";
 }
 
-function formatTime(value: string) {
+function formatTime(value: string, timeZone: string) {
   return new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone,
   }).format(new Date(value));
 }
 
@@ -90,10 +91,12 @@ function PrivacyStatusCard({ privacy }: { privacy: PrivacyState }) {
 
 export default function ActivitySidebar({
   activities,
+  timeZone,
   friendPresence,
   privacy,
 }: {
   activities: RecentActivity[];
+  timeZone: string;
   friendPresence: FriendPresence[];
   privacy: PrivacyState;
 }) {
@@ -135,7 +138,7 @@ export default function ActivitySidebar({
                             {activity.title}
                           </h3>
                           <p className="mt-1 text-xs text-zinc-500">
-                            {formatTime(activity.completedAt)}
+                            {formatTime(activity.completedAt, timeZone)}
                           </p>
                         </div>
                         <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-xs capitalize text-zinc-400">

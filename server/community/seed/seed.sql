@@ -1,10 +1,12 @@
 -- Saker's shared reference data: the exercise library, the built-in training
--- templates and the equipment brand list. Safe to run on every start: rows
+-- templates, the equipment brand list and the kinds of event a person can log
+-- in their Event Passport. Safe to run on every start: rows
 -- that already exist are left alone, so local edits are never overwritten.
 \set exercises `cat /saker/seed/exercises.json`
 \set templates `cat /saker/seed/templates.json`
 \set template_versions `cat /saker/seed/template_versions.json`
 \set equipment_brands `cat /saker/seed/equipment_brands.json`
+\set sport_types `cat /saker/seed/sport_types.json`
 
 begin;
 
@@ -14,6 +16,17 @@ on conflict do nothing;
 
 insert into public.equipment_brands
 select * from jsonb_populate_recordset(null::public.equipment_brands, :'equipment_brands'::jsonb)
+on conflict do nothing;
+
+-- The rows above bring their own numbers; a brand someone adds must get a new one.
+select setval(pg_get_serial_sequence('public.equipment_brands', 'id'),
+              greatest((select max(id) from public.equipment_brands),
+                       (select last_value from public.equipment_brands_id_seq)));
+
+insert into public.sport_types
+  (key, display_name, category, metrics_type, default_svg_asset, is_active)
+select key, display_name, category, metrics_type, default_svg_asset, is_active
+from jsonb_populate_recordset(null::public.sport_types, :'sport_types'::jsonb)
 on conflict do nothing;
 
 -- A template points at its latest version and each version points back at its

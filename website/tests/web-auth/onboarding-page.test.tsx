@@ -173,7 +173,7 @@ describe("onboarding page", () => {
     await page({ done: "1", next: "/calendar" });
     expect(screen.getByRole("heading", { name: "You're all set, Ada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue to Saker" })).toHaveAttribute("href", "/calendar");
-    expect(screen.getByText(/in early access and coming soon to the App Store and Google Play/)).toBeInTheDocument();
+    expect(screen.getByText(/in early access and coming soon to the App Store for iPhone, then to Google Play/)).toBeInTheDocument();
     expect(screen.getByLabelText("Download Saker on the App Store (coming soon)")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "QR code to get the Saker app" })).not.toBeInTheDocument();
     vi.unstubAllEnvs();

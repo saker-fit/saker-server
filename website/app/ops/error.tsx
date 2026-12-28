@@ -10,9 +10,9 @@ export default function AdminError({
   reset: () => void;
 }) {
   return (
-    <section className="rounded-3xl border border-red-500/30 bg-builder-surface/70 p-10">
+    <section className="rounded-2xl border border-red-500/30 bg-builder-surface/40 p-10">
       <p className="text-xs uppercase tracking-[0.3em] text-red-400">Server error</p>
-      <h1 className="mt-3 text-3xl font-semibold text-builder-text">
+      <h1 className="mt-3 font-headline text-3xl font-bold tracking-tight text-builder-text">
         Something went wrong
       </h1>
       <p className="mt-4 max-w-2xl text-sm leading-7 text-builder-muted">

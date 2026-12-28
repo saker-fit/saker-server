@@ -2,6 +2,7 @@ import {
   ANDROID_APK_PATH,
   ANDROID_MIN_VERSION,
   GET_APP_PATH,
+  hasAndroidDownload,
   hasAnyDownload,
   type AppDownloadLinks,
   type AppPlatform,
@@ -109,16 +110,18 @@ export default function AppDownloadPanel({
       ) : null}
       <div className="space-y-3">
         <p className="text-sm leading-6 text-builder-muted">
-          {available
-            ? "Track workouts, sync health data and get rest-timer alerts on your phone. Sign in with this account."
-            : "The Saker app for iPhone and Android is in early access and coming soon to the App Store and Google Play. Your account works there as soon as it's out."}
+          {!available
+            ? "The Saker app is in early access and coming soon to the App Store for iPhone, then to Google Play for Android. Your account works there as soon as it's out."
+            : platform === "android" && !hasAndroidDownload(links)
+              ? "Saker is on the App Store for iPhone now. The Android app is coming to Google Play later; until then, use Saker on the web with this account."
+              : "Track workouts, sync health data and get rest-timer alerts on your phone. Sign in with this account."}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {showIos ? (
             <StoreBadge href={links.appStoreUrl} src="/media/app-store-edit.svg" alt="Download Saker on the App Store" comingSoon={!available} />
           ) : null}
           {showAndroid && !links.androidApk ? (
-            <StoreBadge href={links.playStoreUrl} src="/media/google-play-badge-edit.svg" alt="Get Saker on Google Play" comingSoon={!available} />
+            <StoreBadge href={links.playStoreUrl} src="/media/google-play-badge-edit.svg" alt="Get Saker on Google Play" comingSoon={!links.playStoreUrl} />
           ) : null}
           {showAndroid && links.androidApk && links.playStoreUrl ? (
             <StoreBadge href={links.playStoreUrl} src="/media/google-play-badge-edit.svg" alt="Get Saker on Google Play" />

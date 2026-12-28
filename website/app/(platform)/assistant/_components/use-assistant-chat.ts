@@ -8,6 +8,7 @@ import {
   chatTool,
   changesetConsentError,
   describeChangeCommands,
+  sharedToolResult,
   type ConsentDomain,
 } from "@/lib/assistant/catalog";
 import {
@@ -219,7 +220,7 @@ export function useAssistantChat({ owner = null, system, onApplied }: AssistantC
           onWaking: (attempt) => setWaking(attempt),
         });
         if (run.card) push({ kind: "card", card: run.card });
-        return { isError: false, content: JSON.stringify(run.result) };
+        return { isError: false, content: JSON.stringify(sharedToolResult(name, run.result, enabled)) };
       } catch (error) {
         if (signal?.aborted) throw error;
         const routeError = error instanceof AssistantRouteError ? error : null;

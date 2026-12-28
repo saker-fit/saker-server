@@ -283,6 +283,11 @@ function dedupeById<T extends { id: string }>(items: T[]): T[] {
   });
 }
 
+const TARGET_LABELS: Record<string, string> = { user_profile: "user", club_post: "club post", member_event: "event" };
+
+/** What a report is about, in words. */
+export const reportTargetLabel = (targetType: string) => TARGET_LABELS[targetType] ?? targetType;
+
 export async function getReportsQueue(filters: {
   status?: string;
   targetType?: string;

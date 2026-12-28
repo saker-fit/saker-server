@@ -145,7 +145,7 @@ export default function DesignWorkspace() {
   }
 
   return (
-    <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+    <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold">Design</h2>
@@ -174,7 +174,7 @@ export default function DesignWorkspace() {
 
       <div className="space-y-6">
         <div className="space-y-6">
-          <section className="rounded-3xl border border-builder-border bg-builder-bg/50 p-6">
+          <section className="rounded-2xl border border-builder-border bg-builder-bg/50 p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-semibold">Source Screenshot</h3>
@@ -255,7 +255,7 @@ export default function DesignWorkspace() {
         </div>
 
         <aside className="space-y-6">
-          <section className="rounded-3xl border border-builder-border bg-builder-bg/50 p-6">
+          <section className="rounded-2xl border border-builder-border bg-builder-bg/50 p-6">
             <h3 className="text-lg font-semibold">Export</h3>
             <p className="mt-1 text-sm text-builder-muted">
               The generated PNG downloads locally. Nothing is saved or uploaded.
@@ -297,7 +297,7 @@ export default function DesignWorkspace() {
             {exportError ? <p className="mt-3 text-sm text-red-400">{exportError}</p> : null}
           </section>
 
-          <section className="rounded-3xl border border-builder-border bg-builder-bg/50 p-6">
+          <section className="rounded-2xl border border-builder-border bg-builder-bg/50 p-6">
             <h3 className="text-lg font-semibold">Notes</h3>
             <div className="mt-4 space-y-4 text-sm text-builder-muted">
               <p>

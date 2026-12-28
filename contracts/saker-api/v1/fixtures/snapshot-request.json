@@ -1,0 +1,9 @@
+{
+  "device_id": "0198b7f6-4d2a-7a8b-9c9d-001122334403",
+  "domain": "weight",
+  "protocol_version": 1,
+  "client_version": 1,
+  "snapshot_cursor": 1200,
+  "resync_token": "rs1_fixture_weight_1200_not_a_credential",
+  "limit": 200
+}

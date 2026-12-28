@@ -1,0 +1,22 @@
+{
+  "request_id": "0198b7f6-4d2a-7a8b-8c9d-001122334402",
+  "request_status": "accepted",
+  "server_time": "2026-08-26T00:33:00.000Z",
+  "operation_results": [
+    {
+      "operation_id": "0198b7f6-4d2a-7a8b-ac9d-001122334408",
+      "operation_status": "conflict",
+      "conflict": {
+        "code": "entity_deleted",
+        "entity_type": "water_entry",
+        "entity_id": "0198b7f6-4d2a-7a8b-bc9d-001122334415",
+        "base_version": 2,
+        "server_version": 3,
+        "server_change_type": "delete",
+        "server_changed_at": "2026-08-26T00:32:55.000Z",
+        "message": "The entry was deleted on another device.",
+        "server_record": {}
+      }
+    }
+  ]
+}

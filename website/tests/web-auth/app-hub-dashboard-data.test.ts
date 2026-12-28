@@ -25,6 +25,7 @@ class FakeQuery {
   private orderBy: Array<{ column: string; ascending: boolean }> = [];
   private limitCount: number | null = null;
   private expectMaybeSingle = false;
+  private columns = "*";
   private pageStart=0; private pageEnd=Infinity;
 
   constructor(
@@ -32,7 +33,8 @@ class FakeQuery {
     private readonly table: string,
   ) {}
 
-  select() {
+  select(columns = "*") {
+    this.columns = columns;
     return this;
   }
 
@@ -111,7 +113,9 @@ class FakeQuery {
     }
 
     rows=rows.slice(this.pageStart,this.pageEnd);
-    const data = rows.map((row) => ({ ...row }));
+    // Step rows hold only the columns asked for, as in the database.
+    const asked = this.table === "planned_workout_steps" ? this.columns.split(",").map((column) => column.trim()) : null;
+    const data = rows.map((row) => (asked ? Object.fromEntries(asked.map((column) => [column, row[column] ?? null])) : { ...row }));
     return this.expectMaybeSingle
       ? { data: data[0] ?? null, error: null }
       : { data, error: null };
@@ -555,6 +559,26 @@ describe("app hub dashboard data", () => {
       "/calendar?date=2026-05-13&selected=2026-05-13",
     ]);
     expect(data.plannerPreview?.today.title).toBe("1 planned, 1 done");
+  });
+
+  it("names a repeat block by its count, not by its one listed interval", async () => {
+    const step = { user_id: "user-1", planned_workout_id: 500, duration_type: "time" };
+    const client = new FakeSupabase({
+      user_profiles: [{ id: "user-1", timezone: "UTC" }],
+      training_programs: [{ id: 10, user_id: "user-1", name: "First 5K", is_active: true, start_date: "2026-05-18", total_weeks: 8, created_at: "2026-05-18T00:00:00Z" }],
+      planned_workouts: [
+        { id: 500, user_id: "user-1", program_id: 10, is_current: true, name: "Run-walk", workout_type: "run", scheduled_date: "2026-05-20", sort_order: 0, duration_minutes: 30, is_completed: false, is_skipped: false },
+      ],
+      planned_workout_steps: [
+        { ...step, id: 1, step_order: 0, step_type: "warmup", duration_value: 300 },
+        { ...step, id: 2, step_order: 1, step_type: "repeat", duration_type: null, duration_value: null, repeat_count: 8, repeat_group: 1 },
+        { ...step, id: 3, step_order: 2, step_type: "active", duration_value: 60, repeat_group: 1 },
+        { ...step, id: 4, step_order: 3, step_type: "recovery", duration_value: 90, repeat_group: 1 },
+      ],
+    });
+    const data = await loadAppHubDashboardData({ user, client, now: new Date("2026-05-20T18:00:00.000Z") });
+    expect(data.plannerObjective.summaryLabel).toBe("8 x 1 min intervals");
+    expect(data.timeZone).toBe("UTC");
   });
 
   it("shows a completed-today summary before future workouts when all of today is done", async () => {

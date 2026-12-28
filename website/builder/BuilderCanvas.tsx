@@ -555,6 +555,8 @@ interface DayCellProps {
     linkedActivityBySessionId: Record<string, CompletedPlannerActivity>;
     showMissedTags: boolean;
     isToday: boolean;
+    /** Calendar date for this day; shown in the day header on phones, where the dates row is hidden. */
+    planDate?: { dateString: string; weekday: string; monthDay: string; fullDate: string } | null;
     nutritionEnabled: boolean;
     openNutritionDay: string | null;
     setOpenNutritionDay: (day: string | null) => void;
@@ -859,6 +861,7 @@ const DayCell: React.FC<DayCellProps> = ({
     linkedActivityBySessionId,
     showMissedTags,
     isToday,
+    planDate,
     nutritionEnabled,
     openNutritionDay,
     setOpenNutritionDay,
@@ -967,7 +970,7 @@ const DayCell: React.FC<DayCellProps> = ({
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             className={`
-                min-h-[120px] rounded-2xl border-2 transition-all duration-200 p-2 flex flex-col select-none
+                min-h-[72px] sm:min-h-[120px] rounded-2xl border-2 transition-all duration-200 p-2 flex flex-col select-none
                 ${isSelected
                     ? 'border-builder-accent bg-builder-accent/10 ring-1 ring-builder-accent/30'
                     : isOver
@@ -985,6 +988,16 @@ const DayCell: React.FC<DayCellProps> = ({
                         <span className={`shrink-0 text-xs font-builder font-semibold ${isToday ? 'text-cyan-400' : isSelected || isOver ? 'text-builder-accent' : 'text-builder-muted'}`}>
                             D{day}
                         </span>
+                        {planDate ? (
+                            <time
+                                dateTime={planDate.dateString}
+                                title={planDate.fullDate}
+                                data-phone-plan-date={day}
+                                className="shrink-0 text-xs font-builder font-medium text-builder-text-secondary sm:hidden"
+                            >
+                                {planDate.weekday}, {planDate.monthDay}
+                            </time>
+                        ) : null}
                         {isToday && (
                             <span className="shrink-0 rounded-full bg-cyan-400/20 px-1.5 py-0.5 text-[11px] font-builder font-medium text-cyan-400">
                                 Today
@@ -1398,12 +1411,14 @@ const WeekRow: React.FC<WeekRowProps> = ({
             addSummaryDistanceTotals(totals, getProtocolDistanceTotals(session.protocol || ''));
             return totals;
         }, {});
-    const intensityLabel = hardSessionCount >= 3 ? 'High' : hardSessionCount >= 1 ? 'Moderate' : 'Low';
+    // A count of demanding sessions (lifts, tempo, intervals), not a load score.
+    // Three lifts and a tempo run is a normal week, so High starts at five.
+    const intensityLabel = hardSessionCount >= 5 ? 'High' : hardSessionCount >= 2 ? 'Moderate' : 'Low';
 
     return (
         <div className="group" data-week={weekNum}>
             {/* Week Label */}
-            <div className="flex items-center gap-3 mb-3 px-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3 px-1 sm:flex-nowrap">
                 <div className="flex items-center gap-1">
                     <div className="flex flex-col">
                         <button
@@ -1474,8 +1489,8 @@ const WeekRow: React.FC<WeekRowProps> = ({
                 >
                     <CopyPlus className="w-3.5 h-3.5" />
                 </button>
-                <div className="flex-1 h-px bg-builder-border-subtle" />
-                <span className="text-xs text-builder-muted font-builder">
+                <div className="hidden flex-1 h-px bg-builder-border-subtle sm:block" />
+                <span className="text-xs text-builder-muted font-builder max-sm:order-last max-sm:w-full">
                     {planDates
                         ? `${planDates[0].monthDay}, ${planDates[0].dateString.slice(0, 4)} – ${planDates[6].monthDay}, ${planDates[6].dateString.slice(0, 4)}`
                         : `Day ${startDay}–${startDay + 6}`}
@@ -1506,7 +1521,7 @@ const WeekRow: React.FC<WeekRowProps> = ({
 
             {/* Calendar dates are only shown when this plan has a real start date. */}
             {planDates ? (
-                <div className="mb-2 grid grid-cols-7 gap-2 px-1">
+                <div className="mb-2 hidden grid-cols-7 gap-2 px-1 sm:grid">
                     {planDates.map((planDate, index) => (
                         <time
                             key={planDate.dateString}
@@ -1526,8 +1541,8 @@ const WeekRow: React.FC<WeekRowProps> = ({
                 </div>
             ) : null}
 
-            {/* 7-Column Grid */}
-            <div className="grid grid-cols-7 gap-2">
+            {/* 7-Column Grid; on a phone the days stack so session names stay readable */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-7">
                 {daySessions.map((sessionsForDay, i) => {
                     const d = startDay + i;
                     return (
@@ -1541,6 +1556,7 @@ const WeekRow: React.FC<WeekRowProps> = ({
                             linkedActivityBySessionId={linkedActivityBySessionId}
                             showMissedTags={completedActivitiesEnabled && !completedActivitiesLoading && currentTimelineDay != null && d < currentTimelineDay}
                             isToday={currentDay === d}
+                            planDate={planDates?.[i] ?? null}
                             nutritionEnabled={nutritionEnabled}
                             openNutritionDay={openNutritionDay}
                             setOpenNutritionDay={setOpenNutritionDay}
@@ -1558,7 +1574,7 @@ const WeekRow: React.FC<WeekRowProps> = ({
                 className="group/summary relative mt-2 w-full overflow-hidden rounded-lg border border-white/10 bg-[#0b0f14]/55 text-left transition-colors hover:border-white/20 hover:bg-[#101722]/75"
             >
                 <span className="sr-only">{isSummaryExpanded ? 'Collapse summary' : 'Expand summary'}</span>
-                <div className="grid grid-cols-7 divide-x divide-white/10">
+                <div className="grid grid-cols-3 divide-x divide-white/10 max-sm:gap-y-2 sm:grid-cols-7">
                     <SummaryStripMetric
                         label="Strength"
                         value={String(strengthSessionCount)}
@@ -1585,8 +1601,8 @@ const WeekRow: React.FC<WeekRowProps> = ({
                     />
                     <SummaryStripMetric
                         label="Intensity"
-                        value={`${hardSessionCount} ${intensityLabel}`}
-                        sublabel="Avg. Load"
+                        value={intensityLabel}
+                        sublabel={`${hardSessionCount} hard session${hardSessionCount === 1 ? '' : 's'}`}
                         tone="intensity"
                     />
                     <SummaryStripMetric
@@ -1721,7 +1737,6 @@ const WeekRow: React.FC<WeekRowProps> = ({
 const PhaseToolbar: React.FC = () => {
     const selectedDays = useBuilderStore((s) => s.selectedDays);
     const setPhaseForDays = useBuilderStore((s) => s.setPhaseForDays);
-    const clearPhaseForDays = useBuilderStore((s) => s.clearPhaseForDays);
     const clearDaySelection = useBuilderStore((s) => s.clearDaySelection);
     const copySelectedDays = useBuilderStore((s) => s.copySelectedDays);
     const pasteToDays = useBuilderStore((s) => s.pasteToDays);
@@ -2230,8 +2245,8 @@ const BuilderCanvas: React.FC = () => {
                 </div>
             </div>
 
-            {/* Week Rows: below ~640px of canvas the grid scrolls sideways inside the canvas only */}
-            <div className="min-w-[640px] space-y-8">
+            {/* Week Rows: on a phone the days stack; from sm up, below ~640px of canvas the grid scrolls sideways inside the canvas only */}
+            <div className="space-y-8 sm:min-w-[640px]">
                 {Array.from({ length: weekCount }, (_, i) => {
                     const weekNum = i + 1;
                     return (

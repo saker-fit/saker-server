@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
-const LAST_UPDATED = 'November 22, 2026';
+const LAST_UPDATED = 'December 21, 2026';
 
 const linkClass = 'text-primary hover:underline';
 
@@ -37,21 +37,9 @@ const RefundPolicy: React.FC = () => {
           <Section title="What you can pay for">
             <p>
               The Saker app and Saker on the web are free to use. The only thing we sell is Saker Pro, an optional
-              subscription you buy in the iPhone app through the Apple App Store, in the Android app through Google
-              Play when Saker is available there, or on saker.fit/pro. Nothing that is free today moves behind Saker
+              subscription you buy in the iPhone app through the Apple App Store, or in the Android app through Google
+              Play once Saker is available there. Saker Pro is not sold on saker.fit. Nothing that is free today moves behind Saker
               Pro.
-            </p>
-          </Section>
-
-          <Section title="Bought on saker.fit">
-            <p>
-              We take saker.fit payments ourselves (through RevenueCat and Stripe), so we handle those refunds. Email{' '}
-              <a href="mailto:support@saker.fit" className={linkClass}>
-                support@saker.fit
-              </a>{' '}
-              from the email address on your receipt. If you ask within 14 days of a charge, we refund that charge in
-              full. After that, we refund a charge when you were charged by mistake, charged twice, or Saker Pro did
-              not work for you. We answer within 5 business days, and the refund goes back to the card you paid with.
             </p>
           </Section>
 
@@ -95,7 +83,7 @@ const RefundPolicy: React.FC = () => {
 
           <Section title="Cancelling">
             <p>
-              Saker Pro renews automatically until you cancel it: at saker.fit/pro if you bought it there, or in your
+              Saker Pro renews automatically until you cancel it in your
               App Store or Google Play account settings (on the App Store, at least 24 hours before the period ends to
               avoid the next charge). Deleting the app or your Saker account does not cancel it. After you cancel,
               Saker Pro stays on until the end of the period you paid for. Cancelling does not by itself refund the

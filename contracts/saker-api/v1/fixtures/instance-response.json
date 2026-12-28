@@ -1,0 +1,27 @@
+{
+  "discovery_version": 1,
+  "instance_id": "11111111-2222-4333-8444-555555555555",
+  "canonical_origin": "https://cloud.saker.fit",
+  "api_base_uri": "https://api.saker.fit/api/v1",
+  "supported_api_versions": [1],
+  "auth_issuer": "https://fixture-project.supabase.co/auth/v1",
+  "capabilities": [
+    "device_registration_v1",
+    "sync_snapshot_v1",
+    "sync_v1",
+    "sync_weight_v1",
+    "sync_water_v1"
+  ],
+  "minimum_client_version": 1,
+  "server_time": "2026-08-26T00:30:00.000Z",
+  "sync": {
+    "protocol_versions": [1],
+    "domains": ["weight", "water"],
+    "maximum_push_operations": 100,
+    "default_pull_limit": 200,
+    "maximum_pull_limit": 1000,
+    "receipt_retention_days": 365,
+    "tombstone_retention_days": 365,
+    "cursor_retention_days": 365
+  }
+}

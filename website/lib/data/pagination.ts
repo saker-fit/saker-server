@@ -1,6 +1,5 @@
 /** Complete, stably ordered PostgREST reads below its configured row ceiling. */
-export async function readAllRows<T = any>(query: () => any, maximum = 100_000): Promise<T[]> {
-  const pageSize = 500;
+export async function readAllRows<T = any>(query: () => any, maximum = 100_000, pageSize = 500): Promise<T[]> {
   const rows: T[] = [];
   for (let offset = 0; ;) {
     const builder = query();

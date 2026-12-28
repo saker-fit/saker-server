@@ -33,14 +33,6 @@ export function createOpenBuilderCta(kind: CtaAction["kind"] = "secondary"): Cta
   };
 }
 
-export function createStrengthCta(kind: CtaAction["kind"] = "secondary"): CtaAction {
-  return {
-    label: "Strength Session",
-    href: "/builder",
-    kind,
-  };
-}
-
 export function createPlanTodayCta(kind: CtaAction["kind"] = "primary"): CtaAction {
   return {
     label: "Plan Today",

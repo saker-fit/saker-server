@@ -30,12 +30,12 @@ const AppBenefits: React.FC = () => {
           <div className="grid gap-5 sm:grid-cols-2">
             <PhoneScreenshot
               src="/media/app-screens/activity-plan.jpg"
-              alt="Saker planner screen"
+              alt="Saker planner with this week's calendar and the next rides, lifts and runs"
               className="mx-auto w-full max-w-[300px]"
             />
             <PhoneScreenshot
               src="/media/app-screens/workouts.jpg"
-              alt="Saker workout history screen"
+              alt="Saker workout history with runs, a sauna and lifting sessions"
               className="mx-auto w-full max-w-[300px]"
             />
           </div>
@@ -103,7 +103,7 @@ const AppBenefits: React.FC = () => {
           <div className="flex justify-center">
             <PhoneScreenshot
               src="/media/app-screens/lift-log.jpg"
-              alt="Saker live lift logging screen"
+              alt="Saker workout screen with bench press sets, the next target and the rest timer"
               className="w-full max-w-[360px]"
             />
           </div>

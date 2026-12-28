@@ -1,0 +1,1091 @@
+SOURCE	8b9c03834027ce7972d462cd8c739b590bb24bec112babc3a0e66c578df7bc53		
+DEFAULT	FUNCTIONS	service_role	EXECUTE
+DEFAULT	SEQUENCES	service_role	SELECT, UPDATE, USAGE
+DEFAULT	TABLES	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+ROUTINE	public._assert_content_report_admin_reader()	service_role	EXECUTE
+ROUTINE	public._assert_moderation_actor_user_id(uuid)	service_role	EXECUTE
+ROUTINE	public._assert_owned_activity(bigint,uuid)	service_role	EXECUTE
+ROUTINE	public._assert_owned_passport_entry(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._assert_owned_workout(bigint,uuid)	service_role	EXECUTE
+ROUTINE	public._assert_social_account_not_suspended(uuid)	service_role	EXECUTE
+ROUTINE	public._auto_quarantine_food()	service_role	EXECUTE
+ROUTINE	public._build_compare_health(uuid,text,boolean,boolean)	service_role	EXECUTE
+ROUTINE	public._can_interact_with_post(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._can_read_post_images_object(uuid,text)	authenticated	EXECUTE
+ROUTINE	public._can_read_post_images_object(uuid,text)	service_role	EXECUTE
+ROUTINE	public._can_read_private_post_passport_media_path(uuid,text)	authenticated	EXECUTE
+ROUTINE	public._can_read_private_post_passport_media_path(uuid,text)	service_role	EXECUTE
+ROUTINE	public._can_see_section(uuid,uuid,text)	authenticated	EXECUTE
+ROUTINE	public._can_see_section(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public._can_see_user(uuid,uuid)	authenticated	EXECUTE
+ROUTINE	public._can_see_user(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._can_use_event_instance(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._can_view_comment(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._can_view_post(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._can_view_reportable_comment(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public._cardio_type_matches(text,text)	service_role	EXECUTE
+ROUTINE	public._check_vulgarity()	service_role	EXECUTE
+ROUTINE	public._compute_flag_weight(uuid)	service_role	EXECUTE
+ROUTINE	public._copy_activity_hr_zone_data_to_post()	service_role	EXECUTE
+ROUTINE	public._empty_post_health()	service_role	EXECUTE
+ROUTINE	public._empty_post_nutrition()	service_role	EXECUTE
+ROUTINE	public._enforce_food_cache_daily_limit()	service_role	EXECUTE
+ROUTINE	public._enforce_food_log_daily_limit()	service_role	EXECUTE
+ROUTINE	public._event_instance_has_other_participants(uuid)	authenticated	EXECUTE
+ROUTINE	public._event_instance_has_other_participants(uuid)	service_role	EXECUTE
+ROUTINE	public._food_log_counts_toward_daily_limit(text)	authenticated	EXECUTE
+ROUTINE	public._food_log_counts_toward_daily_limit(text)	service_role	EXECUTE
+ROUTINE	public._get_community_feed_v1(integer,integer)	service_role	EXECUTE
+ROUTINE	public._get_community_feed_v2(integer,integer)	service_role	EXECUTE
+ROUTINE	public._get_discover_feed_v1(integer,integer)	service_role	EXECUTE
+ROUTINE	public._get_post_detail_v122(uuid)	service_role	EXECUTE
+ROUTINE	public._get_social_feed_v122(integer,uuid)	service_role	EXECUTE
+ROUTINE	public._get_social_feed_v123(integer,uuid)	service_role	EXECUTE
+ROUTINE	public._get_social_feed_v126(integer,uuid)	service_role	EXECUTE
+ROUTINE	public._get_user_feed_v125(uuid,integer,uuid)	service_role	EXECUTE
+ROUTINE	public._get_user_feed_v126(uuid,integer,uuid)	service_role	EXECUTE
+ROUTINE	public._has_banned_word(text)	service_role	EXECUTE
+ROUTINE	public._insert_food_log_from_json(uuid,jsonb,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public._insert_moderation_action_log(uuid,uuid,text,text,text,uuid,uuid,jsonb)	service_role	EXECUTE
+ROUTINE	public._is_http_media_ref(text)	service_role	EXECUTE
+ROUTINE	public._is_user_socially_suspended(uuid)	service_role	EXECUTE
+ROUTINE	public._normalize_content_report_note(text)	service_role	EXECUTE
+ROUTINE	public._normalize_content_report_reason(text)	service_role	EXECUTE
+ROUTINE	public._normalize_content_report_status(text)	service_role	EXECUTE
+ROUTINE	public._normalize_content_report_target_type(text)	service_role	EXECUTE
+ROUTINE	public._normalize_moderation_action_source(text)	service_role	EXECUTE
+ROUTINE	public._normalize_moderation_note(text,boolean)	service_role	EXECUTE
+ROUTINE	public._normalize_moderation_reason(text)	service_role	EXECUTE
+ROUTINE	public._post_images_ref_matches(text,text)	service_role	EXECUTE
+ROUTINE	public._record_food_log_rate_limit_event()	service_role	EXECUTE
+ROUTINE	public._running_best_effort(uuid,bigint)	service_role	EXECUTE
+ROUTINE	public._set_auth_uid()	service_role	EXECUTE
+ROUTINE	public._sync_activity_hr_zone_data_to_posts()	service_role	EXECUTE
+ROUTINE	public._sync_post_hr_zone_data_to_activity()	service_role	EXECUTE
+ROUTINE	public._username_has_banned_word(text)	service_role	EXECUTE
+ROUTINE	public.abandon_current_arena_participants(uuid)	service_role	EXECUTE
+ROUTINE	public.accept_friend_request(uuid)	authenticated	EXECUTE
+ROUTINE	public.accept_friend_request(uuid)	service_role	EXECUTE
+ROUTINE	public.account_deletion_ai_manifest(uuid,uuid,text,integer)	service_role	EXECUTE
+ROUTINE	public.account_deletion_billing_manifest(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.account_deletion_requests_set_updated_at()	service_role	EXECUTE
+ROUTINE	public.account_deletion_requests_strip_client_identity()	service_role	EXECUTE
+ROUTINE	public.account_move_begin(text)	authenticated	EXECUTE
+ROUTINE	public.account_move_export(text,text,integer)	authenticated	EXECUTE
+ROUTINE	public.account_move_files()	authenticated	EXECUTE
+ROUTINE	public.account_move_import(bigint,text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.account_move_plan()	authenticated	EXECUTE
+ROUTINE	public.add_comment(uuid,text,uuid)	authenticated	EXECUTE
+ROUTINE	public.add_comment(uuid,text,uuid)	service_role	EXECUTE
+ROUTINE	public.admin_account_ai_connections(uuid)	service_role	EXECUTE
+ROUTINE	public.admin_decide_race_day_kit(uuid,text)	service_role	EXECUTE
+ROUTINE	public.admin_federation_reports(text,integer)	service_role	EXECUTE
+ROUTINE	public.admin_federation_servers()	service_role	EXECUTE
+ROUTINE	public.admin_find_accounts_by_email(text)	service_role	EXECUTE
+ROUTINE	public.admin_flagged_foods_summary(text,text,integer)	service_role	EXECUTE
+ROUTINE	public.admin_medal_action(text,text)	service_role	EXECUTE
+ROUTINE	public.admin_open_flagged_food_count()	service_role	EXECUTE
+ROUTINE	public.admin_overview()	service_role	EXECUTE
+ROUTINE	public.admin_race_day_kits()	service_role	EXECUTE
+ROUTINE	public.admin_resolve_federation_report(uuid,text,text)	service_role	EXECUTE
+ROUTINE	public.admin_revoke_account_sessions(uuid)	service_role	EXECUTE
+ROUTINE	public.admin_set_ai_paused(boolean)	service_role	EXECUTE
+ROUTINE	public.admin_set_federation(text,boolean)	service_role	EXECUTE
+ROUTINE	public.admin_set_server_blocked(text,boolean)	service_role	EXECUTE
+ROUTINE	public.admin_system_health()	service_role	EXECUTE
+ROUTINE	public.answer_plan_invite(uuid,boolean)	authenticated	EXECUTE
+ROUTINE	public.answer_plan_suggestion(uuid,boolean,uuid)	authenticated	EXECUTE
+ROUTINE	public.append_post_image(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.append_post_image(uuid,text)	service_role	EXECUTE
+ROUTINE	public.arena_can_create_event(uuid)	service_role	EXECUTE
+ROUTINE	public.arena_can_read_event(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.arena_can_read_event(uuid,text)	service_role	EXECUTE
+ROUTINE	public.arena_can_see_event_entry(uuid)	authenticated	EXECUTE
+ROUTINE	public.arena_can_see_event_entry(uuid)	service_role	EXECUTE
+ROUTINE	public.arena_can_see_room_participant(uuid)	authenticated	EXECUTE
+ROUTINE	public.arena_can_see_room_participant(uuid)	service_role	EXECUTE
+ROUTINE	public.arena_is_event_owner(uuid)	authenticated	EXECUTE
+ROUTINE	public.arena_is_event_owner(uuid)	service_role	EXECUTE
+ROUTINE	public.arena_is_room_host(uuid)	authenticated	EXECUTE
+ROUTINE	public.arena_is_room_host(uuid)	service_role	EXECUTE
+ROUTINE	public.arena_is_room_participant(uuid)	authenticated	EXECUTE
+ROUTINE	public.arena_is_room_participant(uuid)	service_role	EXECUTE
+ROUTINE	public.auto_complete_cardio_from_activity(bigint,uuid,text,date,double precision)	service_role	EXECUTE
+ROUTINE	public.begin_account_deletion_request(uuid,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.block_user(uuid)	authenticated	EXECUTE
+ROUTINE	public.block_user(uuid)	service_role	EXECUTE
+ROUTINE	public.build_exercise_display_name(text,text)	authenticated	EXECUTE
+ROUTINE	public.build_exercise_display_name(text,text)	service_role	EXECUTE
+ROUTINE	public.build_passport_post_payload(uuid)	service_role	EXECUTE
+ROUTINE	public.build_private_media_reference(text,text,text)	service_role	EXECUTE
+ROUTINE	public.cancel_active_fast()	authenticated	EXECUTE
+ROUTINE	public.cancel_active_fast()	service_role	EXECUTE
+ROUTINE	public.cancel_arena_event(uuid,text)	service_role	EXECUTE
+ROUTINE	public.cancel_friend_request(uuid)	authenticated	EXECUTE
+ROUTINE	public.cancel_friend_request(uuid)	service_role	EXECUTE
+ROUTINE	public.change_race_day_kit(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.claim_medal_jobs(text,integer,integer)	service_role	EXECUTE
+ROUTINE	public.cleanup_expired_arena_resumes()	service_role	EXECUTE
+ROUTINE	public.clear_all_my_posts()	service_role	EXECUTE
+ROUTINE	public.clear_planned_workout_completion(bigint)	authenticated	EXECUTE
+ROUTINE	public.clear_planned_workout_completion(bigint)	service_role	EXECUTE
+ROUTINE	public.club_directory(text,integer)	authenticated	EXECUTE
+ROUTINE	public.club_directory(text,integer)	service_role	EXECUTE
+ROUTINE	public.club_preview(text)	authenticated	EXECUTE
+ROUTINE	public.club_preview(text)	service_role	EXECUTE
+ROUTINE	public.compact_exercise_search_text(text)	authenticated	EXECUTE
+ROUTINE	public.compact_exercise_search_text(text)	service_role	EXECUTE
+ROUTINE	public.compare_users(uuid)	authenticated	EXECUTE
+ROUTINE	public.compare_users(uuid)	service_role	EXECUTE
+ROUTINE	public.complete_account_deletion_request(uuid,jsonb)	service_role	EXECUTE
+ROUTINE	public.complete_medal_job(text,bigint,uuid,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.complete_planned_workout(bigint,bigint,bigint)	authenticated	EXECUTE
+ROUTINE	public.complete_planned_workout(bigint,bigint,bigint)	service_role	EXECUTE
+ROUTINE	public.content_reports_set_updated_at()	service_role	EXECUTE
+ROUTINE	public.contribute_food_to_cache(text,text,text,double precision,double precision,double precision,double precision,double precision,text)	authenticated	EXECUTE
+ROUTINE	public.contribute_food_to_cache(text,text,text,double precision,double precision,double precision,double precision,double precision,text)	service_role	EXECUTE
+ROUTINE	public.create_activity_post(bigint,text,text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.create_activity_post(bigint,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.create_arena_event(text,text,text,jsonb,timestamp with time zone,timestamp with time zone,timestamp with time zone,text,text[],integer,integer,jsonb,jsonb)	service_role	EXECUTE
+ROUTINE	public.create_arena_room(text,text,text,text,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.create_club(text,text,text)	authenticated	EXECUTE
+ROUTINE	public.create_club(text,text,text)	service_role	EXECUTE
+ROUTINE	public.create_club_challenge(uuid,text,text,text,numeric,date)	authenticated	EXECUTE
+ROUTINE	public.create_club_challenge(uuid,text,text,text,numeric,date)	service_role	EXECUTE
+ROUTINE	public.create_club_post(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.create_club_post(uuid,text)	service_role	EXECUTE
+ROUTINE	public.create_member_event(text,date,text,text,numeric,boolean,text,boolean)	authenticated	EXECUTE
+ROUTINE	public.create_personal_access_key(text)	authenticated	EXECUTE
+ROUTINE	public.create_recipe_share(bigint)	authenticated	EXECUTE
+ROUTINE	public.create_user_profile_on_signup()	service_role	EXECUTE
+ROUTINE	public.create_user_race(text,date,text,numeric,text)	authenticated	EXECUTE
+ROUTINE	public.create_workout_post(integer,text,text)	authenticated	EXECUTE
+ROUTINE	public.create_workout_post(integer,text,text)	service_role	EXECUTE
+ROUTINE	public.decide_club_request(uuid,uuid,boolean)	authenticated	EXECUTE
+ROUTINE	public.decide_club_request(uuid,uuid,boolean)	service_role	EXECUTE
+ROUTINE	public.decline_friend_request(uuid)	authenticated	EXECUTE
+ROUTINE	public.decline_friend_request(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_account_owned_data(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_club(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_club(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_club_challenge(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_club_challenge(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_club_post(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_club_post(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_comment(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_comment(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_completed_fast(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_completed_fast(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_gear(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_health_activity(bigint)	authenticated	EXECUTE
+ROUTINE	public.delete_health_activity(bigint)	service_role	EXECUTE
+ROUTINE	public.delete_planned_workout(bigint)	authenticated	EXECUTE
+ROUTINE	public.delete_post(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_post(uuid)	service_role	EXECUTE
+ROUTINE	public.delete_recovery_session(uuid)	authenticated	EXECUTE
+ROUTINE	public.delete_recovery_session(uuid)	service_role	EXECUTE
+ROUTINE	public.demo_activity()	service_role	EXECUTE
+ROUTINE	public.dismiss_report(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public.edit_builder_template(uuid,uuid,uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.end_club_expedition(uuid)	authenticated	EXECUTE
+ROUTINE	public.end_fast(timestamp with time zone,text)	authenticated	EXECUTE
+ROUTINE	public.end_fast(timestamp with time zone,text)	service_role	EXECUTE
+ROUTINE	public.end_personal_access_key(uuid)	authenticated	EXECUTE
+ROUTINE	public.enforce_checkin_ownership()	service_role	EXECUTE
+ROUTINE	public.enforce_nutrition_target_ownership()	service_role	EXECUTE
+ROUTINE	public.enforce_username_cooldown()	service_role	EXECUTE
+ROUTINE	public.ensure_arena_event_wave_room(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.ensure_post(date)	authenticated	EXECUTE
+ROUTINE	public.ensure_post(date)	service_role	EXECUTE
+ROUTINE	public.ensure_recap_post_if_enabled(date)	authenticated	EXECUTE
+ROUTINE	public.ensure_recap_post_if_enabled(date)	service_role	EXECUTE
+ROUTINE	public.ensure_yesterday_post_if_enabled()	authenticated	EXECUTE
+ROUTINE	public.ensure_yesterday_post_if_enabled()	service_role	EXECUTE
+ROUTINE	public.event_instance_rate_limit()	service_role	EXECUTE
+ROUTINE	public.exercises_search_refresh()	service_role	EXECUTE
+ROUTINE	public.export_my_account_data()	authenticated	EXECUTE
+ROUTINE	public.export_my_account_data()	service_role	EXECUTE
+ROUTINE	public.export_my_ai_usage()	authenticated	EXECUTE
+ROUTINE	public.export_my_social_data()	authenticated	EXECUTE
+ROUTINE	public.export_my_social_data()	service_role	EXECUTE
+ROUTINE	public.fail_account_deletion_request(uuid,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.fail_medal_job(text,bigint,uuid,text)	service_role	EXECUTE
+ROUTINE	public.federation_add_comment(uuid,uuid,text)	authenticated	EXECUTE
+ROUTINE	public.federation_add_comment(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public.federation_block(text)	authenticated	EXECUTE
+ROUTINE	public.federation_block(text)	service_role	EXECUTE
+ROUTINE	public.federation_blocked()	authenticated	EXECUTE
+ROUTINE	public.federation_blocked()	service_role	EXECUTE
+ROUTINE	public.federation_club_join(text,uuid,text,boolean,text)	authenticated	EXECUTE
+ROUTINE	public.federation_club_join(text,uuid,text,boolean,text)	service_role	EXECUTE
+ROUTINE	public.federation_club_leave(uuid)	authenticated	EXECUTE
+ROUTINE	public.federation_club_leave(uuid)	service_role	EXECUTE
+ROUTINE	public.federation_clubs()	authenticated	EXECUTE
+ROUTINE	public.federation_clubs()	service_role	EXECUTE
+ROUTINE	public.federation_feed(integer,date)	authenticated	EXECUTE
+ROUTINE	public.federation_feed(integer,date)	service_role	EXECUTE
+ROUTINE	public.federation_follow(text)	authenticated	EXECUTE
+ROUTINE	public.federation_follow(text)	service_role	EXECUTE
+ROUTINE	public.federation_following()	authenticated	EXECUTE
+ROUTINE	public.federation_following()	service_role	EXECUTE
+ROUTINE	public.federation_hidden_authors()	authenticated	EXECUTE
+ROUTINE	public.federation_hidden_authors()	service_role	EXECUTE
+ROUTINE	public.federation_post_comments(uuid,uuid)	authenticated	EXECUTE
+ROUTINE	public.federation_post_comments(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.federation_report(uuid,uuid,text,text,text,text,text)	authenticated	EXECUTE
+ROUTINE	public.federation_report(uuid,uuid,text,text,text,text,text)	service_role	EXECUTE
+ROUTINE	public.federation_set_like(uuid,uuid,boolean)	authenticated	EXECUTE
+ROUTINE	public.federation_set_like(uuid,uuid,boolean)	service_role	EXECUTE
+ROUTINE	public.federation_unblock(text)	authenticated	EXECUTE
+ROUTINE	public.federation_unblock(text)	service_role	EXECUTE
+ROUTINE	public.federation_unfollow(uuid)	authenticated	EXECUTE
+ROUTINE	public.federation_unfollow(uuid)	service_role	EXECUTE
+ROUTINE	public.find_or_create_event_instance(uuid,text,date,text,text,numeric,timestamp with time zone,text,double precision,double precision)	authenticated	EXECUTE
+ROUTINE	public.find_or_create_event_instance(uuid,text,date,text,text,numeric,timestamp with time zone,text,double precision,double precision)	service_role	EXECUTE
+ROUTINE	public.flag_food_item(text,text)	authenticated	EXECUTE
+ROUTINE	public.flag_food_item(text,text)	service_role	EXECUTE
+ROUTINE	public.flag_incorrect_macros(text)	authenticated	EXECUTE
+ROUTINE	public.flag_incorrect_macros(text)	service_role	EXECUTE
+ROUTINE	public.follow_user(uuid)	authenticated	EXECUTE
+ROUTINE	public.follow_user(uuid)	service_role	EXECUTE
+ROUTINE	public.generate_arena_invite_code()	service_role	EXECUTE
+ROUTINE	public.get_active_fast()	authenticated	EXECUTE
+ROUTINE	public.get_active_fast()	service_role	EXECUTE
+ROUTINE	public.get_arena_event(uuid,text)	service_role	EXECUTE
+ROUTINE	public.get_arena_room_summaries(uuid)	service_role	EXECUTE
+ROUTINE	public.get_blocked_users_with_identity()	authenticated	EXECUTE
+ROUTINE	public.get_blocked_users_with_identity()	service_role	EXECUTE
+ROUTINE	public.get_builder_plan_revision(bigint)	authenticated	EXECUTE
+ROUTINE	public.get_challenges(date,timestamp with time zone[])	authenticated	EXECUTE
+ROUTINE	public.get_challenges(date,timestamp with time zone[])	service_role	EXECUTE
+ROUTINE	public.get_club(uuid,date,timestamp with time zone[])	authenticated	EXECUTE
+ROUTINE	public.get_club(uuid,date,timestamp with time zone[])	service_role	EXECUTE
+ROUTINE	public.get_club_expedition(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_club_members(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_club_members(uuid)	service_role	EXECUTE
+ROUTINE	public.get_club_posts(uuid,timestamp with time zone,integer,uuid)	authenticated	EXECUTE
+ROUTINE	public.get_club_posts(uuid,timestamp with time zone,integer,uuid)	service_role	EXECUTE
+ROUTINE	public.get_community_feed(integer,integer)	authenticated	EXECUTE
+ROUTINE	public.get_community_feed(integer,integer)	service_role	EXECUTE
+ROUTINE	public.get_content_report_detail(uuid)	service_role	EXECUTE
+ROUTINE	public.get_discover_feed(integer,integer)	authenticated	EXECUTE
+ROUTINE	public.get_discover_feed(integer,integer)	service_role	EXECUTE
+ROUTINE	public.get_event_friends_count(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_event_friends_count(uuid)	service_role	EXECUTE
+ROUTINE	public.get_exercise_detail(uuid,uuid)	authenticated	EXECUTE
+ROUTINE	public.get_exercise_detail(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.get_exercise_history_for_session(uuid[],uuid[])	authenticated	EXECUTE
+ROUTINE	public.get_exercise_history_for_session(uuid[],uuid[])	service_role	EXECUTE
+ROUTINE	public.get_exercise_leaderboard(uuid,uuid)	authenticated	EXECUTE
+ROUTINE	public.get_exercise_leaderboard(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.get_follow_counts(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_follow_counts(uuid)	service_role	EXECUTE
+ROUTINE	public.get_followers(uuid,integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.get_followers(uuid,integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.get_following(uuid,integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.get_following(uuid,integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.get_helped_plan(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_min_supported_build(text)	anon	EXECUTE
+ROUTINE	public.get_min_supported_build(text)	authenticated	EXECUTE
+ROUTINE	public.get_muted_users()	authenticated	EXECUTE
+ROUTINE	public.get_muted_users()	service_role	EXECUTE
+ROUTINE	public.get_my_activity_best_efforts(bigint)	authenticated	EXECUTE
+ROUTINE	public.get_my_activity_streams(bigint)	authenticated	EXECUTE
+ROUTINE	public.get_my_ai_allowance()	authenticated	EXECUTE
+ROUTINE	public.get_my_badges()	authenticated	EXECUTE
+ROUTINE	public.get_my_badges()	service_role	EXECUTE
+ROUTINE	public.get_my_billing_customer_id()	authenticated	EXECUTE
+ROUTINE	public.get_my_garmin_status()	authenticated	EXECUTE
+ROUTINE	public.get_my_media_storage_usage()	authenticated	EXECUTE
+ROUTINE	public.get_my_media_storage_usage()	service_role	EXECUTE
+ROUTINE	public.get_my_nutrition_days(date,date)	authenticated	EXECUTE
+ROUTINE	public.get_my_performance_snapshot(text)	authenticated	EXECUTE
+ROUTINE	public.get_my_performance_snapshot(text)	service_role	EXECUTE
+ROUTINE	public.get_my_post_for(bigint,bigint)	authenticated	EXECUTE
+ROUTINE	public.get_my_post_for(bigint,bigint)	service_role	EXECUTE
+ROUTINE	public.get_my_pr_count(integer)	authenticated	EXECUTE
+ROUTINE	public.get_my_pr_count(integer)	service_role	EXECUTE
+ROUTINE	public.get_my_pro_status()	authenticated	EXECUTE
+ROUTINE	public.get_my_progression(integer)	authenticated	EXECUTE
+ROUTINE	public.get_my_progression(integer)	service_role	EXECUTE
+ROUTINE	public.get_my_xp_events(timestamp with time zone,bigint,integer,boolean)	authenticated	EXECUTE
+ROUTINE	public.get_my_xp_events(timestamp with time zone,bigint,integer,boolean)	service_role	EXECUTE
+ROUTINE	public.get_notifications(integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.get_notifications(integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.get_pending_request_count()	authenticated	EXECUTE
+ROUTINE	public.get_pending_request_count()	service_role	EXECUTE
+ROUTINE	public.get_pending_requests()	authenticated	EXECUTE
+ROUTINE	public.get_pending_requests()	service_role	EXECUTE
+ROUTINE	public.get_personal_records()	authenticated	EXECUTE
+ROUTINE	public.get_personal_records()	service_role	EXECUTE
+ROUTINE	public.get_plan_help()	authenticated	EXECUTE
+ROUTINE	public.get_planner_progress(integer,integer)	authenticated	EXECUTE
+ROUTINE	public.get_planner_progress(integer,integer)	service_role	EXECUTE
+ROUTINE	public.get_post_activity_details(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_post_comments(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_post_comments(uuid)	service_role	EXECUTE
+ROUTINE	public.get_post_detail(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_post_detail(uuid)	service_role	EXECUTE
+ROUTINE	public.get_post_like_previews(uuid[])	authenticated	EXECUTE
+ROUTINE	public.get_post_likers(uuid,integer,integer,timestamp with time zone,uuid)	authenticated	EXECUTE
+ROUTINE	public.get_post_route(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_pro_badges(uuid[])	authenticated	EXECUTE
+ROUTINE	public.get_progression_leaderboard(integer)	authenticated	EXECUTE
+ROUTINE	public.get_progression_leaderboard(integer)	service_role	EXECUTE
+ROUTINE	public.get_progression_rules()	authenticated	EXECUTE
+ROUTINE	public.get_progression_rules()	service_role	EXECUTE
+ROUTINE	public.get_progression_sharing()	authenticated	EXECUTE
+ROUTINE	public.get_progression_sharing()	service_role	EXECUTE
+ROUTINE	public.get_push_preferences()	authenticated	EXECUTE
+ROUTINE	public.get_recipe_share(bigint)	authenticated	EXECUTE
+ROUTINE	public.get_safe_passport_entries(uuid,integer)	authenticated	EXECUTE
+ROUTINE	public.get_safe_passport_entries(uuid,integer)	service_role	EXECUTE
+ROUTINE	public.get_saker_planned_workout(bigint,date)	authenticated	EXECUTE
+ROUTINE	public.get_saker_planned_workout(bigint,date)	service_role	EXECUTE
+ROUTINE	public.get_shared_recipe(text)	authenticated	EXECUTE
+ROUTINE	public.get_social_feed(integer,uuid)	authenticated	EXECUTE
+ROUTINE	public.get_social_feed(integer,uuid)	service_role	EXECUTE
+ROUTINE	public.get_unread_notification_count()	authenticated	EXECUTE
+ROUTINE	public.get_unread_notification_count()	service_role	EXECUTE
+ROUTINE	public.get_user_badges(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_user_badges(uuid)	service_role	EXECUTE
+ROUTINE	public.get_user_feed(uuid,integer,uuid)	authenticated	EXECUTE
+ROUTINE	public.get_user_feed(uuid,integer,uuid)	service_role	EXECUTE
+ROUTINE	public.get_user_personal_records(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_user_personal_records(uuid)	service_role	EXECUTE
+ROUTINE	public.get_user_profile(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_user_profile(uuid)	service_role	EXECUTE
+ROUTINE	public.get_user_profile_stats(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_user_profile_stats(uuid)	service_role	EXECUTE
+ROUTINE	public.get_user_progression(uuid)	authenticated	EXECUTE
+ROUTINE	public.get_user_progression(uuid)	service_role	EXECUTE
+ROUTINE	public.get_user_shared_routines(uuid,integer)	authenticated	EXECUTE
+ROUTINE	public.get_user_shared_routines(uuid,integer)	service_role	EXECUTE
+ROUTINE	public.get_workouts_with_details(integer,integer)	authenticated	EXECUTE
+ROUTINE	public.get_workouts_with_details(integer,integer)	service_role	EXECUTE
+ROUTINE	public.guard_passport_private_media_ownership()	service_role	EXECUTE
+ROUTINE	public.guard_post_private_media_ownership()	service_role	EXECUTE
+ROUTINE	public.handle_new_auth_user()	service_role	EXECUTE
+ROUTINE	public.has_unread_activity(timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.has_unread_activity(timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.health_activity_delete_impact(bigint)	authenticated	EXECUTE
+ROUTINE	public.health_activity_delete_impact(bigint)	service_role	EXECUTE
+ROUTINE	public.health_activity_local_date(uuid,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.heartbeat_arena_room_participant(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.hevy_normalize_title(text)	authenticated	EXECUTE
+ROUTINE	public.hevy_normalize_title(text)	service_role	EXECUTE
+ROUTINE	public.hide_club(uuid,uuid,text,text,text,uuid)	service_role	EXECUTE
+ROUTINE	public.hide_club_post(uuid,uuid,text,text,text,uuid)	service_role	EXECUTE
+ROUTINE	public.hide_comment(uuid,uuid,text,text,text,uuid)	service_role	EXECUTE
+ROUTINE	public.hide_post(uuid,uuid,text,text,text,uuid)	service_role	EXECUTE
+ROUTINE	public.import_hevy_workout(jsonb)	service_role	EXECUTE
+ROUTINE	public.import_history_workout(uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.import_macrofactor_logs(uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.import_nutrition_logs(uuid,text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.insert_food_log_entry(jsonb)	authenticated	EXECUTE
+ROUTINE	public.insert_food_log_entry(jsonb)	service_role	EXECUTE
+ROUTINE	public.invite_plan_helper(uuid)	authenticated	EXECUTE
+ROUTINE	public.invite_to_club(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.invite_to_club(uuid,text)	service_role	EXECUTE
+ROUTINE	public.is_admin(uuid)	authenticated	EXECUTE
+ROUTINE	public.is_admin(uuid)	service_role	EXECUTE
+ROUTINE	public.is_food_scan_training_allowed(uuid)	authenticated	EXECUTE
+ROUTINE	public.is_food_scan_training_allowed(uuid)	service_role	EXECUTE
+ROUTINE	public.is_username_available(text)	authenticated	EXECUTE
+ROUTINE	public.is_verified_admin()	authenticated	EXECUTE
+ROUTINE	public.is_verified_admin()	service_role	EXECUTE
+ROUTINE	public.join_arena_event_wave(uuid,uuid,text,text,text,text,text)	service_role	EXECUTE
+ROUTINE	public.join_arena_room(uuid,text,text,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.join_arena_room_by_code(text,text,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.join_challenge(text,date,boolean)	authenticated	EXECUTE
+ROUTINE	public.join_challenge(text,date,boolean)	service_role	EXECUTE
+ROUTINE	public.join_club(uuid,text,boolean)	authenticated	EXECUTE
+ROUTINE	public.join_club(uuid,text,boolean)	service_role	EXECUTE
+ROUTINE	public.leave_arena_room(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public.leave_challenge(text,date)	authenticated	EXECUTE
+ROUTINE	public.leave_challenge(text,date)	service_role	EXECUTE
+ROUTINE	public.leave_club(uuid)	authenticated	EXECUTE
+ROUTINE	public.leave_club(uuid)	service_role	EXECUTE
+ROUTINE	public.lift_social_suspension(uuid,uuid,text,uuid)	service_role	EXECUTE
+ROUTINE	public.like_comment(uuid)	authenticated	EXECUTE
+ROUTINE	public.like_comment(uuid)	service_role	EXECUTE
+ROUTINE	public.like_post(uuid)	authenticated	EXECUTE
+ROUTINE	public.like_post(uuid)	service_role	EXECUTE
+ROUTINE	public.link_completed_activity_to_plan(text,bigint,bigint,boolean)	authenticated	EXECUTE
+ROUTINE	public.link_completed_activity_to_plan(text,bigint,bigint,boolean)	service_role	EXECUTE
+ROUTINE	public.link_official_result(uuid,uuid,text,text,numeric,numeric,numeric,numeric)	service_role	EXECUTE
+ROUTINE	public.list_blocked_users(integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.list_blocked_users(integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.list_content_reports(text,text,text,integer,integer)	service_role	EXECUTE
+ROUTINE	public.list_dismissed_health_activities()	authenticated	EXECUTE
+ROUTINE	public.list_dismissed_health_activities()	service_role	EXECUTE
+ROUTINE	public.list_friends(integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.list_friends(integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.list_incoming_friend_requests(integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.list_incoming_friend_requests(integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.list_joinable_arena_events()	service_role	EXECUTE
+ROUTINE	public.list_joinable_arena_rooms()	service_role	EXECUTE
+ROUTINE	public.list_member_events(date,date,text,text,integer)	authenticated	EXECUTE
+ROUTINE	public.list_my_resumable_arena_rooms()	service_role	EXECUTE
+ROUTINE	public.list_outgoing_friend_requests(integer,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.list_outgoing_friend_requests(integer,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.list_personal_access_keys()	authenticated	EXECUTE
+ROUTINE	public.list_race_catalog(text,date,date,text,integer)	authenticated	EXECUTE
+ROUTINE	public.list_saker_arena_friends()	service_role	EXECUTE
+ROUTINE	public.list_saker_connections()	authenticated	EXECUTE
+ROUTINE	public.list_saker_connections()	service_role	EXECUTE
+ROUTINE	public.list_saker_planner_window(date,integer)	authenticated	EXECUTE
+ROUTINE	public.list_saker_planner_window(date,integer)	service_role	EXECUTE
+ROUTINE	public.log_food_with_fast_handling(jsonb,boolean,text)	authenticated	EXECUTE
+ROUTINE	public.log_food_with_fast_handling(jsonb,boolean,text)	service_role	EXECUTE
+ROUTINE	public.log_manual_activity(uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.log_manual_activity(uuid,jsonb)	service_role	EXECUTE
+ROUTINE	public.log_recovery_session(text,timestamp with time zone,timestamp with time zone,text,bigint,text,double precision)	authenticated	EXECUTE
+ROUTINE	public.log_recovery_session(text,timestamp with time zone,timestamp with time zone,text,bigint,text,double precision)	service_role	EXECUTE
+ROUTINE	public.mark_notifications_read(uuid[])	authenticated	EXECUTE
+ROUTINE	public.mark_notifications_read(uuid[])	service_role	EXECUTE
+ROUTINE	public.mark_report_under_review(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public.match_or_insert_fit_activity(text,text,text,timestamp with time zone,integer,double precision,integer,integer,integer)	authenticated	EXECUTE
+ROUTINE	public.match_or_insert_fit_activity(text,text,text,timestamp with time zone,integer,double precision,integer,integer,integer)	service_role	EXECUTE
+ROUTINE	public.medal_manifest(text[])	authenticated	EXECUTE
+ROUTINE	public.medal_queue_summary(text)	service_role	EXECUTE
+ROUTINE	public.moderate_club_member(uuid,uuid,text,integer)	authenticated	EXECUTE
+ROUTINE	public.moderate_club_member(uuid,uuid,text,integer)	service_role	EXECUTE
+ROUTINE	public.moderation_action_log_append_only_guard()	service_role	EXECUTE
+ROUTINE	public.move_planned_workouts_to_date(bigint[],date)	authenticated	EXECUTE
+ROUTINE	public.move_planned_workouts_to_date(bigint[],date)	service_role	EXECUTE
+ROUTINE	public.my_clubs()	authenticated	EXECUTE
+ROUTINE	public.my_clubs()	service_role	EXECUTE
+ROUTINE	public.my_garmin_activity_ids(bigint[])	authenticated	EXECUTE
+ROUTINE	public.my_gear(bigint)	authenticated	EXECUTE
+ROUTINE	public.my_race_day_kits()	authenticated	EXECUTE
+ROUTINE	public.normalize_equipment_instance_scope_values()	service_role	EXECUTE
+ROUTINE	public.normalize_exercise_search_text(text)	authenticated	EXECUTE
+ROUTINE	public.normalize_exercise_search_text(text)	service_role	EXECUTE
+ROUTINE	public.passport_badge_result_label(text,jsonb,integer)	authenticated	EXECUTE
+ROUTINE	public.passport_badge_result_label(text,jsonb,integer)	service_role	EXECUTE
+ROUTINE	public.passport_badge_result_time(text,jsonb,integer)	authenticated	EXECUTE
+ROUTINE	public.passport_badge_result_time(text,jsonb,integer)	service_role	EXECUTE
+ROUTINE	public.passport_badge_result_type_label(text,text,text)	authenticated	EXECUTE
+ROUTINE	public.passport_badge_result_type_label(text,text,text)	service_role	EXECUTE
+ROUTINE	public.passport_distance_label(numeric)	authenticated	EXECUTE
+ROUTINE	public.passport_distance_label(numeric)	service_role	EXECUTE
+ROUTINE	public.passport_duration_label(integer)	authenticated	EXECUTE
+ROUTINE	public.passport_duration_label(integer)	service_role	EXECUTE
+ROUTINE	public.passport_metric_summary(text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.passport_metric_summary(text,jsonb)	service_role	EXECUTE
+ROUTINE	public.passport_normalize_badge_result_type_label(text)	authenticated	EXECUTE
+ROUTINE	public.passport_normalize_badge_result_type_label(text)	service_role	EXECUTE
+ROUTINE	public.passport_prepend_image(text[],text)	authenticated	EXECUTE
+ROUTINE	public.passport_prepend_image(text[],text)	service_role	EXECUTE
+ROUTINE	public.passport_reconcile_post_images(text[],text,text,boolean)	authenticated	EXECUTE
+ROUTINE	public.passport_reconcile_post_images(text[],text,text,boolean)	service_role	EXECUTE
+ROUTINE	public.passport_remove_image(text[],text)	authenticated	EXECUTE
+ROUTINE	public.passport_remove_image(text[],text)	service_role	EXECUTE
+ROUTINE	public.post_comments_integrity_guard()	service_role	EXECUTE
+ROUTINE	public.post_media_storage_paths(text[])	service_role	EXECUTE
+ROUTINE	public.prepare_food_scan_training_example_insert()	service_role	EXECUTE
+ROUTINE	public.prevent_fast_linked_food_log_mutation()	service_role	EXECUTE
+ROUTINE	public.prevent_referenced_equipment_model_deactivation()	service_role	EXECUTE
+ROUTINE	public.prevent_template_version_mutation()	service_role	EXECUTE
+ROUTINE	public.preview_arena_room_by_code(text)	service_role	EXECUTE
+ROUTINE	public.publish_builder_plan(uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.push_claim(text,integer)	service_role	EXECUTE
+ROUTINE	public.push_report(text,jsonb)	service_role	EXECUTE
+ROUTINE	public.push_sender_authorized(text)	service_role	EXECUTE
+ROUTINE	public.race_catalog_state_counts(date)	authenticated	EXECUTE
+ROUTINE	public.race_day_finish(uuid,text,text)	authenticated	EXECUTE
+ROUTINE	public.reconcile_active_fast_after_health_sync(timestamp with time zone,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.reconcile_active_fast_after_health_sync(timestamp with time zone,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.reconcile_arena_room(uuid)	service_role	EXECUTE
+ROUTINE	public.record_arena_event_result(uuid,uuid,uuid,uuid,uuid,text,integer,integer,double precision,text,uuid,uuid,jsonb)	service_role	EXECUTE
+ROUTINE	public.record_terms_acceptance(text)	authenticated	EXECUTE
+ROUTINE	public.record_terms_acceptance(text)	service_role	EXECUTE
+ROUTINE	public.register_push_device(text,text,text,text,integer,uuid)	authenticated	EXECUTE
+ROUTINE	public.remove_follower(uuid)	authenticated	EXECUTE
+ROUTINE	public.remove_follower(uuid)	service_role	EXECUTE
+ROUTINE	public.remove_friend(uuid)	authenticated	EXECUTE
+ROUTINE	public.remove_friend(uuid)	service_role	EXECUTE
+ROUTINE	public.remove_member_event(uuid)	authenticated	EXECUTE
+ROUTINE	public.remove_post_image(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.remove_post_image(uuid,text)	service_role	EXECUTE
+ROUTINE	public.reorder_post_images(uuid,text[])	authenticated	EXECUTE
+ROUTINE	public.reorder_post_images(uuid,text[])	service_role	EXECUTE
+ROUTINE	public.request_medal(text,text)	authenticated	EXECUTE
+ROUTINE	public.request_race_day_kit(text,text,text,integer)	authenticated	EXECUTE
+ROUTINE	public.resolve_event_share_token(text)	authenticated	EXECUTE
+ROUTINE	public.resolve_event_share_token(text)	service_role	EXECUTE
+ROUTINE	public.resolve_exercise_display_name(text,text)	authenticated	EXECUTE
+ROUTINE	public.resolve_exercise_display_name(text,text)	service_role	EXECUTE
+ROUTINE	public.resolve_report_no_action(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public.respond_follow_request(uuid,boolean)	authenticated	EXECUTE
+ROUTINE	public.respond_follow_request(uuid,boolean)	service_role	EXECUTE
+ROUTINE	public.restore_club(uuid,uuid,text,uuid)	service_role	EXECUTE
+ROUTINE	public.restore_club_post(uuid,uuid,text,uuid)	service_role	EXECUTE
+ROUTINE	public.restore_comment(uuid,uuid,text,uuid)	service_role	EXECUTE
+ROUTINE	public.restore_dismissed_health_activity(text)	authenticated	EXECUTE
+ROUTINE	public.restore_dismissed_health_activity(text)	service_role	EXECUTE
+ROUTINE	public.restore_post(uuid,uuid,text,uuid)	service_role	EXECUTE
+ROUTINE	public.resume_arena_room(uuid,text,uuid,text,text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.review_plan_suggestion(uuid)	authenticated	EXECUTE
+ROUTINE	public.revoke_my_ai_connections()	authenticated	EXECUTE
+ROUTINE	public.revoke_recipe_share(bigint)	authenticated	EXECUTE
+ROUTINE	public.saker_account_access_allowed()	authenticated	EXECUTE
+ROUTINE	public.saker_activity_publications(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_actor_card_asset_read(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_actor_card_commit(uuid,uuid,uuid,integer,text)		
+ROUTINE	public.saker_actor_card_current(uuid,uuid)		
+ROUTINE	public.saker_actor_card_prepare(uuid,uuid,uuid,integer,text)		
+ROUTINE	public.saker_actor_card_put_image(uuid,uuid,uuid,text)		
+ROUTINE	public.saker_actor_card_read(uuid,uuid,uuid)		
+ROUTINE	public.saker_actor_card_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_actor_card_withdraw(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_ai_connections(text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_api_change(text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_api_plan(text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_api_read(text,text,text,uuid,integer,uuid)	authenticated	EXECUTE
+ROUTINE	public.saker_api_read(text,text,text,uuid,integer,uuid)	service_role	EXECUTE
+ROUTINE	public.saker_are_friends(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.saker_compact_food_text(text)	authenticated	EXECUTE
+ROUTINE	public.saker_compact_food_text(text)	service_role	EXECUTE
+ROUTINE	public.saker_email_ownership_check(uuid)	service_role	EXECUTE
+ROUTINE	public.saker_email_ownership_status()	authenticated	EXECUTE
+ROUTINE	public.saker_federation_block(uuid,uuid,uuid,text,boolean)		
+ROUTINE	public.saker_federation_blocks(uuid,uuid)		
+ROUTINE	public.saker_federation_cancel_command(uuid,uuid,text,uuid,text)		
+ROUTINE	public.saker_federation_collection(uuid,text,integer,text)		
+ROUTINE	public.saker_federation_consent(uuid,uuid,uuid,bigint,boolean,integer)		
+ROUTINE	public.saker_federation_consent_current(uuid,uuid)		
+ROUTINE	public.saker_federation_defederate(uuid,uuid,uuid,text,boolean)		
+ROUTINE	public.saker_federation_disable(uuid,uuid,uuid,bigint)		
+ROUTINE	public.saker_federation_discovery(uuid,text)		
+ROUTINE	public.saker_federation_discovery_claim(integer)		
+ROUTINE	public.saker_federation_discovery_finish(uuid,text,jsonb)		
+ROUTINE	public.saker_federation_discovery_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_dispatch_cancellations(uuid)		
+ROUTINE	public.saker_federation_dispatch_claim(uuid,integer)		
+ROUTINE	public.saker_federation_dispatch_finish(uuid,uuid,uuid,uuid,text,jsonb)		
+ROUTINE	public.saker_federation_dispatch_permit(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_dispatch_recover(uuid)		
+ROUTINE	public.saker_federation_dispatch_repair_erasures(integer)		
+ROUTINE	public.saker_federation_dispatch_resolve_permit(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_dispatch_retry(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_dispatch_retryable(integer)		
+ROUTINE	public.saker_federation_erase(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_erase_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_feed(uuid,uuid,integer,text)		
+ROUTINE	public.saker_federation_interact(uuid,uuid,uuid,text)		
+ROUTINE	public.saker_federation_issuer(text)		
+ROUTINE	public.saker_federation_keys_needed(integer)		
+ROUTINE	public.saker_federation_mark_issuer_verified(text,text,boolean)		
+ROUTINE	public.saker_federation_mark_notifications(uuid,uuid,uuid,text)		
+ROUTINE	public.saker_federation_media_claim(integer)		
+ROUTINE	public.saker_federation_media_failed(text,integer,boolean)		
+ROUTINE	public.saker_federation_media_source(uuid,integer,text)		
+ROUTINE	public.saker_federation_media_store(text,integer,text,text)		
+ROUTINE	public.saker_federation_notifications(uuid,uuid,integer,text)		
+ROUTINE	public.saker_federation_object(uuid,uuid,text)		
+ROUTINE	public.saker_federation_operator_keys(uuid,integer)		
+ROUTINE	public.saker_federation_operator_rotate_key(uuid,bigint,text,text)		
+ROUTINE	public.saker_federation_peer(text)		
+ROUTINE	public.saker_federation_peer_cards(uuid,uuid,integer,text)		
+ROUTINE	public.saker_federation_provision_key(uuid,text,text,text)		
+ROUTINE	public.saker_federation_public_object(uuid)		
+ROUTINE	public.saker_federation_publication_source(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_publication_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_publish(uuid,uuid,uuid,uuid,text)		
+ROUTINE	public.saker_federation_receive(uuid,text,text,text,bigint,text,bigint,bigint,text)		
+ROUTINE	public.saker_federation_rediscovery_claim(integer,integer)		
+ROUTINE	public.saker_federation_rediscovery_finish(jsonb)		
+ROUTINE	public.saker_federation_refresh_peer(text,text,text,text,bigint,text,text)		
+ROUTINE	public.saker_federation_relationships(uuid,uuid,text,integer,text)		
+ROUTINE	public.saker_federation_remote_media_read(uuid,uuid,text,integer)		
+ROUTINE	public.saker_federation_remote_reports(uuid,uuid,integer,text)		
+ROUTINE	public.saker_federation_request_discovery(uuid,uuid,uuid,text,text)		
+ROUTINE	public.saker_federation_request_rediscovery(text)		
+ROUTINE	public.saker_federation_resolve_command(uuid,uuid,text,uuid,text)		
+ROUTINE	public.saker_federation_revocation_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_federation_rotate_key(uuid,uuid,uuid,text,text,text)		
+ROUTINE	public.saker_federation_runtime_bind(text,uuid)		
+ROUTINE	public.saker_federation_send(uuid,uuid,text)		
+ROUTINE	public.saker_federation_trust_issuer(uuid,uuid,uuid,text,text,text,boolean)		
+ROUTINE	public.saker_federation_withdraw(uuid,uuid,uuid,uuid,text)		
+ROUTINE	public.saker_manual_activity_fields(jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_manual_activity_fields(jsonb)	service_role	EXECUTE
+ROUTINE	public.saker_primary_request_guard()	anon	EXECUTE
+ROUTINE	public.saker_primary_request_guard()	authenticated	EXECUTE
+ROUTINE	public.saker_primary_request_guard()	service_role	EXECUTE
+ROUTINE	public.saker_profile_publications(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_profile_publications_v2(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_asset_read(uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_asset_read_v2(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_comment_create(uuid,uuid,uuid,uuid,text,uuid)		
+ROUTINE	public.saker_publication_comment_create_v2(uuid,uuid,uuid,integer,uuid,text,uuid)		
+ROUTINE	public.saker_publication_comment_delete(uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_comment_read(uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_comment_read_v2(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_comment_root(uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_comment_root_v2(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_comments(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_comments_v2(uuid,uuid,uuid,integer,integer,uuid)		
+ROUTINE	public.saker_publication_commit(uuid,uuid,uuid,text)		
+ROUTINE	public.saker_publication_edit_commit(uuid,uuid,uuid,uuid,integer,text)		
+ROUTINE	public.saker_publication_edit_head(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_edit_prepare(uuid,uuid,uuid,uuid,integer,text)		
+ROUTINE	public.saker_publication_edit_put_image(uuid,uuid,uuid,integer,text)		
+ROUTINE	public.saker_publication_edit_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_engagement(uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_engagement_v2(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_like(uuid,uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_like_v2(uuid,uuid,uuid,integer,uuid,uuid)		
+ROUTINE	public.saker_publication_notification_count(uuid,uuid)		
+ROUTINE	public.saker_publication_notification_count_v2(uuid,uuid)		
+ROUTINE	public.saker_publication_notification_read(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_notification_read_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_notifications(uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_notifications_v2(uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_publication_prepare(uuid,uuid,uuid,text)		
+ROUTINE	public.saker_publication_put_image(uuid,uuid,uuid,integer,text)		
+ROUTINE	public.saker_publication_read(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_read_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_report(uuid,uuid,uuid,uuid,text,text,uuid)		
+ROUTINE	public.saker_publication_report_detail(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_report_moderate(uuid,uuid,uuid,uuid,integer,integer,text,text)		
+ROUTINE	public.saker_publication_report_moderate_v2(uuid,uuid,uuid,uuid,integer,integer,integer,text,text)		
+ROUTINE	public.saker_publication_report_moderation(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_report_moderation_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_report_queue(uuid,uuid,text,integer,timestamp with time zone,uuid)		
+ROUTINE	public.saker_publication_report_triage(uuid,uuid,uuid,uuid,integer,text,text)		
+ROUTINE	public.saker_publication_report_v2(uuid,uuid,uuid,integer,uuid,text,text,uuid)		
+ROUTINE	public.saker_publication_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_unlike(uuid,uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_withdraw(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_withdraw_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_withdrawal_status(uuid,uuid,uuid)		
+ROUTINE	public.saker_publication_withdrawal_status_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_record_email_ownership(uuid,text)	service_role	EXECUTE
+ROUTINE	public.saker_replace_workout(bigint,jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_routine_template(uuid,uuid,uuid)		
+ROUTINE	public.saker_routine_template_actor(uuid,uuid,uuid)		
+ROUTINE	public.saker_routine_template_actor_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_routine_template_v2(uuid,uuid,uuid)		
+ROUTINE	public.saker_routine_templates(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_routine_templates_v2(uuid,uuid,uuid,integer,uuid)		
+ROUTINE	public.saker_sanitize_arena_metadata()	service_role	EXECUTE
+ROUTINE	public.saker_save_routine(jsonb,bigint,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.saker_save_workout(uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_set_email_ownership_enforcement(boolean)	service_role	EXECUTE
+ROUTINE	public.saker_strip_private_activity_json(jsonb)	service_role	EXECUTE
+ROUTINE	public.saker_sync_contract_version()	anon	EXECUTE
+ROUTINE	public.saker_sync_contract_version()	authenticated	EXECUTE
+ROUTINE	public.saker_sync_contract_version()	service_role	EXECUTE
+ROUTINE	public.saker_sync_pull(uuid,text,integer,bigint,bigint,integer)	authenticated	EXECUTE
+ROUTINE	public.saker_sync_pull(uuid,text,integer,bigint,bigint,integer)	service_role	EXECUTE
+ROUTINE	public.saker_sync_push(jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_sync_push(jsonb)	service_role	EXECUTE
+ROUTINE	public.saker_sync_reconcile_workout_plan(uuid,bigint)	authenticated	EXECUTE
+ROUTINE	public.saker_sync_register_device(uuid,integer,bigint,text,text,bigint)	authenticated	EXECUTE
+ROUTINE	public.saker_sync_register_device(uuid,integer,bigint,text,text,bigint)	service_role	EXECUTE
+ROUTINE	public.saker_sync_snapshot(jsonb)	authenticated	EXECUTE
+ROUTINE	public.saker_sync_snapshot(jsonb)	service_role	EXECUTE
+ROUTINE	public.saker_timezone_or_utc(text)	authenticated	EXECUTE
+ROUTINE	public.saker_timezone_or_utc(text)	service_role	EXECUTE
+ROUTINE	public.save_gear(uuid,jsonb)	authenticated	EXECUTE
+ROUTINE	public.save_medal_brief(text,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.save_my_activity_streams(bigint,jsonb,jsonb)	authenticated	EXECUTE
+ROUTINE	public.save_passport_entry(jsonb)	authenticated	EXECUTE
+ROUTINE	public.save_passport_entry(jsonb)	service_role	EXECUTE
+ROUTINE	public.save_recorded_activity(uuid,jsonb,jsonb)	authenticated	EXECUTE
+ROUTINE	public.save_saker_connect_activity(jsonb,bigint,boolean)	authenticated	EXECUTE
+ROUTINE	public.save_saker_connect_activity(jsonb,bigint,boolean)	service_role	EXECUTE
+ROUTINE	public.search_exercises_catalog(text,text[],text[],integer)	authenticated	EXECUTE
+ROUTINE	public.search_exercises_catalog(text,text[],text[],integer)	service_role	EXECUTE
+ROUTINE	public.search_food_logs_history(text,integer)	authenticated	EXECUTE
+ROUTINE	public.search_food_logs_history(text,integer)	service_role	EXECUTE
+ROUTINE	public.search_friend_candidates(text)	authenticated	EXECUTE
+ROUTINE	public.search_friend_candidates(text)	service_role	EXECUTE
+ROUTINE	public.search_race_catalog(text,text,date,date,integer)	authenticated	EXECUTE
+ROUTINE	public.search_restaurant_foods(text)	authenticated	EXECUTE
+ROUTINE	public.search_restaurant_foods(text)	service_role	EXECUTE
+ROUTINE	public.search_saker_players(text,integer)	authenticated	EXECUTE
+ROUTINE	public.search_saker_players(text,integer)	service_role	EXECUTE
+ROUTINE	public.search_users(text,integer)	authenticated	EXECUTE
+ROUTINE	public.search_users(text,integer)	service_role	EXECUTE
+ROUTINE	public.send_friend_request(uuid)	authenticated	EXECUTE
+ROUTINE	public.send_friend_request(uuid)	service_role	EXECUTE
+ROUTINE	public.send_plan_suggestion(uuid,text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.session_snapshot_is_valid(jsonb)	authenticated	EXECUTE
+ROUTINE	public.session_snapshot_is_valid(jsonb)	service_role	EXECUTE
+ROUTINE	public.set_activity_gear(bigint,uuid)	authenticated	EXECUTE
+ROUTINE	public.set_arena_room_lifecycle_status(uuid,text,jsonb)	service_role	EXECUTE
+ROUTINE	public.set_arena_updated_at()	service_role	EXECUTE
+ROUTINE	public.set_challenge_sharing(text,date,boolean)	authenticated	EXECUTE
+ROUTINE	public.set_challenge_sharing(text,date,boolean)	service_role	EXECUTE
+ROUTINE	public.set_club_federation(uuid,text,boolean)	authenticated	EXECUTE
+ROUTINE	public.set_club_federation(uuid,text,boolean)	service_role	EXECUTE
+ROUTINE	public.set_club_member_role(uuid,uuid,text)	authenticated	EXECUTE
+ROUTINE	public.set_club_member_role(uuid,uuid,text)	service_role	EXECUTE
+ROUTINE	public.set_club_membership(uuid,boolean,boolean)	authenticated	EXECUTE
+ROUTINE	public.set_club_membership(uuid,boolean,boolean)	service_role	EXECUTE
+ROUTINE	public.set_planned_workout_skipped(bigint,boolean)	authenticated	EXECUTE
+ROUTINE	public.set_post_route(uuid,text,text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.set_progression_sharing(boolean)	authenticated	EXECUTE
+ROUTINE	public.set_progression_sharing(boolean)	service_role	EXECUTE
+ROUTINE	public.set_push_preferences(jsonb)	authenticated	EXECUTE
+ROUTINE	public.set_updated_at()	service_role	EXECUTE
+ROUTINE	public.share_open_food_facts_foods(jsonb)	service_role	EXECUTE
+ROUTINE	public.shared_event(uuid)	authenticated	EXECUTE
+ROUTINE	public.shared_event(uuid)	service_role	EXECUTE
+ROUTINE	public.social_account_moderation_set_updated_at()	service_role	EXECUTE
+ROUTINE	public.soft_delete_passport_entry(uuid)	authenticated	EXECUTE
+ROUTINE	public.soft_delete_passport_entry(uuid)	service_role	EXECUTE
+ROUTINE	public.start_club_expedition(uuid,text,text[])	authenticated	EXECUTE
+ROUTINE	public.start_fast(double precision,timestamp with time zone)	authenticated	EXECUTE
+ROUTINE	public.start_fast(double precision,timestamp with time zone)	service_role	EXECUTE
+ROUTINE	public.stop_plan_help(uuid)	authenticated	EXECUTE
+ROUTINE	public.submit_content_report(text,uuid,text,text)	authenticated	EXECUTE
+ROUTINE	public.submit_content_report(text,uuid,text,text)	service_role	EXECUTE
+ROUTINE	public.suspend_social_account(uuid,uuid,text,text,text,uuid)	service_role	EXECUTE
+ROUTINE	public.swap_planned_workouts(bigint,bigint,boolean,date,date)	authenticated	EXECUTE
+ROUTINE	public.swap_planned_workouts(bigint,bigint,boolean,date,date)	service_role	EXECUTE
+ROUTINE	public.sync_passport_claim_post(uuid)	authenticated	EXECUTE
+ROUTINE	public.sync_passport_claim_post(uuid)	service_role	EXECUTE
+ROUTINE	public.sync_saved_races(jsonb)	authenticated	EXECUTE
+ROUTINE	public.sync_saved_races(jsonb)	service_role	EXECUTE
+ROUTINE	public.sync_user_settings_nutrition_toggles()	service_role	EXECUTE
+ROUTINE	public.template_content_is_valid(text,jsonb)	authenticated	EXECUTE
+ROUTINE	public.template_content_is_valid(text,jsonb)	service_role	EXECUTE
+ROUTINE	public.toggle_routine_shared(bigint,boolean)	authenticated	EXECUTE
+ROUTINE	public.toggle_routine_shared(bigint,boolean)	service_role	EXECUTE
+ROUTINE	public.touch_equipment_resistance_updated_at()	service_role	EXECUTE
+ROUTINE	public.touch_exercise_equipment_defaults_updated_at()	service_role	EXECUTE
+ROUTINE	public.transfer_club_ownership(uuid,uuid)	authenticated	EXECUTE
+ROUTINE	public.transfer_club_ownership(uuid,uuid)	service_role	EXECUTE
+ROUTINE	public.trg_auto_complete_cardio()	service_role	EXECUTE
+ROUTINE	public.trg_comment_notify()	service_role	EXECUTE
+ROUTINE	public.trg_follow_accepted_notify()	service_role	EXECUTE
+ROUTINE	public.trg_follow_notify()	service_role	EXECUTE
+ROUTINE	public.trg_follow_request_notification_lifecycle()		
+ROUTINE	public.trim_recorded_activity(bigint,integer,integer)	authenticated	EXECUTE
+ROUTINE	public.unblock_user(uuid)	authenticated	EXECUTE
+ROUTINE	public.unblock_user(uuid)	service_role	EXECUTE
+ROUTINE	public.unfollow_user(uuid)	authenticated	EXECUTE
+ROUTINE	public.unfollow_user(uuid)	service_role	EXECUTE
+ROUTINE	public.unlike_comment(uuid)	authenticated	EXECUTE
+ROUTINE	public.unlike_comment(uuid)	service_role	EXECUTE
+ROUTINE	public.unlike_post(uuid)	authenticated	EXECUTE
+ROUTINE	public.unlike_post(uuid)	service_role	EXECUTE
+ROUTINE	public.unlink_official_result(uuid)	authenticated	EXECUTE
+ROUTINE	public.unlink_official_result(uuid)	service_role	EXECUTE
+ROUTINE	public.unregister_push_device(uuid)	authenticated	EXECUTE
+ROUTINE	public.update_club(uuid,text,text,text,boolean)	authenticated	EXECUTE
+ROUTINE	public.update_club(uuid,text,text,text,boolean)	service_role	EXECUTE
+ROUTINE	public.update_completed_fast(uuid,timestamp with time zone,timestamp with time zone,double precision)	authenticated	EXECUTE
+ROUTINE	public.update_completed_fast(uuid,timestamp with time zone,timestamp with time zone,double precision)	service_role	EXECUTE
+ROUTINE	public.update_fast_start_and_goal(uuid,timestamp with time zone,double precision)	authenticated	EXECUTE
+ROUTINE	public.update_fast_start_and_goal(uuid,timestamp with time zone,double precision)	service_role	EXECUTE
+ROUTINE	public.update_fasting_sessions_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_food_scan_training_examples_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_internal_feature_access_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_manual_activity(bigint,jsonb)	authenticated	EXECUTE
+ROUTINE	public.update_manual_activity(bigint,jsonb)	service_role	EXECUTE
+ROUTINE	public.update_nutrition_goal_pref_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_nutrition_goal_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_post_caption(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.update_post_caption(uuid,text)	service_role	EXECUTE
+ROUTINE	public.update_post_image(uuid,text)	service_role	EXECUTE
+ROUTINE	public.update_post_text(uuid,text,text)	authenticated	EXECUTE
+ROUTINE	public.update_post_text(uuid,text,text)	service_role	EXECUTE
+ROUTINE	public.update_post_visibility(uuid,text)	authenticated	EXECUTE
+ROUTINE	public.update_post_visibility(uuid,text)	service_role	EXECUTE
+ROUTINE	public.update_privacy_settings(jsonb)	authenticated	EXECUTE
+ROUTINE	public.update_privacy_settings(jsonb)	service_role	EXECUTE
+ROUTINE	public.update_race_passport_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_recovery_session(uuid,timestamp with time zone,timestamp with time zone,text,double precision)	authenticated	EXECUTE
+ROUTINE	public.update_recovery_session(uuid,timestamp with time zone,timestamp with time zone,text,double precision)	service_role	EXECUTE
+ROUTINE	public.update_recovery_sessions_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_updated_at_column()	service_role	EXECUTE
+ROUTINE	public.update_user_profiles_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_user_settings_updated_at()	service_role	EXECUTE
+ROUTINE	public.update_weight_goals_updated_at()	service_role	EXECUTE
+ROUTINE	public.upsert_food_cache(jsonb)	authenticated	EXECUTE
+ROUTINE	public.upsert_food_cache(jsonb)	service_role	EXECUTE
+ROUTINE	public.uptime_check_authorized(text)	service_role	EXECUTE
+ROUTINE	public.uptime_record(text,jsonb)	service_role	EXECUTE
+ROUTINE	public.user_event_participation_prepare()	service_role	EXECUTE
+ROUTINE	public.user_posts_integrity_guard()	service_role	EXECUTE
+ROUTINE	public.validate_dynamic_builder_target_fields()	service_role	EXECUTE
+ROUTINE	public.validate_exercise_equipment_default_model()	service_role	EXECUTE
+ROUTINE	public.validate_template_latest_version()	service_role	EXECUTE
+ROUTINE	public.withdraw_club_request(uuid)	authenticated	EXECUTE
+ROUTINE	public.withdraw_club_request(uuid)	service_role	EXECUTE
+ROUTINE	public.withdraw_plan_suggestion(uuid)	authenticated	EXECUTE
+SEQUENCE	public.activity_performance_efforts_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.activity_performance_exclusions_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.athlete_attribute_snapshots_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.athlete_daily_metrics_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.athlete_records_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.athlete_trial_previews_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.banned_words_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.club_audit_log_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.custom_foods_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.equipment_brands_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.exercise_sets_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.food_cache_flags_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.food_log_rate_limit_events_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.food_logs_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.health_activities_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.health_daily_summaries_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.library_favorites_id_seq	authenticated	USAGE
+SEQUENCE	public.library_favorites_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.moderation_action_log_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.nutrition_checkins_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.nutrition_goal_plans_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.nutrition_goal_targets_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.plan_sessions_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.planned_recovery_sessions_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.planned_workout_exercises_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.planned_workout_sets_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.planned_workout_steps_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.planned_workouts_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.race_medals_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.recipe_ingredients_id_seq	authenticated	USAGE
+SEQUENCE	public.recipe_ingredients_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.recipes_id_seq	authenticated	USAGE
+SEQUENCE	public.recipes_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.routine_exercises_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.routine_sets_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.routines_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.tdee_excluded_days_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.training_programs_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.user_badges_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.user_legal_acceptances_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.water_logs_id_seq	authenticated	USAGE
+SEQUENCE	public.water_logs_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.weight_goals_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.weight_logs_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.workout_exercises_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.workout_sessions_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.workouts_id_seq	service_role	SELECT, UPDATE, USAGE
+SEQUENCE	public.xp_events_id_seq	service_role	SELECT, UPDATE, USAGE
+TABLE	public.account_deletion_requests	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.activity_gear	authenticated	SELECT
+TABLE	public.activity_performance_efforts	authenticated	SELECT
+TABLE	public.activity_performance_efforts	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.activity_performance_exclusions	authenticated	INSERT, SELECT, UPDATE
+TABLE	public.activity_performance_exclusions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.admin_audit_logs	service_role	INSERT, MAINTAIN, SELECT, UPDATE
+TABLE	public.arena_event_entries	authenticated	SELECT
+TABLE	public.arena_event_entries	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_event_host_grants	authenticated	SELECT
+TABLE	public.arena_event_host_grants	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_event_results	authenticated	SELECT
+TABLE	public.arena_event_results	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_event_waves	authenticated	SELECT
+TABLE	public.arena_event_waves	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_events	authenticated	SELECT
+TABLE	public.arena_events	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_room_participants	authenticated	SELECT
+TABLE	public.arena_room_participants	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_rooms	authenticated	SELECT
+TABLE	public.arena_rooms	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_session_summaries	authenticated	SELECT
+TABLE	public.arena_session_summaries	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.arena_worlds	authenticated	SELECT
+TABLE	public.arena_worlds	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.athlete_attribute_snapshots	authenticated	SELECT
+TABLE	public.athlete_attribute_snapshots	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.athlete_daily_metrics	authenticated	SELECT
+TABLE	public.athlete_daily_metrics	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.athlete_records	authenticated	SELECT
+TABLE	public.athlete_records	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.athlete_trial_previews	authenticated	SELECT
+TABLE	public.athlete_trial_previews	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.badge_definitions	authenticated	SELECT
+TABLE	public.badge_definitions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.badge_tiers	authenticated	SELECT
+TABLE	public.badge_tiers	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.banned_words	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.body_measurements	authenticated	DELETE, INSERT, SELECT, UPDATE (body_fat_percent), UPDATE (chest_cm), UPDATE (hips_cm), UPDATE (left_arm_cm), UPDATE (left_calf_cm), UPDATE (left_forearm_cm), UPDATE (left_thigh_cm), UPDATE (measured_on), UPDATE (neck_cm), UPDATE (note), UPDATE (right_arm_cm), UPDATE (right_calf_cm), UPDATE (right_forearm_cm), UPDATE (right_thigh_cm), UPDATE (shoulders_cm), UPDATE (waist_cm)
+TABLE	public.body_measurements	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.challenge_participants	authenticated	SELECT
+TABLE	public.challenge_participants	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.challenges	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_audit_log	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_bans	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_blocked_terms	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_challenges	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_expedition_finishers	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_expeditions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_join_requests	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_members	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.club_posts	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.clubs	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.comment_likes	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.content_reports	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.custom_foods	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.custom_foods	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.equipment_brands	authenticated	SELECT
+TABLE	public.equipment_brands	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.equipment_exercise_links	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.equipment_exercise_links	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.equipment_instances	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.equipment_instances	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.equipment_models	authenticated	SELECT
+TABLE	public.equipment_models	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.event_instances	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.event_instances	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.event_share_tokens	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.exercise_equipment_defaults	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.exercise_equipment_defaults	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.exercise_sets	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.exercise_sets	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.exercises	authenticated	SELECT
+TABLE	public.exercises	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.fasting_sessions	authenticated	SELECT
+TABLE	public.fasting_sessions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_cache	authenticated	SELECT
+TABLE	public.food_cache	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_cache_flags	authenticated	SELECT
+TABLE	public.food_cache_flags	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_catalog	authenticated	SELECT
+TABLE	public.food_catalog_branded_cache		
+TABLE	public.food_catalog_portions	authenticated	SELECT
+TABLE	public.food_flag_reviews	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_flags	authenticated	INSERT, SELECT
+TABLE	public.food_flags	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_log_client_requests	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_log_rate_limit_events	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_logs	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.food_logs	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.food_scan_training_examples	authenticated	INSERT, SELECT
+TABLE	public.food_scan_training_examples	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.garmin_daily_metrics	authenticated	SELECT
+TABLE	public.gear_items	authenticated	SELECT
+TABLE	public.health_activities	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.health_activities	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.health_activity_dismissals	authenticated	SELECT
+TABLE	public.health_activity_dismissals	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.health_activity_streams	authenticated	SELECT
+TABLE	public.health_daily_summaries	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.health_daily_summaries	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.internal_feature_access	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.library_favorites	authenticated	DELETE, INSERT, SELECT
+TABLE	public.library_favorites	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.moderation_action_log	service_role	INSERT, MAINTAIN, SELECT, UPDATE
+TABLE	public.notifications	authenticated	SELECT
+TABLE	public.notifications	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.nutrient_codes	authenticated	SELECT
+TABLE	public.nutrition_checkins	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.nutrition_checkins	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.nutrition_goal_plans	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.nutrition_goal_plans	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.nutrition_goal_preferences	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.nutrition_goal_preferences	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.nutrition_goal_targets	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.nutrition_goal_targets	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.official_events	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.official_events	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.plan_helpers	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.plan_sessions	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.plan_sessions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.plan_suggestions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.planned_recovery_sessions	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.planned_recovery_sessions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.planned_workout_exercises	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.planned_workout_exercises	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.planned_workout_sets	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.planned_workout_sets	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.planned_workout_steps	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.planned_workout_steps	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.planned_workouts	authenticated	SELECT
+TABLE	public.planned_workouts	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.post_comments	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.post_likes	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.profiles	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.profiles	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.progress_photos	authenticated	DELETE, INSERT, SELECT, UPDATE (note), UPDATE (pose), UPDATE (taken_on)
+TABLE	public.progress_photos	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.push_devices	authenticated	SELECT (created_at), SELECT (disabled_at), SELECT (disabled_reason), SELECT (environment), SELECT (id), SELECT (last_success_at), SELECT (platform), SELECT (provider), SELECT (updated_at), SELECT (user_id)
+TABLE	public.push_devices	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.push_preferences	authenticated	SELECT
+TABLE	public.push_preferences	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.race_catalog	authenticated	SELECT
+TABLE	public.race_catalog	service_role	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.race_catalog_distances	authenticated	SELECT
+TABLE	public.race_catalog_distances	service_role	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.race_day_claims	authenticated	SELECT
+TABLE	public.race_day_kits	authenticated	SELECT
+TABLE	public.race_medal_briefs	service_role	SELECT
+TABLE	public.race_medals	service_role	SELECT
+TABLE	public.race_places	authenticated	SELECT
+TABLE	public.race_places	service_role	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.recipe_ingredients	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.recipe_ingredients	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.recipes	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.recipes	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.recovery_sessions	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.recovery_sessions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.restaurant_food_sources	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.routine_exercises	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.routine_exercises	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.routine_sets	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.routine_sets	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.routines	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.routines	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.saved_races	authenticated	SELECT
+TABLE	public.saved_races	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.social_account_moderation	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.sport_types	authenticated	SELECT
+TABLE	public.sport_types	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.tdee_excluded_days	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.tdee_excluded_days	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.tdee_history	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.tdee_history	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.template_versions	authenticated	INSERT, SELECT
+TABLE	public.template_versions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.templates	authenticated	INSERT, SELECT, UPDATE
+TABLE	public.templates	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.training_programs	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.training_programs	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_badges	authenticated	SELECT
+TABLE	public.user_badges	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_blocks	authenticated	DELETE, INSERT, SELECT
+TABLE	public.user_blocks	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_event_participations	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.user_event_participations	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_exercises	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.user_exercises	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_follows	authenticated	SELECT
+TABLE	public.user_follows	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_legal_acceptances	authenticated	SELECT
+TABLE	public.user_legal_acceptances	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_mutes	authenticated	DELETE, INSERT, SELECT
+TABLE	public.user_mutes	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_posts	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_privacy_settings	authenticated	INSERT, SELECT, UPDATE
+TABLE	public.user_privacy_settings	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_profiles	authenticated	INSERT, SELECT, UPDATE
+TABLE	public.user_profiles	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_progression	authenticated	SELECT
+TABLE	public.user_progression	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_roles	authenticated	SELECT
+TABLE	public.user_roles	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_settings	authenticated	INSERT, SELECT, UPDATE
+TABLE	public.user_settings	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.user_template_preferences	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.user_template_preferences	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.water_logs	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.water_logs	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.weight_goals	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.weight_goals	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.weight_logs	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.weight_logs	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.workout_exercises	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.workout_exercises	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.workout_sessions	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.workout_sessions	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.workouts	authenticated	DELETE, INSERT, SELECT, UPDATE
+TABLE	public.workouts	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+TABLE	public.xp_events	authenticated	SELECT
+TABLE	public.xp_events	service_role	DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE

@@ -51,10 +51,13 @@ export default function BuilderAssistantDrawer({
   hasUnsavedChanges,
   onPlanChanged,
   reloadState,
+  seedPrompt = null,
 }: {
   open: boolean;
   onClose: () => void;
   hasUnsavedChanges: boolean;
+  /** A request from AI Generate, placed in the composer for the athlete to review and send. */
+  seedPrompt?: { id: number; text: string } | null;
   /** Called after Saker applies an approved change, so the Builder can refresh. */
   onPlanChanged: () => void;
   reloadState: { status: "idle" | "loading" | "reloaded" | "stale" | "failed"; message?: string; onReload?: () => void };
@@ -66,6 +69,15 @@ export default function BuilderAssistantDrawer({
     onApplied: () => onPlanChanged(),
   });
   const panelRef = useRef<HTMLElement>(null);
+  const placedSeed = useRef(0);
+  const { setDraft } = chat;
+  const assistantReady = !!chat.settings;
+
+  useEffect(() => {
+    if (!seedPrompt || !assistantReady || placedSeed.current === seedPrompt.id) return;
+    placedSeed.current = seedPrompt.id;
+    setDraft(seedPrompt.text);
+  }, [assistantReady, seedPrompt, setDraft]);
 
   useEffect(() => {
     if (!open) return undefined;

@@ -12,13 +12,20 @@ import {
   resendCooldownSeconds,
   writePendingSignup,
 } from "@/lib/auth/pending-signup";
+import { MAX_PASSWORD_LENGTH, PASSWORD_TOO_LONG_MESSAGE, passwordPolicyError } from "@/lib/auth/password-policy";
 import { buildCreateAccountUrl, normalizeInternalRedirectPath } from "@/lib/auth/redirect";
+import { saveSignupPassword } from "@/lib/auth/signup-password";
 import { CAPTCHA_REQUIRED_MESSAGE, isCaptchaError, readCaptchaToken } from "@/lib/auth/turnstile";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { reportSource } from "@/lib/security/report-source";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseStatelessClient } from "@/lib/supabase/stateless";
 
-export type VerifyCodeResult = { message: string };
+export type VerifyCodeResult = {
+  message: string;
+  /** The code was accepted but the person must continue elsewhere: this page is finished. */
+  continueAt?: "reset" | "sign-in";
+};
 export type ResendCodeResult = {
   ok: boolean;
   message: string;
@@ -52,7 +59,10 @@ async function requestSource(): Promise<string> {
   }
 }
 
-/** Confirms the sign-up with the emailed 6-digit code; success signs the person in. */
+/**
+ * Confirms the sign-up with the emailed 6-digit code, makes the posted password
+ * the account's password, and only then signs the person in.
+ */
 export async function verifySignupCode(_: VerifyCodeResult, form: FormData): Promise<VerifyCodeResult> {
   const nextPath = nextPathFor(form);
   const raw = form.get("code");
@@ -60,6 +70,11 @@ export async function verifySignupCode(_: VerifyCodeResult, form: FormData): Pro
   if (!new RegExp(`^\\d{${SIGNUP_CODE_LENGTH}}$`).test(code)) {
     return { message: VerifyCodeMessages.wrongCode };
   }
+  // Checked before the one-use code is spent.
+  const password = form.get("password");
+  if (typeof password !== "string" || !password) return { message: VerifyCodeMessages.passwordRequired };
+  const passwordError = password.length > MAX_PASSWORD_LENGTH ? PASSWORD_TOO_LONG_MESSAGE : passwordPolicyError(password);
+  if (passwordError) return { message: passwordError };
   const pending = await readPendingSignup();
   if (!pending) return { message: noPendingSignup };
   const address = pending.email.toLowerCase();
@@ -70,25 +85,42 @@ export async function verifySignupCode(_: VerifyCodeResult, form: FormData): Pro
     return { message: VerifyCodeMessages.tooManyAttempts };
   }
 
-  let verified = false;
+  let confirmed = false;
+  let passwordSaved = false;
+  let signedIn = false;
   let failure: string = VerifyCodeMessages.verifyFailed;
   try {
-    const supabase = await createSupabaseServerClient();
+    // A client that keeps nothing: the browser gets the session only once the
+    // password is saved.
+    const verifier = createSupabaseStatelessClient();
     // The address comes from the server-set cookie, never from the form.
-    const { data, error } = await supabase.auth.verifyOtp({ email: pending.email, token: code, type: "signup" });
+    const { data, error } = await verifier.auth.verifyOtp({ email: pending.email, token: code, type: "signup" });
     if (error || !data.session) {
       failure = error ? verifyCodeFailureMessage(error) : VerifyCodeMessages.verifyFailed;
     } else {
-      verified = true;
-      // A redeemed emailed code proves ownership of the address, as the link
-      // does in /auth/confirm. Best effort: sign-in does not depend on it.
-      await recordVerifiedEmailOwnership(data.user);
+      confirmed = true;
+      passwordSaved = await saveSignupPassword(verifier, password);
+      if (passwordSaved) {
+        // A redeemed emailed code proves ownership of the address, as the link
+        // does in /auth/confirm. Best effort: sign-in does not depend on it.
+        await recordVerifiedEmailOwnership(data.user);
+        const supabase = await createSupabaseServerClient();
+        const adopted = await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        });
+        signedIn = !adopted.error;
+      } else {
+        await verifier.auth.signOut({ scope: "local" }).catch(() => undefined);
+      }
     }
   } catch {
-    /* Never log codes or provider messages. */
+    /* Never log codes, passwords or provider messages. */
   }
-  if (!verified) return { message: failure };
+  if (!confirmed) return { message: failure };
   await clearPendingSignup();
+  if (!passwordSaved) return { message: VerifyCodeMessages.passwordNotSaved, continueAt: "reset" };
+  if (!signedIn) return { message: VerifyCodeMessages.confirmedSignIn, continueAt: "sign-in" };
   redirect(nextPath);
 }
 

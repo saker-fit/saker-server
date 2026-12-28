@@ -1,4 +1,4 @@
-import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2.120.0';
 import { withCors } from '../_shared/cors.ts';
 import { readBodyText } from '../_shared/body.ts';
 import { checkRecentSignIn, deletionFailureBody } from './policy.ts';
@@ -8,6 +8,8 @@ import {
   readAiManifest,
   retireAiManifest,
 } from './ai_connections.ts';
+import type { GarminLinkForgetter } from './garmin.ts';
+import { appleAuthorizationCode, type AppleTokenRevoker } from './apple_sign_in.ts';
 
 /**
  * Every bucket that holds objects under an account's own folder. Must equal
@@ -55,6 +57,14 @@ export interface DeleteAccountDeps {
    * silent leftovers); an account without connections deletes normally.
    */
   aiConnections?: AiConnectionRetirer | null;
+  /**
+   * Ends Saker's access at Apple for an account confirmed with Apple's sheet.
+   * Null when the function has no Apple key; the summary records
+   * `not_configured` and the deletion is unaffected.
+   */
+  appleTokens?: AppleTokenRevoker | null;
+  /** Ends Saker's access at Garmin. Null where there is no Garmin, as on a self-hosted server. */
+  garminLink?: GarminLinkForgetter | null;
   /** Waits between database retries; defaults to setTimeout (tests pass a no-op). */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -811,6 +821,14 @@ export function createDeleteAccountHandler(deps: DeleteAccountDeps) {
         };
       }
 
+      // Before the marker, because the Saker API refuses a locked account.
+      // Never a reason to fail the deletion.
+      if (deps.garminLink) {
+        partialSummary.garmin = await deps.garminLink
+          .forget(auth.accessToken)
+          .catch(() => 'failed');
+      }
+
       // Persisted before the first removal, not only on failure: a run that
       // is killed during removal still leaves the account marked.
       stage = 'record_removal_start';
@@ -888,6 +906,13 @@ export function createDeleteAccountHandler(deps: DeleteAccountDeps) {
         deleted_user_id: auth.userId,
         verified_deleted: true,
       };
+      // Last, and never a reason to fail: the account is already gone.
+      const appleCode = appleAuthorizationCode(payload.appleAuthorizationCode);
+      if (appleCode) {
+        partialSummary.apple_sign_in = deps.appleTokens
+          ? await deps.appleTokens.revoke(appleCode).catch(() => 'failed')
+          : 'not_configured';
+      }
       partialSummary.scope_note =
         'Saker deleted app-controlled auth, cloud rows, and storage objects for this account. Apple Health and Health Connect data inside those external systems were not deleted.';
 

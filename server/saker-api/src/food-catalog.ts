@@ -20,6 +20,7 @@ import {
 } from './connect-store.js';
 import { semanticDatabaseOptions } from './connect-runtime.js';
 import { ApiError } from './errors.js';
+import { HourlyBudget, HourlyShare } from './load-limits.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
 
@@ -218,31 +219,6 @@ export function loadFoodCatalogSettings(
 
 // ---------------------------------------------------------------------------
 // FDC Branded proxy
-
-/** Sliding one-hour window: never more than `limit` calls in any 60 minutes. */
-export class HourlyBudget {
-  readonly #calls: number[] = [];
-  public constructor(
-    private readonly limit: number,
-    private readonly now: () => number,
-  ) {}
-  public tryTake(): boolean {
-    const cutoff = this.now() - 3_600_000;
-    let first = this.#calls[0];
-    while (first !== undefined && first <= cutoff) {
-      this.#calls.shift();
-      first = this.#calls[0];
-    }
-    if (this.#calls.length >= this.limit) return false;
-    this.#calls.push(this.now());
-    return true;
-  }
-  public retryAfterSeconds(): number {
-    const oldest = this.#calls[0];
-    if (oldest === undefined) return 1;
-    return Math.max(1, Math.ceil((oldest + 3_600_000 - this.now()) / 1000));
-  }
-}
 
 // FDC nutrient id -> [Saker key, factor to storage units]; the same ids and factors as
 // scripts/catalog/fdc_nutrient_map.json (a test keeps them in step).
@@ -592,6 +568,7 @@ export function registerFoodCatalogRoutes(
   const runtime = options.foodCatalog;
   const now = runtime.now ?? (() => Date.now());
   const budget = runtime.budget ?? new HourlyBudget(fdcHourlyBudget, now);
+  const share = new HourlyShare(Math.ceil(fdcHourlyBudget / 4), now);
   const recentMisses = new Map<string, number>();
   const auth = async (request: FastifyRequest) => {
     const principal = await authenticateRequest(request, options.authVerifier);
@@ -656,7 +633,7 @@ export function registerFoodCatalogRoutes(
     '/api/v1/foods/barcode/:gtin',
     route(30),
     async (request, reply) => {
-      await auth(request);
+      const { subject } = await auth(request);
       queryRecord(request.query, []);
       const gtin = canonicalGtin(request.params.gtin);
       if (gtin === null) throw invalid();
@@ -672,6 +649,7 @@ export function registerFoodCatalogRoutes(
       if (missedAt !== undefined && now() - missedAt < notFoundTtlMilliseconds)
         throw notFound();
       if (runtime.fdc === undefined) throw upstreamUnavailable();
+      if (!share.tryTake(subject)) throw upstreamUnavailable(600);
       if (!budget.tryTake())
         throw upstreamUnavailable(budget.retryAfterSeconds());
       const item = await runtime.fdc.lookup(gtin);

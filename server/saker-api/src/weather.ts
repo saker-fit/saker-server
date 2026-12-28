@@ -15,7 +15,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SignJWT, importPKCS8, type CryptoKey } from 'jose';
 import type { AuthVerifier } from './auth.js';
 import { ApiError } from './errors.js';
-import { HourlyBudget } from './food-catalog.js';
+import { HourlyBudget, HourlyShare } from './load-limits.js';
 import { requireFirstParty } from './permissions.js';
 import { authenticateRequest } from './request-auth.js';
 
@@ -859,6 +859,7 @@ export class WeatherProxyService {
   readonly #cache = new Map<string, CacheEntry>();
   readonly #inflight = new Map<string, Promise<CacheEntry | null>>();
   readonly #budgets: Record<WeatherProviderName, HourlyBudget>;
+  readonly #shares: Record<WeatherProviderName, HourlyShare>;
   readonly #now: () => number;
   readonly #maxEntries: number;
 
@@ -868,6 +869,17 @@ export class WeatherProxyService {
   ) {
     this.#now = runtime.now ?? (() => Date.now());
     this.#maxEntries = runtime.maxEntries ?? weatherCacheMaxEntries;
+    // One account may use at most a quarter of what all accounts share.
+    const share = (budget: number) =>
+      new HourlyShare(Math.ceil(budget / 4), this.#now);
+    this.#shares = {
+      weatherkit: share(
+        runtime.weatherKitHourlyBudget ?? defaultWeatherKitHourlyBudget,
+      ),
+      openweathermap: share(
+        runtime.openWeatherHourlyBudget ?? defaultOpenWeatherHourlyBudget,
+      ),
+    };
     this.#budgets = {
       weatherkit:
         runtime.budgets?.weatherkit ??
@@ -893,7 +905,7 @@ export class WeatherProxyService {
     return place.only === undefined ? base : `${base},${place.only}`;
   }
 
-  public async get(place: Place): Promise<WeatherResponse> {
+  public async get(place: Place, account: string): Promise<WeatherResponse> {
     const key = WeatherProxyService.key(place);
     const now = this.#now();
     const cached = this.#cache.get(key);
@@ -906,7 +918,9 @@ export class WeatherProxyService {
     }
     let pending = this.#inflight.get(key);
     if (pending === undefined) {
-      pending = this.#fetch(place).finally(() => this.#inflight.delete(key));
+      pending = this.#fetch(place, account).finally(() =>
+        this.#inflight.delete(key),
+      );
       this.#inflight.set(key, pending);
     }
     const fresh = await pending;
@@ -922,9 +936,10 @@ export class WeatherProxyService {
     throw unavailable(this.#retryAfterSeconds());
   }
 
-  async #fetch(place: Place): Promise<CacheEntry | null> {
+  async #fetch(place: Place, account: string): Promise<CacheEntry | null> {
     for (const provider of this.runtime.providers) {
       if (place.only !== undefined && provider.name !== place.only) continue;
+      if (!this.#shares[provider.name].tryTake(account)) continue;
       const budget = this.#budgets[provider.name];
       if (!budget.tryTake()) {
         this.logger?.warn(
@@ -1052,6 +1067,7 @@ export function registerWeatherRoutes(
     const principal = await authenticateRequest(request, options.authVerifier);
     // First-party only: these calls spend the shared provider budgets.
     requireFirstParty(principal);
+    return principal.subject;
   };
   app.get(
     '/api/v1/weather',
@@ -1062,9 +1078,9 @@ export function registerWeatherRoutes(
       },
     },
     async (request, reply) => {
-      await auth(request);
+      const account = await auth(request);
       const place = parseWeatherQuery(request.query);
-      const body = await service.get(place);
+      const body = await service.get(place, account);
       void reply.header('cache-control', 'private, max-age=300');
       return body;
     },

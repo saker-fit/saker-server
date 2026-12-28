@@ -14,7 +14,7 @@ const mobileFeatures = [
       'Make food logging fast enough to use consistently.',
     ],
     image: '/media/app-screens/food-log.jpg',
-    alt: 'Saker nutrition logging screen',
+    alt: 'Saker nutrition page with calories, macros and the meals of the day',
     imageOnRight: true,
   },
   {
@@ -28,21 +28,21 @@ const mobileFeatures = [
       'Avoid splitting nutrition behavior across multiple products.',
     ],
     image: '/media/app-screens/fasting-log.jpg',
-    alt: 'Saker fasting history screen',
+    alt: 'Saker fasting page with a running 16-hour fast',
     imageOnRight: false,
   },
   {
     eyebrow: 'Strategy',
     title: 'Keep the calorie target anchored to actual data.',
     description:
-      'Daily nutrition targets should not be static guesses. The strategy view makes the TDEE logic visible so adjustments feel deliberate rather than arbitrary.',
+      'Daily nutrition targets should not be static guesses. The Targets page makes the TDEE logic visible so adjustments feel deliberate rather than arbitrary.',
     bullets: [
       'Show estimated TDEE and intake context together.',
       'Keep the weekly plan visible at the same time as the target.',
       'Make the nutrition strategy understandable at a glance.',
     ],
     image: '/media/app-screens/tdee-strategy.jpg',
-    alt: 'Saker TDEE strategy screen',
+    alt: 'Saker Targets page with estimated TDEE, average intake and the calorie plan for the week',
     imageOnRight: true,
   },
 ];

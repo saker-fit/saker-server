@@ -562,10 +562,20 @@ async function mintPair(store: ConnectionStore, connectionId: string, family: st
 const tokenResponse = (body: Record<string, unknown>) => Response.json(body, { headers: { ...noStore, ...cors } });
 // A token is minted only for a live, saker-issued connection of exactly this client.
 const LIVE = "local raw=redis.call('GET',KEYS[1])\nif not raw then return 0 end\nlocal c=cjson.decode(raw)\nif c.revoked or c.clientId~=ARGV[1] or c.authority~='saker' then return 0 end\n";
-const EXCHANGE = LIVE + "if not redis.call('SET',KEYS[2],ARGV[2],'NX','EX',ARGV[6]) then return 0 end\nredis.call('SET',KEYS[3],ARGV[3],'EX',ARGV[4])\nredis.call('SET',KEYS[4],ARGV[5],'EX',ARGV[6])\nredis.call('SADD',KEYS[5],KEYS[2])\nreturn 1";
+const EXCHANGE = LIVE + "if not redis.call('SET',KEYS[2],ARGV[2],'NX','EX',ARGV[6]) then return 0 end\nredis.call('SET',KEYS[3],ARGV[3],'EX',ARGV[4])\nredis.call('SET',KEYS[4],ARGV[5],'EX',ARGV[6])\nredis.call('SADD',KEYS[5],KEYS[2])\nredis.call('SET',KEYS[6],ARGV[7],'EX',ARGV[4])\nreturn 1";
 const ROTATE = LIVE + "if redis.call('GET',KEYS[2])~=ARGV[2] then return 0 end\nif redis.call('GET',KEYS[6])~=ARGV[7] then return 0 end\nredis.call('DEL',KEYS[6])\nredis.call('SET',KEYS[7],ARGV[8],'EX',ARGV[6])\nredis.call('SET',KEYS[3],ARGV[3],'EX',ARGV[4])\nredis.call('SET',KEYS[4],ARGV[5],'EX',ARGV[6])\nredis.call('EXPIRE',KEYS[2],ARGV[6])\nreturn 1";
 // A refresh token presented again after rotation ends its whole family (OAuth 2.1 section 4.3.1).
 const END_FAMILY = "if redis.call('GET',KEYS[1])==ARGV[1] then redis.call('DEL',KEYS[1]) end\nreturn 1";
+
+/** Ends the grant a spent code or refresh token led to, if this client was the one that spent it. */
+async function endFamilyOfSpent(store: ConnectionStore, spentKey: string, clientId: string) {
+  const used = await store.command(["GET", spentKey]);
+  if (typeof used !== "string") return;
+  const prior = usedToken.parse(JSON.parse(used));
+  // Another client presenting the token proves nothing about the issuing client; leave its family alone.
+  if (prior.client_id === clientId)
+    await store.command(["EVAL", END_FAMILY, 1, store.key("oauth-grant", prior.c), prior.f]);
+}
 
 async function readForm(request: Request) {
   if (!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) return null;
@@ -606,7 +616,12 @@ export async function token(c: ConnectConfig, store: ConnectionStore, request: R
       if (!tokenPart(code, "sk_code_") || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier))
         return oauthError(400, "invalid_grant");
       const raw = await store.command(["GETDEL", store.key("oauth-code", digest(code))]);
-      if (typeof raw !== "string") return oauthError(400, "invalid_grant");
+      const usedKey = store.key("oauth-code-used", digest(code));
+      if (typeof raw !== "string") {
+        // A code used twice may have been stolen: what it gave out ends too (OAuth 2.1 section 4.1.3).
+        await endFamilyOfSpent(store, usedKey, client.client_id);
+        return oauthError(400, "invalid_grant");
+      }
       const saved = codeSchema.parse(store.unseal(JSON.parse(raw)));
       const challenge = Buffer.from(createHash("sha256").update(verifier).digest("base64url"));
       if (
@@ -619,10 +634,11 @@ export async function token(c: ConnectConfig, store: ConnectionStore, request: R
       const family = random();
       const pair = await mintPair(store, saved.connection_id, family, client.client_id, saved.scopes);
       const minted = await store.command([
-        "EVAL", EXCHANGE, 5,
+        "EVAL", EXCHANGE, 6,
         store.key("connection", saved.connection_id), store.key("oauth-grant", saved.connection_id),
-        pair.accessKey, pair.refreshKey, store.key("content", saved.connection_id),
+        pair.accessKey, pair.refreshKey, store.key("content", saved.connection_id), usedKey,
         client.client_id, family, pair.accessValue, ACCESS_SECONDS, pair.refreshValue, REFRESH_SECONDS,
+        JSON.stringify({ c: saved.connection_id, f: family, client_id: client.client_id }),
       ]);
       return minted === 1 ? tokenResponse(pair.body) : oauthError(400, "invalid_grant");
     }
@@ -633,13 +649,7 @@ export async function token(c: ConnectConfig, store: ConnectionStore, request: R
       const usedKey = store.key("oauth-rt-used", digest(refresh));
       const raw = await store.command(["GET", key]);
       if (typeof raw !== "string") {
-        const used = await store.command(["GET", usedKey]);
-        if (typeof used === "string") {
-          const prior = usedToken.parse(JSON.parse(used));
-          // Another client presenting the token proves nothing about the issuing client; leave its family alone.
-          if (prior.client_id === client.client_id)
-            await store.command(["EVAL", END_FAMILY, 1, store.key("oauth-grant", prior.c), prior.f]);
-        }
+        await endFamilyOfSpent(store, usedKey, client.client_id);
         return oauthError(400, "invalid_grant");
       }
       const outer = storedToken.parse(JSON.parse(raw));
@@ -698,6 +708,9 @@ export async function revoke(store: ConnectionStore, request: Request, ingress: 
           await store.command(["DEL", key]);
           if (kind === "oauth-rt") await store.command(["EVAL", END_FAMILY, 1, store.key("oauth-grant", outer.c), outer.f]);
         }
+      } else if (kind === "oauth-rt") {
+        // An older refresh token of the same grant: the person still wants the access gone.
+        await endFamilyOfSpent(store, store.key("oauth-rt-used", digest(value)), client.client_id);
       }
     }
     return new Response(null, { status: 200, headers: { ...noStore, ...cors } });

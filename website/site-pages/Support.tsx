@@ -49,6 +49,13 @@ const Support: React.FC = () => {
             <p>You do not need to be signed in to read this page or to email us.</p>
           </Section>
 
+          <Section title="Help Center">
+            <p>
+              Step-by-step guides for logging, importing, calorie targets, privacy and more are in the{' '}
+              <Link href="/help" className={linkClass}>help center</Link>.
+            </p>
+          </Section>
+
           <Section title="Common Questions" id="faq">
             <Question question="I forgot my password. How do I reset it?">
               <p>
@@ -56,7 +63,7 @@ const Support: React.FC = () => {
                 enter your email. We email you a 6-digit code. Enter the code in the app, then choose a new password.
                 On the website, use{' '}
                 <Link href="/auth/reset-password?mode=request" className={linkClass}>Reset password</Link> and
-                follow the link in the email. If no email arrives within a few minutes, check your spam folder.
+                enter the code from the email. If no email arrives within a few minutes, check your spam folder.
               </p>
             </Question>
 
@@ -73,9 +80,12 @@ const Support: React.FC = () => {
 
             <Question question="How do I get a copy of my data?">
               <p>
-                Email <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>{SUPPORT_EMAIL}</a> from your
-                account&apos;s email address and ask for a copy of your data. We verify the request and answer within
-                45 days. You can also see and edit your data in the app and on saker.fit at any time.
+                Sign in on saker.fit, open <strong className="text-white">Import &amp; export</strong> and choose{' '}
+                <strong className="text-white">Download everything</strong> for a file of your training, food, body,
+                settings and posts. For a complete copy, email{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>{SUPPORT_EMAIL}</a> from your
+                account&apos;s email address. We verify the request and answer within 45 days. You can also see and edit
+                your data in the app and on saker.fit at any time.
               </p>
             </Question>
 

@@ -41,11 +41,11 @@ test("Strava dates are read as UTC with AM/PM", () => {
 });
 
 test("activity types map to Saker types", () => {
-  assert.equal(mapStravaType("Run"), "run");
-  assert.equal(mapStravaType("Trail Run"), "run");
-  assert.equal(mapStravaType("VirtualRide"), "bike");
-  assert.equal(mapStravaType("Weight Training"), "strength");
-  assert.equal(mapStravaType("Yoga"), "mobility");
+  assert.equal(mapStravaType("Run"), "running");
+  assert.equal(mapStravaType("Trail Run"), "running");
+  assert.equal(mapStravaType("VirtualRide"), "cycling");
+  assert.equal(mapStravaType("Weight Training"), "strength_training");
+  assert.equal(mapStravaType("Yoga"), "yoga");
   assert.equal(mapStravaType("Rowing"), "rowing");
   assert.equal(mapStravaType("Stand Up Paddling"), "stand_up_paddling");
   assert.equal(mapStravaType(""), "other");
@@ -59,7 +59,7 @@ test("a Strava export reads metres, moving time and the precise heart rates", ()
   assert.deepEqual(run, {
     stravaId: "12345678901",
     name: "Morning Run",
-    activityType: "run",
+    activityType: "running",
     startTime: "2026-12-01T06:02:11.000Z",
     durationSeconds: 3600,
     elapsedSeconds: 3720,
@@ -72,7 +72,7 @@ test("a Strava export reads metres, moving time and the precise heart rates", ()
     fileName: "activities/13500000001.fit.gz",
   });
   assert.equal(lift.name, 'Lunch, heavy "squats"');
-  assert.equal(lift.activityType, "strength");
+  assert.equal(lift.activityType, "strength_training");
   assert.equal(lift.durationSeconds, 2700);
   assert.equal(lift.distanceMeters, null);
   assert.equal(lift.avgHrBpm, null);

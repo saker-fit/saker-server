@@ -25,3 +25,23 @@ describe("same-request session refresh", () => {
     expect(response.headers.get("Cache-Control")).toContain("no-store");
   });
 });
+
+describe("a refresh refused for being too busy", () => {
+  const expired = Buffer.from(JSON.stringify({ access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: 1, user: { id: "owner" } })).toString("base64url");
+  const load = async (status: number) => {
+    const { createServerClient } = await vi.importActual<typeof import("@supabase/ssr")>("@supabase/ssr");
+    createClient.mockImplementation(createServerClient);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: status === 429 ? "over_request_rate_limit" : "refresh_token_not_found", message: "no" }, { status })));
+    try {
+      return await updateSession(new NextRequest("https://app.saker.fit/dashboard", { headers: { cookie: `sb-project-auth-token=base64-${expired}` } }));
+    } finally { vi.unstubAllGlobals(); }
+  };
+  it("keeps the visitor signed in", async () => {
+    const response = await load(429);
+    expect(response.cookies.getAll()).toEqual([]);
+  });
+  it("still signs out a session that has really ended", async () => {
+    const response = await load(400);
+    expect(response.cookies.get("sb-project-auth-token")?.value).toBe("");
+  });
+});

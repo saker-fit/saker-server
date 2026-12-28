@@ -11,6 +11,7 @@ const mockSupabaseAuth = {
   exchangeCodeForSession: vi.fn(),
   verifyOtp: vi.fn(),
   setSession: vi.fn(),
+  getUser: vi.fn(),
   getSession: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
@@ -31,6 +32,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams,
 }));
 
+/** The website's own session, in the cookies. */
+const siteAuth = vi.hoisted(() => ({ getSession: vi.fn(), setSession: vi.fn(), forgetRecovery: vi.fn() }));
 const revokeAi = vi.hoisted(() => vi.fn());
 const verifyCode = vi.hoisted(() => vi.fn());
 vi.mock("@/app/auth/reset-password/actions", () => ({
@@ -40,9 +43,15 @@ vi.mock("@/app/auth/reset-password/actions", () => ({
 
 vi.mock("@/lib/supabase/browser", () => ({
   createSupabaseBrowserClient: () => ({
-    auth: mockSupabaseAuth,
+    auth: { ...mockSupabaseAuth, getSession: siteAuth.getSession, setSession: siteAuth.setSession },
   }),
+  createSupabaseRecoveryClient: () => ({ auth: mockSupabaseAuth }),
+  forgetRecoverySession: siteAuth.forgetRecovery,
+  createSupabaseThrowawayClient: () => ({ auth: { verifyOtp: mockSupabaseAuth.verifyOtp, getUser: mockSupabaseAuth.getUser, updateUser: mockSupabaseAuth.updateUser } }),
 }));
+vi.mock("@/components/auth/SignOutForm", () => ({ default: ({ children }: { children: React.ReactNode }) => <form>{children}</form> }));
+
+const tokens = { access_token: "a", refresh_token: "r" };
 
 describe("reset-password view", () => {
   it("keeps one-use recovery credentials unspent until the owner verifies the link", async () => {
@@ -67,6 +76,16 @@ describe("reset-password view", () => {
       data: { session: null },
       error: null,
     });
+    siteAuth.forgetRecovery.mockReset();
+    siteAuth.getSession.mockReset();
+    siteAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    siteAuth.setSession.mockReset();
+    siteAuth.setSession.mockImplementation(async (session) => {
+      siteAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+      return { data: { session }, error: null };
+    });
+    // The session just looked at is the one adopted.
+    mockSupabaseAuth.setSession.mockImplementation(async () => mockSupabaseAuth.verifyOtp.mock.results.at(-1)?.value);
     mockSupabaseAuth.signOut.mockResolvedValue({ error: null });
     revokeAi.mockReset();
     revokeAi.mockResolvedValue({ ok: true });
@@ -84,6 +103,33 @@ describe("reset-password view", () => {
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "NewPassword123!" } });
     fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
   }
+
+  it.each(["#access_token=theirs&refresh_token=theirs&type=recovery", "?token_hash=theirs&type=recovery"])(
+    "never replaces the signed-in account with the one a link is for (%s)",
+    async (link) => {
+      window.history.replaceState({}, "", `https://saker.fit/auth/reset-password${link}`);
+      const other = { id: "owner-b", email: "sender@example.invalid" };
+      mockSupabaseAuth.verifyOtp.mockResolvedValue({ data: { session: { access_token: "a", refresh_token: "r", user: other } }, error: null });
+      mockSupabaseAuth.getUser.mockResolvedValue({ data: { user: other }, error: null });
+      siteAuth.getSession.mockResolvedValue({ data: { session: { user: { id: "owner-a", email: "me@example.invalid" } } }, error: null });
+      renderResetView();
+      expect(await screen.findByText("This link is for a different account")).toBeInTheDocument();
+      expect(screen.getByText("me@example.invalid")).toBeInTheDocument();
+      expect(mockSupabaseAuth.setSession).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+    },
+  );
+
+  it("names the account whose password is being set", async () => {
+    window.history.replaceState({}, "", "https://saker.fit/auth/reset-password?token_hash=mine&type=recovery");
+    mockSupabaseAuth.verifyOtp.mockResolvedValue({
+      data: { session: { access_token: "a", refresh_token: "r", user: { id: "owner-a", email: "me@example.invalid" } } },
+      error: null,
+    });
+    renderResetView();
+    await screen.findByText("Set a new password");
+    expect(screen.getByText("me@example.invalid")).toBeInTheDocument();
+  });
 
   it("ends connected AI assistants before signing out everywhere (OPC-01)", async () => {
     const order: string[] = [];
@@ -267,7 +313,8 @@ describe("reset-password view", () => {
     searchParams = new URLSearchParams("mode=request");
     const session = { user: { id: "owner-a" } };
     mockSupabaseAuth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
-    verifyCode.mockResolvedValue({ ok: true, owner: "owner-a" });
+    verifyCode.mockResolvedValue({ ok: true, owner: "owner-a", tokens });
+    mockSupabaseAuth.setSession.mockResolvedValue({ data: { session }, error: null });
     mockSupabaseAuth.getSession.mockResolvedValue({ data: { session }, error: null });
     mockSupabaseAuth.updateUser.mockResolvedValue({ data: { user: session.user }, error: null });
     render(<ResetPasswordView />);
@@ -280,6 +327,7 @@ describe("reset-password view", () => {
     await waitFor(() => expect(verifyCode).toHaveBeenCalledWith("user@saker.fit", "123 456"));
     await setNewPassword();
     expect(replaceMock).toHaveBeenCalledWith("/auth/reset-password");
+    expect(mockSupabaseAuth.setSession).toHaveBeenCalledWith(tokens);
     expect(JSON.parse(window.sessionStorage.getItem("saker-password-recovery-active")!).owner).toBe("owner-a");
     await waitFor(() => expect(mockSupabaseAuth.updateUser).toHaveBeenCalledWith({ password: "NewPassword123!" }));
     await waitFor(() => expect(mockSupabaseAuth.signOut).toHaveBeenCalledWith({ scope: "global" }));
@@ -301,10 +349,10 @@ describe("reset-password view", () => {
     expect(mockSupabaseAuth.updateUser).not.toHaveBeenCalled();
   });
 
-  it("refuses to continue when this browser does not hold the code's session", async () => {
+  it("refuses to continue when the code's session cannot be used", async () => {
     searchParams = new URLSearchParams("mode=code");
-    verifyCode.mockResolvedValue({ ok: true, owner: "owner-a" });
-    mockSupabaseAuth.getSession.mockResolvedValue({ data: { session: { user: { id: "someone-else" } } }, error: null });
+    verifyCode.mockResolvedValue({ ok: true, owner: "owner-a", tokens });
+    mockSupabaseAuth.setSession.mockResolvedValue({ data: { session: { user: { id: "someone-else" } } }, error: null });
     render(<ResetPasswordView />);
 
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "user@saker.fit" } });
@@ -315,10 +363,55 @@ describe("reset-password view", () => {
     expect(screen.queryByText("Set a new password")).not.toBeInTheDocument();
   });
 
+  it.each(["a code", "?token_hash=mine&type=recovery", "#access_token=a&refresh_token=r&type=recovery", "?code=mine"])(
+    "does not sign the website in before the new password is saved (%s)",
+    async (way) => {
+      const session = { ...tokens, user: { id: "owner-a" } };
+      for (const redeem of [mockSupabaseAuth.setSession, mockSupabaseAuth.verifyOtp, mockSupabaseAuth.exchangeCodeForSession]) {
+        redeem.mockResolvedValue({ data: { session }, error: null });
+      }
+      mockSupabaseAuth.getUser.mockResolvedValue({ data: { user: session.user }, error: null });
+      mockSupabaseAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+      if (way === "a code") {
+        searchParams = new URLSearchParams("mode=code");
+        verifyCode.mockResolvedValue({ ok: true, owner: "owner-a", tokens });
+        render(<ResetPasswordView />);
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "user@saker.fit" } });
+        fireEvent.change(screen.getByLabelText("Reset code"), { target: { value: "123456" } });
+        fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      } else {
+        window.history.replaceState({}, "", `https://saker.fit/auth/reset-password${way}`);
+        renderResetView();
+      }
+      mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: { user: null }, error: { code: "weak_password" } });
+      await setNewPassword();
+      await screen.findByText("Choose a stronger password.");
+      expect(siteAuth.setSession).not.toHaveBeenCalled();
+
+      mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: { user: session.user }, error: null });
+      fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+      await waitFor(() => expect(mockSupabaseAuth.signOut).toHaveBeenCalledWith({ scope: "global" }));
+      expect(siteAuth.setSession).toHaveBeenCalledTimes(1);
+      expect(siteAuth.forgetRecovery).toHaveBeenCalled();
+    },
+  );
+
+  it("replaces the first password at once when the link confirmed the address", async () => {
+    window.history.replaceState({}, "", "https://saker.fit/auth/reset-password?token_hash=mine&type=recovery");
+    const user = { id: "owner-a", email_confirmed_at: "2026-06-01T12:00:00.1Z", last_sign_in_at: "2026-06-01T12:00:00.2Z" };
+    mockSupabaseAuth.verifyOtp.mockResolvedValue({ data: { session: { ...tokens, user } }, error: null });
+    mockSupabaseAuth.updateUser.mockRejectedValue(new Error("offline"));
+    renderResetView();
+    await screen.findByText("Set a new password");
+    expect(mockSupabaseAuth.updateUser).toHaveBeenCalledTimes(1);
+    expect(mockSupabaseAuth.updateUser.mock.calls[0][0].password).toMatch(/^aA1![0-9a-f]{48}$/);
+  });
+
   it("asks for the authenticator code when the account has MFA, then finishes the reset", async () => {
     searchParams = new URLSearchParams("mode=code");
     const session = { user: { id: "admin-a" } };
-    verifyCode.mockResolvedValue({ ok: true, owner: "admin-a" });
+    verifyCode.mockResolvedValue({ ok: true, owner: "admin-a", tokens });
+    mockSupabaseAuth.setSession.mockResolvedValue({ data: { session }, error: null });
     mockSupabaseAuth.getSession.mockResolvedValue({ data: { session }, error: null });
     mockSupabaseAuth.updateUser
       .mockResolvedValueOnce({ data: { user: null }, error: { code: "insufficient_aal", status: 401 } })

@@ -405,6 +405,24 @@ function readWorkspace() {
     catch { return null; }
 }
 
+/**
+ * Set when a signed-out visitor chooses Send to Device and is sent to sign in.
+ * Session storage only: it survives the sign-in page round trip in this tab.
+ */
+export const PENDING_GUEST_SEND_KEY = 'saker-builder-send-after-sign-in';
+export function markPendingGuestSend() {
+    if (typeof window === 'undefined') return;
+    try { sessionStorage.setItem(PENDING_GUEST_SEND_KEY, '1'); } catch { /* private mode */ }
+}
+export function hasPendingGuestSend() {
+    if (typeof window === 'undefined') return false;
+    try { return sessionStorage.getItem(PENDING_GUEST_SEND_KEY) === '1'; } catch { return false; }
+}
+export function clearPendingGuestSend() {
+    if (typeof window === 'undefined') return;
+    try { sessionStorage.removeItem(PENDING_GUEST_SEND_KEY); } catch { /* private mode */ }
+}
+
 // ─── Persistence ─────────────────────────────────────────────────
 
 function loadRoutines(legacy=false): SavedRoutine[] {
@@ -757,9 +775,12 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
             ? pickDraft(get()) : null;
         workspaceOwner = owner;
         const restored = readWorkspace();
+        // A guest who signed in to send the plan they just built keeps that
+        // plan, even when the account already has an older saved draft.
+        const draft = guestDraft && hasPendingGuestSend() ? guestDraft : (restored ?? guestDraft);
         set({...INITIAL_STATE,workspaceOwner:owner,builderSettings:loadBuilderSettings(),savedRoutines:loadRoutines(),
             customPhases:loadCustomPhases(),phaseColors:loadPhaseColors(),templateOverrides:loadTemplateOverrides(),
-            ...(restored ?? guestDraft ?? {})});
+            ...(draft ?? {})});
     },
     setCleanPlanSignature: (signature) => set({cleanPlanSignature:signature,pendingPublish:null}),
     getPublishRequestId: (signature) => {

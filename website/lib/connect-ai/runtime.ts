@@ -9,7 +9,7 @@ import {
 import type { McpDeployment } from "../mcp/endpoint.ts";
 import { LIMITS } from "../mcp/limits.ts";
 import { configured, resource, connectionOrigin, type ConnectConfig } from "./config.ts";
-import { ConnectionStore, isChangesetPreview, type Connection } from "./store.ts";
+import { ConnectionStore, isChangesetPreview } from "./store.ts";
 import { providerKeys, signDelegation, verifyExternal } from "./identity.ts";
 import { createClientLookup, type ClientLookup } from "./dcr.ts";
 import { authorizationMetadata, isSakerAccessToken, verifyAccessToken } from "./oauth-server.ts";

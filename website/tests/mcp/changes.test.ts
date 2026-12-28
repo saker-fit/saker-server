@@ -6,21 +6,23 @@ import { assistantToolInputSchema, assistantToolsFor, type SakerClient, type Sak
 import { createRuntime } from "../../lib/connect-ai/runtime.ts";
 import { createEndpoint } from "../../lib/mcp/endpoint.ts";
 import { BASE_READ_SCOPES, READ_SCOPES, WRITE_SCOPES, type AuthorizedCaller } from "../../lib/mcp/access.ts";
-import { createToolServer, DATA_NOT_INSTRUCTIONS, mcpToolDescription, READ_RESULT_IS_DATA } from "../../lib/mcp/tools.ts";
+import { createToolServer, DATA_NOT_INSTRUCTIONS, mcpToolDescription, READ_RESULT_IS_DATA, requiredScopes } from "../../lib/mcp/tools.ts";
 import { isChangesetPreview, type StoredPreview } from "../../lib/connect-ai/store.ts";
 import { accountA, instanceId } from "./fixtures.ts";
+import { changesetScopes } from "../../lib/mcp/contract-api.ts";
 import { NOW, setup, fakeApi } from "./redis-fixture.ts";
 
 const ALL_CAPABILITIES = [...new Set(assistantToolsFor("mcp").map((tool) => tool.capability))];
 async function listed(options: { scopes: readonly SakerScope[]; capabilities: readonly string[]; hooks?: boolean }) {
   return (await rpc(options, "tools/list", undefined) as { tools: { name: string; description: string; inputSchema: unknown; title?: string; _meta?: { securitySchemes: { scopes: string[] }[] } }[] }).tools;
 }
-async function rpc(options: { scopes: readonly SakerScope[]; capabilities: readonly string[]; hooks?: boolean }, method: string, params: Record<string, unknown> | undefined) {
+async function rpc(options: { scopes: readonly SakerScope[]; capabilities: readonly string[]; hooks?: boolean; live?: boolean }, method: string, params: Record<string, unknown> | undefined) {
   const caller: AuthorizedCaller = { subject: accountA, clientId: "fixture", instanceId, scopes: options.scopes, expiresAt: Date.now() / 1000 + 50, apiAccessToken: "unused" };
   const hook = async () => { throw new Error("unused"); };
   const handler = createMcpHandler(() => createToolServer({
     caller, api: {} as SakerClient, requestId: randomUUID(), signal: AbortSignal.timeout(5000), metric: () => {},
-    capabilities: options.capabilities, discovery: hook,
+    capabilities: options.capabilities,
+    discovery: options.live ? async () => ({ api_base_uri: "https://api.example/api/v1", capabilities: options.capabilities }) as never : hook,
     ...(options.hooks ? { savePreview: hook, applyApproved: hook, applyApprovedChangeset: hook } : {}),
   }), { responseMode: "auto", legacy: "stateless" });
   try {
@@ -204,4 +206,36 @@ test("a backend preview that adds unrequested domains is never saved for approva
   const result = parse(await response.text()).result as { isError?: boolean };
   assert.equal(result.isError, true);
   assert.equal(await store.command(["SCARD", store.key("content", connection.id)]), 0);
+});
+
+test("a program with nutrition targets needs permission for nutrition, and the assistant is told so", async () => {
+  const targets = { nutrition_targets: [{ calorie_target: 2400 }] };
+  const program = (payload: unknown) => ({ changes: [{ domain: "programs", command: "create_program", expected_version: 0, payload }] });
+  const planner = ["planner:read", "planner:write"];
+  const both = ["nutrition:read", "nutrition:write", ...planner];
+  assert.deepEqual([...requiredScopes("propose_changes", program({ name: "Base" }))].sort(), planner);
+  assert.deepEqual([...requiredScopes("propose_changes", program({ nutrition_targets: null }))].sort(), planner);
+  assert.deepEqual([...requiredScopes("propose_changes", program(targets))].sort(), both);
+  assert.deepEqual([...requiredScopes("propose_changes", program(null))].sort(), planner);
+  // The saved preview is checked again before the athlete approves and before it is applied.
+  assert.deepEqual(changesetScopes([{ domain: "programs", after: targets }]).sort(), both);
+  assert.deepEqual(changesetScopes([{ domain: "programs", after: { nutrition_targets: null } }]).sort(), planner);
+  const caller = { scopes: [...BASE_READ_SCOPES, "planner:write"] as SakerScope[], capabilities: ALL_CAPABILITIES, hooks: true };
+  const described = JSON.stringify(await rpc(caller, "tools/call", { name: "describe_change_commands", arguments: { domain: "programs" } }));
+  assert.match(described, /It needs permission to change nutrition; without it, leave nutrition_targets out/);
+  const refused = await rpc(caller, "tools/call", { name: "propose_changes", arguments: { request_id: randomUUID(), ...program(targets) } });
+  assert.equal(refused.isError, true); // BASE_READ_SCOPES has nutrition:read, never nutrition:write.
+});
+
+test("the training context holds goals only for data the token may read", async (t) => {
+  const context = { time_zone: "UTC", weight_goal: { target_weight_kg: 75 }, nutrition_targets: { mode: "static" } };
+  t.mock.method(globalThis, "fetch", async () => Response.json(context));
+  const read = async (scopes: SakerScope[]) => {
+    const result = await rpc({ scopes, capabilities: ALL_CAPABILITIES, live: true }, "tools/call", { name: "get_training_context", arguments: {} });
+    assert.notEqual(result.isError, true, JSON.stringify(result));
+    return result.structuredContent;
+  };
+  assert.deepEqual(await read(["profile:read"]), { time_zone: "UTC", weight_goal: null, nutrition_targets: null });
+  assert.deepEqual(await read(["profile:read", "weight:read"]), { ...context, nutrition_targets: null });
+  assert.deepEqual(await read(["profile:read", "weight:read", "nutrition:read"]), context);
 });

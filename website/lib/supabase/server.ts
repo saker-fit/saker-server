@@ -1,21 +1,26 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import type { Database } from "./database.types.ts";
+import { createAuthFetch } from "./auth-fetch.ts";
 import { supabaseCookieOptions } from "./cookie-options.ts";
 import { getSupabaseAnonKey, getSupabaseUrl } from "./env.ts";
 
-export async function createSupabaseServerClient() {
+/** `signingOut`: the session's cookies go away whatever the sign-in service answers. */
+export async function createSupabaseServerClient({ signingOut = false }: { signingOut?: boolean } = {}) {
   const cookieStore = await cookies();
+  const authFetch = createAuthFetch(headers);
 
   return createServerClient<Database>(getSupabaseUrl(), getSupabaseAnonKey(), {
     cookieOptions: supabaseCookieOptions(),
+    global: { fetch: authFetch.fetch },
     cookies: {
       getAll() {
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
+        if (!signingOut && authFetch.dropsLimitedSession(cookiesToSet)) return;
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
             cookieStore.set(name, value, options);
@@ -26,6 +31,14 @@ export async function createSupabaseServerClient() {
       },
     },
   });
+}
+
+/** Drops this browser's session cookies without asking the sign-in service. Server Functions and Route Handlers only. */
+export async function forgetSessionCookies(): Promise<void> {
+  const cookieStore = await cookies();
+  for (const { name } of cookieStore.getAll()) {
+    if (/^sb-.+-auth-token(\.\d+)?$/.test(name)) cookieStore.delete(name);
+  }
 }
 
 type SessionResponseFactory = (requestHeaders: Headers) => NextResponse;
@@ -48,13 +61,16 @@ export async function updateSession(
 
   let response = createResponse();
 
+  const authFetch = createAuthFetch(() => request.headers);
   const supabase = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
     cookieOptions: supabaseCookieOptions(),
+    global: { fetch: authFetch.fetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
+        if (authFetch.dropsLimitedSession(cookiesToSet)) return;
         cookiesToSet.forEach(({ name, value }) => {
           request.cookies.set(name, value);
         });

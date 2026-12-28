@@ -25,6 +25,9 @@ export function normalizeInternalRedirectPath(
     if (url.origin !== INTERNAL_REDIRECT_ORIGIN) {
       return fallbackPath;
     }
+    // Removing dot segments can leave "//host" ("/.//host"), which a browser
+    // reads as another site.
+    if (url.pathname.startsWith("//")) return fallbackPath;
 
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {

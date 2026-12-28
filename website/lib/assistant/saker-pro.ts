@@ -1,7 +1,6 @@
 /**
  * Saker Pro on the website (ADR-0009). Off unless the public build flag
- * NEXT_PUBLIC_SAKER_PRO_ENABLED is exactly "true". Saker Pro is sold only in the
- * Saker app; the website has no checkout.
+ * NEXT_PUBLIC_SAKER_PRO_ENABLED is exactly "true".
  */
 export function sakerProEnabled(
   env: Record<string, string | undefined> = {

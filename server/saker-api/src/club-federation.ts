@@ -12,6 +12,7 @@
 // It reaches this server's database as the Saker API's restricted role and other servers
 // through their Saker API, with one token per membership, over the same guarded transport.
 import {
+  apiBelongsToOrigin,
   createGuardedTransport,
   isRecord,
   type FederationFunction,
@@ -47,6 +48,7 @@ export const clubViewerOperations = [
   'club',
   'posts',
   'members',
+  'expedition',
   'create_post',
   'delete_post',
   'set_membership',
@@ -190,7 +192,7 @@ export function createClubFederationWorker(
     if (
       body.canonical_origin !== origin ||
       typeof base !== 'string' ||
-      !/^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?\/api\/v1$/.test(base) ||
+      !apiBelongsToOrigin(base, origin) ||
       !Array.isArray(body.capabilities) ||
       !body.capabilities.includes(clubFederationCapability)
     )

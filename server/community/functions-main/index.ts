@@ -2,7 +2,12 @@
 // functions named here are reachable. Each one checks the caller's sign-in itself.
 const functions: Record<string, string[]> = {
   'delete-account': ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'],
-  'off-text-search': ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'OFF_USER_AGENT'],
+  'off-text-search': [
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'OFF_USER_AGENT',
+  ],
   // Woken by this server's database with a Vault secret it checks itself
   // (community.sql sets the secret up). Phones on this server get pushes
   // through the Saker push gateway (content-free).

@@ -5,3 +5,6 @@ database-restore.log
 roles-restore.log
 .env.before-restore-*
 .env.tmp.*
+restore-latest.sh
+rclone/
+foods-data/

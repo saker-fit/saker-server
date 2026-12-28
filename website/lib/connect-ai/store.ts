@@ -232,6 +232,7 @@ export class ConnectionStore {
       "aes-256-gcm",
       Buffer.from(this.config.encryptionKey, "hex"),
       bytes.subarray(0, 12),
+      { authTagLength: 16 }, // A shortened tag is refused, not half checked.
     );
     cipher.setAuthTag(bytes.subarray(12, 28));
     return JSON.parse(

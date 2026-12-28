@@ -10,7 +10,8 @@ WORKDIR /site
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 COPY vendor ./vendor
-RUN npm ci --no-audit --no-fund
+# Nothing the build needs has an install script, so no package may run one.
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 
 # The server's public address, for example https://fit.example.com

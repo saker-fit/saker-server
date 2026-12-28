@@ -1,11 +1,13 @@
 import { useDialogFocus } from '@/components/ui/use-dialog-focus';
 import React, { useMemo, useState, useRef, useCallback, useEffect, useId, useLayoutEffect } from 'react';
 import { Bot, Sparkles, Download, Upload, Smartphone, LogIn, LogOut, X, AlertCircle, FileUp, ClipboardPaste, RefreshCw, Settings, Search, Check, CheckCircle2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useBuilderStore } from './store';
+import { useBuilderStore, markPendingGuestSend, hasPendingGuestSend, clearPendingGuestSend } from './store';
+import { buildCreateAccountUrl } from '@/lib/auth/redirect';
 import { useAuth } from './useAuth';
 import type { LoadedPlanFromSupabaseResult } from './loadFromDevice';
 import { loadDevicePlanIntoBuilder } from './devicePlanImport';
 import { loadCompletedPlannerActivities } from './completedActivities';
+import { hasOnlyStarterPlanTargets } from './premadeTemplates';
 import CompileReviewModal from './CompileReviewModal';
 import {
     compileBuilderPlan,
@@ -122,14 +124,92 @@ const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
     );
 };
 
+/* ─── Guest Send Modal ─────────────────────────────────────────── */
+
+/** Shown to a signed-out visitor who presses Send to Device. */
+const GuestSendModal: React.FC<{
+    open: boolean;
+    onClose: () => void;
+    onSignIn: () => void;
+    signInAvailable: boolean;
+}> = ({ open, onClose, onSignIn, signInAvailable }) => {
+    const panelRef=useRef<HTMLDivElement>(null);
+    const dialogId=useId();
+    useDialogFocus(open,panelRef,onClose,false);
+    if (!open) return null;
+
+    return (
+        <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
+            <div
+                ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={dialogId} tabIndex={-1}
+                className="saker-product-dialog max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain p-6"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex items-center justify-between mb-4">
+                    <h3 id={dialogId} className="text-lg font-builder font-semibold text-builder-text">Send to your phone</h3>
+                    <button onClick={onClose} className="rounded-lg p-2 text-builder-muted transition-colors hover:bg-white/5 hover:text-builder-text" aria-label="Close send to phone">
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                <p className="text-sm text-builder-muted font-builder">
+                    Plans go to the Saker app through your free Saker account. Sign in or create one, then pick a start date.
+                    Your plan stays right here while you do.
+                </p>
+                <div className="mt-5 flex flex-col gap-2">
+                    <a
+                        href={buildCreateAccountUrl('/builder')}
+                        onClick={() => markPendingGuestSend()}
+                        className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-builder-accent px-4 text-sm font-builder font-semibold text-white transition-colors hover:bg-builder-accent-hover"
+                    >
+                        <Smartphone className="w-4 h-4" />
+                        <span>Create a free account</span>
+                    </a>
+                    <button
+                        type="button"
+                        disabled={!signInAvailable}
+                        onClick={() => { markPendingGuestSend(); onSignIn(); }}
+                        className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-builder-border px-4 text-sm font-builder font-semibold text-builder-text transition-colors hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <LogIn className="w-4 h-4" />
+                        <span>I already have an account</span>
+                    </button>
+                </div>
+                <p className="mt-4 text-xs text-builder-muted text-center font-builder">
+                    No account needed to keep building. Export saves a copy as a file.
+                </p>
+            </div>
+        </div>
+    );
+};
+
 /* ─── Send to Device Modal ─────────────────────────────────────── */
+
+/** null when the plan has no calorie targets to send. */
+type CalorieTargetsChoice = { replace: boolean; onChange: (replace: boolean) => void } | null;
+
+const CalorieTargetsCheckbox: React.FC<{ choice: CalorieTargetsChoice; disabled: boolean }> = ({ choice, disabled }) => choice && (
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-builder text-builder-text">
+        <input
+            type="checkbox"
+            checked={choice.replace}
+            disabled={disabled}
+            onChange={(event) => choice.onChange(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-builder-accent"
+        />
+        <span>
+            Also replace my calorie targets
+            <span className="block text-xs text-builder-muted">Leave this off to keep the targets you have in the app.</span>
+        </span>
+    </label>
+);
 
 const SendToDeviceModal: React.FC<{
     open: boolean;
     onClose: () => void;
     onSend: (startDate: string) => void;
     sending: boolean;
-}> = ({ open, onClose, onSend, sending }) => {
+    calorieTargets: CalorieTargetsChoice;
+}> = ({ open, onClose, onSend, sending, calorieTargets }) => {
     const [startDate, setStartDate] = useState(() => {
         return getCurrentDateString(); // default to today in the browser's local timezone
     });
@@ -170,6 +250,8 @@ const SendToDeviceModal: React.FC<{
                         This will replace your current plan on the mobile app. Day 1 of your plan will be scheduled for the date above.
                     </p>
 
+                    <CalorieTargetsCheckbox choice={calorieTargets} disabled={sending} />
+
                     <button
                         onClick={() => onSend(startDate)}
                         disabled={sending || !startDate}
@@ -197,7 +279,8 @@ const LoadedPlanSendChoiceModal: React.FC<{
     onUpdateCurrent: () => void;
     onSendAsNew: () => void;
     sending: boolean;
-}> = ({ open, onClose, onUpdateCurrent, onSendAsNew, sending }) => {
+    calorieTargets: CalorieTargetsChoice;
+}> = ({ open, onClose, onUpdateCurrent, onSendAsNew, sending, calorieTargets }) => {
     const panelRef=useRef<HTMLDivElement>(null);
     const dialogId=useId();
     useDialogFocus(open,panelRef,onClose,sending);
@@ -226,6 +309,8 @@ const LoadedPlanSendChoiceModal: React.FC<{
                     <p className="text-sm text-builder-muted font-builder">
                         This draft matches the plan currently loaded on your device.
                     </p>
+
+                    <CalorieTargetsCheckbox choice={calorieTargets} disabled={sending} />
 
                     <button
                         onClick={onUpdateCurrent}
@@ -828,6 +913,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
     const [toasts, setToasts] = useState<ToastMessage[]>([]);
     const [authModalOpen, setAuthModalOpen] = useState(false);
     const [sendModalOpen, setSendModalOpen] = useState(false);
+    const [guestSendModalOpen, setGuestSendModalOpen] = useState(false);
     const [loadedPlanChoiceModalOpen, setLoadedPlanChoiceModalOpen] = useState(false);
     const [importModalOpen, setImportModalOpen] = useState(false);
     const [settingsModalOpen, setSettingsModalOpen] = useState(false);
@@ -1119,6 +1205,15 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
         }
     }, [addToast, collectCurrentPlanIssues, openReviewModal]);
 
+    // A starter plan brings its own calorie targets; replacing the person's goal is their choice.
+    const [targetsChoice, setTargetsChoice] = useState<{ targets: typeof nutritionTargets; replace: boolean } | null>(null);
+    const hasCalorieTargets = builderSettings.nutritionEnabled && Object.keys(nutritionTargets).length > 0;
+    const starterTargets = useMemo(() => hasOnlyStarterPlanTargets(nutritionTargets), [nutritionTargets]);
+    const replaceTargets = targetsChoice?.targets === nutritionTargets ? targetsChoice.replace : !starterTargets;
+    const calorieTargets: CalorieTargetsChoice = hasCalorieTargets
+        ? { replace: replaceTargets, onChange: (replace) => setTargetsChoice({ targets: nutritionTargets, replace }) }
+        : null;
+
     const handleSendToDevice = useCallback(async ({
         publishMode,
         startDate,
@@ -1147,7 +1242,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
             const publishInput = {
                 name: name || 'Untitled Plan', description: description || 'Created with Saker Builder',sessions,weekCount,
                 ...(startDate ? {startDate} : {}),
-                ...(builderSettings.nutritionEnabled ? {nutritionTargets} : {}),exerciseSelectionsBySession,publishMode,
+                ...(builderSettings.nutritionEnabled && (replaceTargets || !hasCalorieTargets) ? {nutritionTargets} : {}),exerciseSelectionsBySession,publishMode,
                 ...(publishMode === 'update_current' && loadedDeviceProgramId != null ? {
                     loadedDeviceProgramId,loadedDeviceRevision:loadedDeviceRevision ?? undefined,loadedDeviceSessionIdentityByBuilderSessionId,
                 } : {}),
@@ -1221,6 +1316,8 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
         description,
         builderSettings.nutritionEnabled,
         nutritionTargets,
+        replaceTargets,
+        hasCalorieTargets,
         onPlanSaved,
     ]);
 
@@ -1260,6 +1357,15 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
             setCheckingLoadedPlan(false);
         }
     }, [addToast, collectCurrentPlanIssues, loadedDeviceProgramId, showPlanIssuesOrToast, user]);
+
+    // A guest who pressed Send to Device and then signed in picks up where they left off.
+    useEffect(() => {
+        if (authLoading || !user || !hasPendingGuestSend()) return;
+        clearPendingGuestSend();
+        // After this render, so the restored draft is in place before the plan check runs.
+        const timer = window.setTimeout(() => void handleSendButtonClick(), 0);
+        return () => window.clearTimeout(timer);
+    }, [authLoading, handleSendButtonClick, user]);
 
     const handleSendAsNewPlan = useCallback(() => {
         setLoadedPlanChoiceModalOpen(false);
@@ -1473,6 +1579,19 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                                     </>
                                 ) : null}
 
+                                {!authLoading && !user ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setGuestSendModalOpen(true)}
+                                        aria-label="Send to Device"
+                                        className="builder-plan-action builder-plan-action-send"
+                                        title="Sign in to send this plan to the Saker app"
+                                    >
+                                        <Smartphone />
+                                        <span>Send to Device</span>
+                                    </button>
+                                ) : null}
+
                                 {!authLoading && user ? (
                                     <button
                                         type="button"
@@ -1612,6 +1731,12 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
 
             {/* Auth Modal */}
             <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+            <GuestSendModal
+                open={guestSendModalOpen}
+                onClose={() => setGuestSendModalOpen(false)}
+                signInAvailable={isConfigured}
+                onSignIn={() => { setGuestSendModalOpen(false); setAuthModalOpen(true); }}
+            />
 
             {/* Import Modal */}
             <ImportModal
@@ -1633,6 +1758,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                 onClose={() => setSendModalOpen(false)}
                 onSend={(startDate) => void handleSendToDevice({ publishMode: 'create_new', startDate })}
                 sending={sending}
+                calorieTargets={calorieTargets}
             />
 
             <LoadedPlanSendChoiceModal
@@ -1641,6 +1767,7 @@ const BuilderHeader: React.FC<BuilderHeaderProps> = ({
                 onUpdateCurrent={() => void handleSendToDevice({ publishMode: 'update_current' })}
                 onSendAsNew={handleSendAsNewPlan}
                 sending={sending}
+                calorieTargets={calorieTargets}
             />
 
             <CompileReviewModal

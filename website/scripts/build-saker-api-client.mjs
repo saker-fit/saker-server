@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 const root = "vendor/api-client";
 const provenance = JSON.parse(readFileSync(root + "/provenance.json", "utf8"));
-if (provenance.commit !== "2cecb98cbbd76f92f402ff1fdc329c53556a9a3b")
+if (provenance.commit !== "76fa05274a861121fffc9f0803e8aa8df18f0036")
   throw new Error("Unreviewed API contract");
 for (const [file, expected] of Object.entries(provenance.files)) {
   const actual = createHash("sha256").update(readFileSync(file)).digest("hex");

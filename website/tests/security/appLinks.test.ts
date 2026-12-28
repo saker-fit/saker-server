@@ -1,13 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANDROID_PACKAGE, androidAppIntent, isEventInstanceId } from "../../lib/app-links.ts";
+import { ANDROID_PACKAGE, androidAppIntent, isEventInstanceId, isFinishCode, isRecipeLinkPath, parseClubInvite, parseServerJoinLink } from "../../lib/app-links.ts";
 
 test("event links accept only an event instance uuid", () => {
   assert.equal(isEventInstanceId("3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b"), true);
   assert.equal(isEventInstanceId("3F2B8C1E-4A5D-4E6F-8A9B-0C1D2E3F4A5B"), true);
   for (const bad of ["", "abc", "3f2b8c1e4a5d4e6f8a9b0c1d2e3f4a5b", "3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b/x", "../login", "3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5g"]) {
     assert.equal(isEventInstanceId(bad), false, bad);
+  }
+});
+
+test("finish-line codes accept only the app's own shape", () => {
+  assert.equal(isFinishCode("ABCDE23456"), true);
+  assert.equal(isFinishCode("abcde23456"), true);
+  for (const bad of [undefined, "", "ABCDE2345", "ABCDE234567", "ABCDE2345O", "ABCDE23451", ["ABCDE23456", "ABCDE23456"]]) {
+    assert.equal(isFinishCode(bad), false, String(bad));
+  }
+});
+
+test("club invites accept only a code and a plain server name", () => {
+  assert.deepEqual(parseClubInvite("abcdef123456"), { code: "ABCDEF123456", server: null });
+  assert.deepEqual(parseClubInvite("ABCDEF123456", "saker.fit"), { code: "ABCDEF123456", server: null });
+  assert.deepEqual(parseClubInvite("ABCDEF123456", "Fit.Example.com:8443"), { code: "ABCDEF123456", server: "fit.example.com:8443" });
+  for (const bad of ["", "ABCDEF12345", "ABCDEF12345Z", "ABCDEF1234567"]) assert.equal(parseClubInvite(bad), null, bad);
+  for (const server of ["", "https://evil.example", "evil.example/path", "user@evil.example", "192.168.1.1", "localhost", ["a.example", "b.example"]]) {
+    assert.equal(parseClubInvite("ABCDEF123456", server), null, String(server));
+  }
+});
+
+test("recipe links accept only a link token or the self-hosted page", () => {
+  assert.equal(isRecipeLinkPath("0123456789abcdef0123456789abcdef"), true);
+  assert.equal(isRecipeLinkPath("server"), true);
+  for (const bad of ["", "abc", "0123456789ABCDEF0123456789ABCDEF", "0123456789abcdef0123456789abcdef0", "servers", "../login"]) {
+    assert.equal(isRecipeLinkPath(bad), false, bad);
   }
 });
 
@@ -42,6 +68,23 @@ test("the Apple app-site association names the real iOS app and the Android App 
   const [detail] = aasa.applinks.details;
   // Saker LLC's Team ID and the iOS bundle id (sakerpro-android ios/Runner).
   assert.equal(detail.appID, "STAMVBUJRB.com.sakerpro.sakerPro");
-  assert.deepEqual(detail.paths, ["/event/*", "/connect-ai/review/*"]);
+  assert.deepEqual(detail.paths, ["/event/*", "/club/*", "/connect-ai/review/*", "/recipe/*", "/join/*"]);
+  assert.deepEqual(detail.components.map((entry: Record<string, string>) => entry["/"]), detail.paths);
   assert.equal(aasa.applinks.details.length, 1);
+});
+
+test("server join links accept a host name and an optional invite code", () => {
+  assert.deepEqual(parseServerJoinLink(["Fit.Example.com", "abcd2345"]), { host: "fit.example.com", code: "ABCD2345" });
+  assert.deepEqual(parseServerJoinLink(["fit.example.com:8443"]), { host: "fit.example.com:8443", code: null });
+  for (const parts of [
+    [],
+    ["192.168.1.5"],
+    ["localhost"],
+    ["saker.fit", "ABCD2345"],
+    ["fit.example.com", "ABCD234O"],
+    ["fit.example.com", "ABCD2345", "x"],
+    ["<script>.example.com"],
+  ]) {
+    assert.equal(parseServerJoinLink(parts), null, parts.join("/"));
+  }
 });

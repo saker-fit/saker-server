@@ -27,7 +27,7 @@ describe("ops design page", () => {
     const module = await import("@/app/ops/design/page");
 
     expect(module.metadata).toMatchObject({
-      title: "Ops Design",
+      title: "Screenshot studio",
       robots: {
         index: false,
         follow: false,
@@ -41,8 +41,7 @@ describe("ops design page", () => {
     render(await OpsDesignPage());
 
     expect(requireAdminPageMock).toHaveBeenCalledWith("/ops/design");
-    expect(screen.getByRole("heading", { name: "Internal design workspace" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to Ops" })).toHaveAttribute("href", "/ops");
+    expect(screen.getByRole("heading", { level: 1, name: "Screenshot studio" })).toBeInTheDocument();
     expect(screen.getByTestId("design-workspace")).toBeInTheDocument();
   });
 });

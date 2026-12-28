@@ -350,6 +350,58 @@ async function runHandledAction(
   }
 }
 
+/** Hides or shows an event someone added (app migration 20261226131000), and closes the report. */
+async function runMemberEventAction(formData: FormData, hide: boolean) {
+  const reportId = requireString(formData, "report_id");
+  const eventId = requireString(formData, "target_id");
+  const reviewerNote = requireNote(formData);
+  if (requireString(formData, "target_type") !== "member_event") throw new Error("This report is not about an event.");
+  const action = hide ? "hide_member_event" : "show_member_event";
+  const payload = { report_id: reportId, target_type: "member_event", target_id: eventId, reviewer_note: reviewerNote };
+
+  await runAdminMutation({
+    action,
+    targetTable: "content_reports",
+    revalidatePaths: ["/ops", "/ops/races", "/ops/reports", `/ops/reports/${encodeURIComponent(reportId)}`, "/ops/audit"],
+    intent: { targetId: reportId, payload },
+    mutate: async ({ supabase, adminUserId }) => {
+      const now = new Date().toISOString();
+      const event = await supabase
+        .from("event_instances")
+        .update(hide ? { approval_status: "rejected", hidden_at: now } : { approval_status: "approved" })
+        .eq("id", eventId)
+        .eq("approval_status", hide ? "approved" : "rejected")
+        .not("place_id", "is", null)
+        .select("id");
+      if (event.error) throw new Error("The event could not be changed. Please try again.");
+      if (!event.data?.length) throw new Error(hide ? "Nothing changed: the event is not public now." : "Nothing changed: the event is not hidden now.");
+      const report = await supabase
+        .from("content_reports")
+        .update({
+          status: "resolved",
+          reviewer_user_id: adminUserId,
+          reviewer_note: reviewerNote,
+          resolution_code: `action_${action}`,
+          resolved_at: now,
+        })
+        .eq("id", reportId)
+        .eq("target_type", "member_event")
+        .eq("target_id", eventId)
+        .select("id");
+      if (report.error || !report.data?.length) throw new Error("The event was changed, but the report is still open. Resolve it by hand.");
+      return { result: null, targetId: reportId, payload };
+    },
+  });
+}
+
+export async function hideMemberEventAction(_: ReportActionState, formData: FormData) {
+  return runHandledAction("Event hidden", () => runMemberEventAction(formData, true));
+}
+
+export async function showMemberEventAction(_: ReportActionState, formData: FormData) {
+  return runHandledAction("Event shown again", () => runMemberEventAction(formData, false));
+}
+
 export async function markReportUnderReviewAction(_: ReportActionState, formData: FormData) {
   return runHandledAction("Report marked under review", async () => {
     await runReportRpcAction({ rpcName: "mark_report_under_review", formData });

@@ -18,6 +18,7 @@ import {
 
 import type { CalendarDay, CalendarModality } from "@/lib/app-calendar/types";
 import {
+  formatCalendarDayLabel,
   formatCalendarDisplayState,
   getCalendarDisplayState,
   weekdayLabels,
@@ -78,7 +79,7 @@ export default function CalendarDayCell({
       ref={setNodeRef}
       type="button"
       aria-pressed={day.isSelected}
-      aria-label={`Select ${day.date}`}
+      aria-label={formatCalendarDayLabel(day, bucket, today)}
       onClick={() => onSelectDate(day.date)}
       className={[
         "flex min-h-28 w-full flex-col rounded-lg border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0f14]",

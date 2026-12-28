@@ -60,6 +60,12 @@ function purchaseLinkBase(base: string | undefined): URL | null {
  * Whether Saker Pro is on sale on saker.fit: the same purchase-link check /pro
  * makes before it offers a checkout. The header's Pro item and the "optional
  * Saker Pro" line follow it, so the site never points at a sale that is off.
+ *
+ * Web checkout is off (owner decision, 2026-12-06: no direct APK, no web
+ * checkout). The privacy policy, terms, refund policy and account deletion page
+ * say Saker Pro is not sold on saker.fit and no longer name Stripe. Before
+ * setting REVENUECAT_WEB_PURCHASE_LINK, put the web checkout text back in those
+ * pages (see git history of site-pages/PrivacyPolicy.tsx before 2026-12-21).
  */
 export function proOnSale(
   base: string | undefined = process.env.REVENUECAT_WEB_PURCHASE_LINK,

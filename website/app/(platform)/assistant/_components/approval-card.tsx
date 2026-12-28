@@ -28,8 +28,8 @@ function display(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number" || typeof value === "string") return String(value);
-  if (Array.isArray(value)) return value.length === 1 ? "1 item" : value.length + " items";
-  return "…";
+  // Deeper than the rows go: still show it, so nothing is approved unseen.
+  return JSON.stringify(value);
 }
 /** Flattens a record into readable field paths, bounded in depth. */
 export function flatten(value: unknown, path: string[] = [], out = new Map<string, string>()) {
@@ -44,10 +44,15 @@ export function flatten(value: unknown, path: string[] = [], out = new Map<strin
 }
 
 function ChangeRows({ before, after }: { before: unknown; after: unknown }) {
+  const [showAll, setShowAll] = useState(false);
   const was = before === null ? new Map<string, string>() : flatten(before);
   const now = after === null ? new Map<string, string>() : flatten(after);
   const fields = [...new Set([...was.keys(), ...now.keys()])];
-  const shown = fields.slice(0, MAX_ROWS);
+  const isChanged = (field: string) => (was.get(field) ?? "—") !== (now.get(field) ?? "—");
+  const changedFields = fields.filter(isChanged);
+  const ordered = [...changedFields, ...fields.filter((field) => !isChanged(field))];
+  const shown = showAll ? ordered : ordered.slice(0, MAX_ROWS);
+  const hiddenChanges = Math.max(0, changedFields.length - shown.length);
   if (before === null && after === null) return <p className="text-sm text-zinc-400">No details.</p>;
   return (
     <>
@@ -57,7 +62,7 @@ function ChangeRows({ before, after }: { before: unknown; after: unknown }) {
         {shown.map((field) => {
           const from = was.get(field) ?? "—";
           const to = now.get(field) ?? "—";
-          const changed = from !== to;
+          const changed = isChanged(field);
           return (
             <li key={field} className={`py-2 text-sm ${changed ? "" : "text-zinc-400"}`}>
               <p className="text-xs text-zinc-500">
@@ -79,7 +84,15 @@ function ChangeRows({ before, after }: { before: unknown; after: unknown }) {
         })}
       </ul>
       {fields.length > shown.length ? (
-        <p className="mt-2 text-xs text-zinc-500">{fields.length - shown.length} more fields not shown. Open the record in Saker for every value.</p>
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className={`mt-2 min-h-11 rounded-md text-left text-sm font-semibold text-blue-200 underline underline-offset-2 hover:text-blue-100 ${focusRing}`}
+        >
+          {hiddenChanges > 0
+            ? `Show all ${fields.length} fields (${hiddenChanges} more ${hiddenChanges === 1 ? "change" : "changes"})`
+            : `Show all ${fields.length} fields`}
+        </button>
       ) : null}
     </>
   );

@@ -41,6 +41,16 @@ export const RATE_LIMITS = {
   search: { name: "search", limit: 60, windowSeconds: 60 },
   /** Calendar move, swap and mark-done. */
   calendarWrite: { name: "calendar-write", limit: 30, windowSeconds: 60 },
+  /** Weigh-ins and food logged, changed or removed on the website. */
+  journalWrite: { name: "journal-write", limit: 60, windowSeconds: 60 },
+  /** Reading a FIT file takes seconds of server time. */
+  fitUpload: { name: "fit-upload", limit: 5, windowSeconds: 60, failClosed: true },
+  /** Batches of a Strava export; a long history is many batches in a row. */
+  stravaImport: { name: "strava-import", limit: 60, windowSeconds: 60 },
+  /** Decodes and re-encodes a picture. */
+  avatarUpload: { name: "avatar-upload", limit: 5, windowSeconds: 60 },
+  /** Guesses at the password from a browser that is already signed in. */
+  passwordCheck: { name: "password-check", limit: 5, windowSeconds: 60 },
   /** Support actions an admin takes on someone's account; counted per admin. */
   adminSupport: { name: "admin-support", limit: 10, windowSeconds: 60 },
   /** The public APK redirect; counted per client, generous for people retrying. */

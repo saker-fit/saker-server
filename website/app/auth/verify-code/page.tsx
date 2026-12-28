@@ -32,6 +32,7 @@ export default async function VerifyCodePage({
               Enter the 6-digit code we sent to <strong className="text-builder-text">{pending.email}</strong>.
             </p>
             <VerifyCodeForm
+              email={pending.email}
               next={next}
               initialCooldown={resendCooldownSeconds(pending)}
               sendOnOpen={pending.sentAt === 0}

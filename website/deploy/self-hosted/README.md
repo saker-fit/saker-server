@@ -48,10 +48,22 @@ These need Saker Cloud and are not served (`lib/self-hosted.mjs`):
 - Saker Cloud's privacy policy, terms, refund policy and support pages: they
   lead to `/about-server`, which shows the operator's name, privacy notice and
   contact from the server's discovery document.
-- The admin area (`/ops`), Arena, and Connect AI (`/mcp`, `/oauth`,
-  `/connect-ai`): assistants sign in through saker.fit.
+- The admin pages for Saker Cloud's own catalogues and services (food flags,
+  challenges, race review, medals, health, screenshot studio), Arena, and
+  Connect AI (`/mcp`, `/oauth`, `/connect-ai`): assistants sign in through
+  saker.fit.
 - Cloudflare Turnstile on sign-in: the server's own sign-in service has no
   CAPTCHA.
+
+## Admin pages for the operator
+
+The rest of the admin area runs for the server's operator: content reports
+(`/ops/reports`, where `/ops` leads), the word filter, accounts, other servers
+(blocking a server, following and clubs across servers) and the audit log.
+The operator gives their own account the admin role with the kit's
+`./users.sh admin EMAIL`. As on Saker Cloud, the pages open only after
+two-step verification: the first visit to `/ops` asks the operator to set up
+an authenticator app.
 
 ## Behind the gateway
 

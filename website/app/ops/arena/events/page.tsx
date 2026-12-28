@@ -343,7 +343,7 @@ function EventManagementForms({
   worlds: ArenaWorldOption[];
 }) {
   return (
-    <article className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+    <article className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">{event.title}</h2>
@@ -418,9 +418,9 @@ export default async function OpsArenaEventsPage({
   return (
     <>
       <OpsPagination path="/ops/arena/events" params={resolvedSearchParams} page={page} hasMore={rows.length > OPS_PAGE_SIZE} />
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+      <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
         <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">Ops / Arena</p>
-        <h1 className="mt-3 text-3xl font-semibold">Official Arena events</h1>
+        <h1 className="mt-3 font-headline text-3xl font-bold tracking-tight">Official Arena events</h1>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-builder-muted">
           Create and manage official Arena event metadata for scheduled races. This creates an
           official Arena event visible to users when published. Live timing/rankings require
@@ -489,7 +489,7 @@ export default async function OpsArenaEventsPage({
         ))}
 
         {events.length === 0 ? (
-          <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
+          <section className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8">
             <p className="text-sm text-builder-muted">No Arena events matched the current filters.</p>
           </section>
         ) : null}

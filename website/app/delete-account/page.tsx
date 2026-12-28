@@ -47,9 +47,8 @@ export default async function DeleteAccountPage({
         <div className="mt-8 rounded-3xl border border-red-500/40 bg-red-500/10 p-6">
           <h2 className="text-lg font-semibold text-red-100">This action is permanent.</h2>
           <p className="mt-3 text-sm leading-6 text-red-50/90">
-            The live deletion flow permanently removes your Saker account and app-controlled cloud
-            data handled by the backend. This cannot be undone. If the backend deletion call fails,
-            no success message is shown and this page stays in an error state instead.
+            This permanently removes your Saker account and the data Saker stores for it. This cannot
+            be undone. If the deletion fails, this page shows an error instead of a success message.
           </p>
         </div>
 
@@ -59,7 +58,7 @@ export default async function DeleteAccountPage({
             <li>Your Saker authentication account and signed-in access to app-controlled services.</li>
             <li>Your Saker profile, settings, and app-controlled cloud records tied to your account.</li>
             <li>Uploaded media and files stored in Saker-managed cloud storage.</li>
-            <li>Social or shared content and related app-controlled records removed by the live backend flow.</li>
+            <li>Social or shared content and related app-controlled records.</li>
           </ul>
 
           <h2 className="mt-6 text-lg font-semibold text-builder-text">What Saker does not directly delete</h2>

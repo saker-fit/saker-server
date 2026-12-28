@@ -134,7 +134,8 @@ function settingsData(): SettingsData {
 }
 
 function createExportResponse(status = 200) {
-  return new Response(new Blob(["{}"], { type: "application/json" }), {
+  // A string body: Node 22's Response cannot read jsdom's Blob.
+  return new Response("{}", {
     status,
     headers: {
       "Content-Disposition": 'attachment; filename="saker-athlete-profile-2026-05-20.json"',
@@ -148,6 +149,14 @@ describe("settings page", () => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("names the avatar file field and lets it shrink, and splits the account card only on very wide screens", () => {
+    render(<SakerSettingsPage data={settingsData()} />);
+    expect(screen.getByLabelText("Choose a new avatar picture")).toHaveClass("min-w-0");
+    const split = document.querySelector('input[name="email"]')?.closest("form")?.parentElement?.parentElement;
+    expect(split?.className).toContain("2xl:grid-cols-");
+    expect(split?.className).not.toMatch(/(^|\s)(lg|xl):grid-cols-/);
   });
 
   it("renders all release settings sections and persisted values", () => {

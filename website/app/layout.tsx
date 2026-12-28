@@ -14,20 +14,20 @@ export const metadata: Metadata = {
     template: "%s | Saker",
   },
   description:
-    "Saker is the training platform for hybrid athletes: log sessions on your phone, and plan and review your training on the web.",
+    "Saker is a free fitness app for lifting, cardio, food and training plans, with a web builder. No ads, no paywall on tracking.",
   openGraph: {
     type: "website",
     siteName: "Saker",
     title: "Saker",
     description:
-      "Log sessions on mobile, build plans on the web, and manage official events securely on saker.fit.",
+      "Log lifting, cardio and food on your phone, and build training plans on the web. Free, with no ads.",
   },
   ...(smartBanner ? { itunes: smartBanner } : {}),
   twitter: {
     card: "summary_large_image",
     title: "Saker",
     description:
-      "Log sessions on mobile, build plans on the web, and manage official events securely on saker.fit.",
+      "Log lifting, cardio and food on your phone, and build training plans on the web. Free, with no ads.",
   },
 };
 

@@ -8,7 +8,9 @@
 --
 -- It reads names and types only (no rows): every column of every public table,
 -- the public enums, and the public functions that the `authenticated` role or
--- the service role may call.
+-- the service role may call. From the other schemas only the names of tables that hold rows
+-- about a person, with the columns that say so: tests/web-auth/data-export.test.ts uses them
+-- to check that "Download all my data" includes or explains every one.
 with cols as (
   select c.table_name,
          string_agg(
@@ -39,12 +41,23 @@ enums as (
     join pg_namespace n on n.oid = t.typnamespace
     join pg_enum e on e.enumtypid = t.oid
    where n.nspname = 'public'
+   group by 1),
+others as (
+  select n.nspname || '.' || c.relname as table_name, string_agg(a.attname, ',' order by a.attnum) as people
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+   where n.nspname in ('private', 'saker_fed')
+     and c.relkind in ('r', 'p')
+     and a.atttypid = 'uuid'::regtype
+     and a.attname ~ '(^|_)(user|owner|author|actor|reporter|recipient|host|creator|member|athlete|coach|sender|friend|inviter)(_id)?$|^created_by'
    group by 1)
 select json_build_object('saker_schema_snapshot_v1', json_build_object(
   'project', 'yhjrpgjglzzwgzvffjmv',
   'latest_migration', (select max(version) from supabase_migrations.schema_migrations),
   'migration_count', (select count(*) from supabase_migrations.schema_migrations),
   'tables', (select json_object_agg(table_name, spec order by table_name) from cols),
+  'other_tables', (select coalesce(json_object_agg(table_name, people order by table_name), '{}'::json) from others),
   'enums', (select coalesce(json_object_agg(typname, labels order by typname), '{}'::json) from enums),
   'functions', (select json_object_agg(proname, overloads order by proname) from fns)
 )) as snapshot;

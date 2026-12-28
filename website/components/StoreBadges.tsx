@@ -13,8 +13,8 @@ export default function StoreBadges({ centered = false }: { centered?: boolean }
   if (!hasAnyDownload(links)) {
     return (
       <p className={`max-w-xl text-sm leading-7 text-slate-300 ${centered ? 'mx-auto text-center' : ''}`}>
-        The Saker app for iPhone and Android is in early access and coming soon to the App Store
-        and Google Play. You can plan on the web today.
+        The Saker app is in early access and coming soon to the App Store for iPhone, then to Google
+        Play for Android. You can plan on the web today.
       </p>
     );
   }

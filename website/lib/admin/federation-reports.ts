@@ -14,7 +14,10 @@ export interface FederationReport {
   commentId: string | null;
   /** `name@their.server` of the post's or the comment's author. */
   handle: string;
+  /** The server "Block" cuts off: the one that sent the text, once the database names it. */
   server: string;
+  /** For a comment: the server its post is on, which sent the comment and the name under it. */
+  postServer: string | null;
   reason: string;
   reporterUserId: string | null;
   reporterNote: string | null;
@@ -66,6 +69,7 @@ export function normalizeFederationReport(row: Record<string, unknown>): Federat
     commentId: text(row.remote_comment_id),
     handle: text(row.handle) ?? "unknown",
     server: text(row.server) ?? "unknown",
+    postServer: targetType === "remote_comment" ? text(snapshot.post_server) : null,
     reason: text(row.reason) ?? "other",
     reporterUserId: text(row.reporter_user_id),
     reporterNote: text(row.reporter_note),

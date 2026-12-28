@@ -1,4 +1,5 @@
 import FilterBar from "@/app/ops/_components/filter-bar";
+import PageHeader from "@/app/ops/_components/page-header";
 import OpsPagination from "@/app/ops/_components/pagination";
 import { opsPage, OPS_PAGE_SIZE } from "@/lib/admin/pagination";
 import { requireAdminPage } from "@/lib/auth/admin";
@@ -46,10 +47,12 @@ export default async function AdminAuditPage({
 
   return (
     <>
-      <FilterBar
-        title="Admin audit logs"
-        description="Every admin mutation is recorded with a sanitized payload."
-      >
+      <PageHeader
+        eyebrow="System"
+        title="Audit log"
+        description="Every admin change, and every time an account was looked up or opened, with who did it and when. A change marked failed or pending may still have happened: check the target before trying again."
+      />
+      <FilterBar title="Filter">
         <form className="grid gap-3 md:grid-cols-5">
           <input name="operation_id" aria-label="Audit operation reference" defaultValue={filters.operationId} placeholder="Audit operation reference UUID" className="rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm" />
           <select name="journal_status" aria-label="Audit outcome" defaultValue={filters.journalStatus} className="rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm">
@@ -98,7 +101,7 @@ export default async function AdminAuditPage({
         {logs.map((log) => (
           <article
             key={log.id}
-            className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6"
+            className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

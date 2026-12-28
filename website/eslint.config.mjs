@@ -34,7 +34,8 @@ export default defineConfig([
     // Builder, so an inline style silently does nothing there. Use classes,
     // SVG attributes, or components/ui/ProgressFill for a dynamic width.
     files: ["app/**/*.tsx", "components/**/*.tsx", "site-pages/**/*.tsx", "lib/**/*.tsx"],
-    ignores: ["app/builder/**"],
+    // An opengraph-image is drawn as a picture on the server, from inline styles only.
+    ignores: ["app/builder/**", "app/**/opengraph-image.tsx"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -56,6 +57,7 @@ export default defineConfig([
       "lib/admin/mutate.ts",
       "lib/account-deletion/**",
       "lib/auth/email-ownership.ts",
+      "lib/share/shared-event.ts",
       "app/api/ops/**",
     ],
     rules: {

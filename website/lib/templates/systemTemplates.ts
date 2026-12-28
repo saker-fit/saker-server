@@ -256,5 +256,3 @@ export function getBundledSystemTemplateLibraryItems(): TemplateLibraryItem[] {
     };
   });
 }
-
-export const BUNDLED_SYSTEM_TEMPLATE_SEEDS = SYSTEM_TEMPLATE_SEEDS;

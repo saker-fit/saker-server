@@ -6,6 +6,12 @@ and the rest) live on your own machine instead of Saker Cloud. You use the
 normal Saker app from the App Store or Google Play: on the sign-in screen tap
 **Use my own server** and enter your server's address.
 
+> **Already running a server? If you ever restored a backup with version
+> 0.10.2 or older, run `./update.sh` now.** That version's restore left the
+> database more open than it should be. Version 0.11.0 closes it by itself the
+> first time it starts, and your data stays as it is. See
+> [If you ever restored a backup](server/community/README.md#if-you-ever-restored-a-backup).
+
 What you get:
 
 - The full app on your own data, with the same features as Saker Cloud.
@@ -85,6 +91,7 @@ A server for keeps wants a machine that stays on: 4 GB of memory, 2 cores and
 | `server/saker-api` | The Saker API (AI, following across servers, weather) |
 | `server/self-host` | Pinned image versions and the parts taken from Supabase's self-hosting setup |
 | `supabase` | The database changes and server functions |
+| `custom_components`, `hacs.json` | The [Home Assistant](HOME_ASSISTANT.md) integration |
 | `website` | The Saker website, built for your server |
 
 The Saker app itself is not in this repository.

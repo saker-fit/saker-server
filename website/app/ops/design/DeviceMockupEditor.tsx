@@ -128,7 +128,7 @@ export default function DeviceMockupEditor({
 
   return (
     <div className="grid min-w-0 gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <section className="space-y-4 rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+      <section className="space-y-4 rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
         <div>
           <h2 className="text-xl font-semibold">Device Mockup</h2>
           <p className="mt-1 text-sm text-builder-muted">
@@ -296,7 +296,7 @@ export default function DeviceMockupEditor({
         </FormField>
       </section>
 
-      <section className="min-w-0 rounded-3xl border border-builder-border bg-builder-surface/70 p-6">
+      <section className="min-w-0 rounded-2xl border border-builder-border bg-builder-surface/40 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-semibold">Live Preview</h3>

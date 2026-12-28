@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import PageHeader from "@/app/ops/_components/page-header";
 
 import DesignWorkspace from "@/app/ops/design/DesignWorkspace";
 import { requireAdminPage } from "@/lib/auth/admin";
 
 export const metadata: Metadata = {
-  title: "Ops Design",
+  title: "Screenshot studio",
   description: "Internal admin design utility for preparing website-ready screenshot assets.",
   robots: {
     index: false,
@@ -18,22 +18,11 @@ export default async function OpsDesignPage() {
 
   return (
     <>
-      <section className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8">
-        <p className="text-xs uppercase tracking-[0.3em] text-builder-muted">Ops / Design</p>
-        <h1 className="mt-3 text-3xl font-semibold">Internal design workspace</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-builder-muted">
-          Turn raw app screenshots into lightweight website assets with fixed presets and local PNG
-          export. Files stay in the browser for this v1 utility.
-        </p>
-        <div className="mt-4">
-          <Link
-            href="/ops"
-            className="rounded-xl border border-builder-border px-4 py-2 text-sm text-builder-text"
-          >
-            Back to Ops
-          </Link>
-        </div>
-      </section>
+      <PageHeader
+        eyebrow="Tools"
+        title="Screenshot studio"
+        description="Turn raw app screenshots into light website and store images with fixed presets. Files stay in your browser; nothing is uploaded."
+      />
 
       <DesignWorkspace />
     </>

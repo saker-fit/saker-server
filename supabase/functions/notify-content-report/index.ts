@@ -19,7 +19,7 @@
 //   REPORT_NOTIFY_TO             operator address that receives the email
 //   REPORT_NOTIFY_FROM           verified Resend sender, e.g.
 //                                "Saker Reports <reports@saker.fit>"
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
+import 'jsr:@supabase/functions-js@2.120.0/edge-runtime.d.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const TARGET_TYPES = new Set([
@@ -33,6 +33,8 @@ const TARGET_TYPES = new Set([
   // Club names and descriptions, and club posts (migration 20261212140000).
   'club',
   'club_post',
+  // Events members add to Event Passport (migration 20261226131000).
+  'member_event',
 ]);
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

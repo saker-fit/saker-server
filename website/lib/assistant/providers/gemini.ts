@@ -61,6 +61,7 @@ export function geminiRequestBody(request: CompletionRequest) {
   return {
     systemInstruction: { parts: [{ text: request.system }] },
     contents: geminiContents(request.messages),
+    ...(request.model.startsWith("gemini-3") ? { generationConfig: { thinkingConfig: { thinkingLevel: "low" } } } : {}),
     ...(request.tools.length
       ? {
           tools: [

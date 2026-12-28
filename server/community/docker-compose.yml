@@ -7,8 +7,17 @@
 # inside the Docker network.
 name: saker-community
 
+# Every long-running service: restarts with the computer, cannot gain privileges it
+# did not start with, and keeps at most 30 MB of logs.
 x-restart: &restart
   restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 services:
   db:
@@ -58,7 +67,10 @@ services:
       - ./migrate.sh:/saker/migrate.sh:ro
       - ./seed:/saker/seed:ro
       - ./community.sql:/saker/community.sql:ro
+      - ./invites.sql:/saker/invites.sql:ro
       - ./federation.sql:/saker/federation.sql:ro
+      - ./grants.sql:/saker/grants.sql:ro
+      - ./grants.tsv:/saker/grants.tsv:ro
     environment:
       PGHOST: db
       PGPORT: "5432"
@@ -92,6 +104,21 @@ services:
       GOTRUE_SITE_URL: ${SAKER_ORIGIN}
       GOTRUE_URI_ALLOW_LIST: ${SAKER_ORIGIN}/**,fit.saker.app://**,https://saker.fit/**
       GOTRUE_DISABLE_SIGNUP: ${SAKER_DISABLE_SIGNUP:-false}
+      # Limits per visitor address, which Caddy puts in this header. Without it the
+      # sign-in service applies no limits at all. Password sign-ins and token
+      # refreshes: 60 per 5 minutes after a burst of 30.
+      # The same rule as the app and Saker Cloud for a new password: at least 10 characters,
+      # with upper and lower case letters and a number. Older, shorter passwords still sign in.
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+      # Links in sign-in emails work for an hour.
+      GOTRUE_MAILER_OTP_EXP: "3600"
+      GOTRUE_RATE_LIMIT_HEADER: X-Saker-Client-IP
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: ${SAKER_SIGNIN_RATE_LIMIT:-60}
+      # Invite-only sign-ups (SAKER_INVITE_ONLY): every sign-up must carry a code
+      # made with ./users.sh invite (invites.sql).
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: ${SAKER_INVITE_ONLY:-false}
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/saker_community/before_user_created
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
@@ -115,6 +142,14 @@ services:
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      # The app asks for a 6-digit code, so these emails carry one (emails/). The
+      # sign-up email has no link on purpose: a link would confirm the account
+      # without saving the password of the person who opens it.
+      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Your Saker code: {{ .Token }}"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Your Saker reset code: {{ .Token }}"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://caddy:8001/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://caddy:8001/recovery.html
 
   rest:
     <<: *restart
@@ -130,6 +165,8 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_ADMIN_SERVER_PORT: "3001"
       PGRST_ADMIN_SERVER_HOST: localhost
+      # The database description is not handed to anyone who asks.
+      PGRST_OPENAPI_MODE: disabled
       PGRST_JWT_SECRET: ${JWT_SECRET}
       PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_EXP: "3600"
@@ -140,12 +177,11 @@ services:
     # The pinned Supabase Storage image plus Saker's upload-parser security fix.
     build:
       context: ../self-host/storage-security
-    image: ${COMPOSE_PROJECT_NAME:-saker-community}-storage:local
+    # start.sh sets SAKER_STORAGE_IMAGE to the release's ready-made image when there is one.
+    image: ${SAKER_STORAGE_IMAGE:-${COMPOSE_PROJECT_NAME:-saker-community}-storage:local}
     depends_on:
       db:
         condition: service_healthy
-      imgproxy:
-        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"]
       interval: 5s
@@ -166,24 +202,12 @@ services:
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
       TENANT_ID: saker
       REGION: local
-      ENABLE_IMAGE_TRANSFORMATION: "true"
-      IMGPROXY_URL: http://imgproxy:5001
+      # Saker resizes pictures on the phone, so the server needs no image service.
+      ENABLE_IMAGE_TRANSFORMATION: "false"
       S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
       S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
     volumes:
       - objects:/var/lib/storage
-
-  imgproxy:
-    <<: *restart
-    image: darthsim/imgproxy:v3.31.4@sha256:73c5dda13199745b0d2d00e4149d4a589c5b2e205dbf335ca05eca8276b54712
-    volumes:
-      - objects:/var/lib/storage:ro
-    environment:
-      IMGPROXY_BIND: ":5001"
-      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
-      IMGPROXY_USE_ETAG: "true"
-      IMGPROXY_AUTO_WEBP: "true"
-      IMGPROXY_MAX_SRC_RESOLUTION: "16.8"
 
   functions:
     <<: *restart
@@ -216,7 +240,8 @@ services:
     <<: *restart
     build:
       context: ../saker-api
-    image: ${COMPOSE_PROJECT_NAME:-saker-community}-api:local
+    # start.sh sets SAKER_API_IMAGE to the release's ready-made image when there is one.
+    image: ${SAKER_API_IMAGE:-${COMPOSE_PROJECT_NAME:-saker-community}-api:local}
     network_mode: service:caddy
     depends_on:
       caddy:
@@ -231,7 +256,11 @@ services:
       SAKER_API_BASE_URI: ${SAKER_ORIGIN}/api/v1
       SAKER_AUTH_ISSUER: ${SAKER_ORIGIN}/auth/v1
       SAKER_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
-      SAKER_TRUST_PROXY_CIDRS: none
+      # Caddy, in the same network namespace, sets X-Forwarded-For to the visitor's address.
+      SAKER_TRUST_PROXY_CIDRS: 127.0.0.1/32
+      # Tells the app to ask for an invite code when signing up (start.sh turns
+      # it off while sign-ups are closed).
+      SAKER_SIGNUP_INVITE_ONLY: ${SAKER_SIGNUP_INVITE_ONLY:-${SAKER_INVITE_ONLY:-false}}
       # The assistant reads and changes a person's own data through these
       # routes, always with that person's own sign-in. Device sync stays off:
       # no account is on its allowlist.
@@ -250,6 +279,11 @@ services:
       SAKER_OPERATOR_AI_ENABLED: ${SAKER_OPERATOR_AI_ENABLED:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SAKER_AI_DAILY_BUDGET_USD: ${SAKER_AI_DAILY_BUDGET_USD:-5}
+      # Or AI from a model the operator runs, such as Ollama (README). Set
+      # with SAKER_OPERATOR_AI_ENABLED; it takes the place of the key above.
+      SAKER_LOCAL_AI_URL: ${SAKER_LOCAL_AI_URL:-}
+      SAKER_LOCAL_AI_MODEL: ${SAKER_LOCAL_AI_MODEL:-}
+      SAKER_LOCAL_AI_KEY: ${SAKER_LOCAL_AI_KEY:-}
       # Following people on other Saker servers. This container reaches the
       # federation functions in this server's own database as a restricted
       # database role that can run those functions and read no table.
@@ -259,10 +293,16 @@ services:
       SAKER_SEMANTIC_DATABASE_URL: postgres://saker_semantic:${SAKER_API_DB_PASSWORD}@db:5432/postgres
       SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE: ${SAKER_FOLLOW_FEDERATION_ALLOW_PRIVATE:-false}
       SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS: ${SAKER_FOLLOW_FEDERATION_INTERVAL_SECONDS:-30}
+      # Personal access keys: people's own tools may read their daily summary.
+      SAKER_PERSONAL_KEYS_ENABLED: ${SAKER_PERSONAL_KEYS_ENABLED:-true}
       SAKER_WEATHER_PROXY_ENABLED: ${SAKER_WEATHER_PROXY_ENABLED:-false}
       # Tells the app this server also serves the website (start.sh sets it).
       SAKER_WEBSITE_ENABLED: ${SAKER_WEBSITE_ENABLED:-false}
       OWM_API_KEY: ${OWM_API_KEY:-}
+      # The verified USDA food list: ./foods.sh loads it and turns this on. FDC_API_KEY
+      # (optional, free from USDA) adds barcode lookups of packaged foods.
+      SAKER_FOOD_CATALOG_ENABLED: ${SAKER_FOOD_CATALOG_ENABLED:-false}
+      FDC_API_KEY: ${FDC_API_KEY:-}
       SAKER_LOG_LEVEL: ${SAKER_LOG_LEVEL:-warn}
 
   # The saker.fit website for this server, built from a copy of the website
@@ -291,6 +331,9 @@ services:
       HOSTNAME: 127.0.0.1
       PORT: "3100"
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      # Where the website signs people in: straight through Caddy, which then
+      # counts each visitor's sign-ins by their own address.
+      SAKER_INTERNAL_ORIGIN: http://127.0.0.1:8000
       SAKER_API_ORIGIN: ${SAKER_ORIGIN}
       SAKER_API_BASE_URI: ${SAKER_ORIGIN}/api/v1
       SAKER_API_INSTANCE_ID: ${SAKER_INSTANCE_ID}
@@ -298,7 +341,7 @@ services:
 
   caddy:
     <<: *restart
-    image: caddy:2.10-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     ports:
       - "${SAKER_HTTP_BIND:-80}:80"
       - "${SAKER_HTTPS_BIND:-443}:443"
@@ -307,10 +350,14 @@ services:
     # shares this network namespace.
     extra_hosts:
       - "${SAKER_LOOPBACK_HOST:-${SAKER_DOMAIN}}:127.0.0.1"
+      # The computer itself, for a model server that runs on it. The API
+      # shares this container's network.
+      - "host.docker.internal:host-gateway"
     environment:
       SAKER_SITE_ADDRESS: ${SAKER_SITE_ADDRESS}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./emails:/srv/emails:ro
       - caddy-data:/data
       - caddy-config:/config
 

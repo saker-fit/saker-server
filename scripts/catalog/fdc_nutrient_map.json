@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "description": "USDA FoodData Central nutrient ids -> Saker nutrient columns (the column field). Saker stores energy in kcal and every other nutrient in grams per 100 g. Sources are tried in order; the first id present on a food wins. Verify every id and unit against the release's nutrient.csv (import_fdc.mjs --nutrient-csv) before each import. RDA values are NASEM DRIs for adults 19-30 (RDA, or AI where no RDA exists), in storage units; ul is listed only where the UL applies to total intake from food.",
+  "units": {
+    "kcal": { "storage_unit": "kcal", "factor": 1 },
+    "g": { "storage_unit": "g", "factor": 1 },
+    "mg": { "storage_unit": "g", "factor": 0.001 },
+    "ug": { "storage_unit": "g", "factor": 0.000001 }
+  },
+  "nutrients": [
+    {
+      "column": "calories",
+      "label": "Energy",
+      "unit": "kcal",
+      "sources": [
+        { "id": 1008, "unit": "kcal" },
+        { "id": 2048, "unit": "kcal" },
+        { "id": 2047, "unit": "kcal" }
+      ],
+      "atwater_fallback": true,
+      "rda": null
+    },
+    {
+      "column": "protein_g",
+      "label": "Protein",
+      "unit": "g",
+      "sources": [{ "id": 1003, "unit": "g" }],
+      "rda": { "adult_female": 46, "adult_male": 56 }
+    },
+    {
+      "column": "fat_g",
+      "label": "Total fat",
+      "unit": "g",
+      "sources": [{ "id": 1004, "unit": "g" }],
+      "rda": null
+    },
+    {
+      "column": "carbs_g",
+      "label": "Carbohydrate",
+      "unit": "g",
+      "sources": [{ "id": 1005, "unit": "g" }],
+      "rda": { "adult_female": 130, "adult_male": 130 }
+    },
+    {
+      "column": "fiber_g",
+      "label": "Fiber",
+      "unit": "g",
+      "sources": [{ "id": 1079, "unit": "g" }],
+      "rda": { "adult_female": 25, "adult_male": 38 }
+    },
+    {
+      "column": "sugar_g",
+      "label": "Sugars",
+      "unit": "g",
+      "sources": [
+        { "id": 2000, "unit": "g" },
+        { "id": 1063, "unit": "g" }
+      ],
+      "rda": null
+    },
+    {
+      "column": "added_sugar_g",
+      "label": "Added sugars",
+      "unit": "g",
+      "sources": [{ "id": 1235, "unit": "g" }],
+      "rda": null
+    },
+    {
+      "column": "fat_saturated_g",
+      "label": "Saturated fat",
+      "unit": "g",
+      "sources": [{ "id": 1258, "unit": "g" }],
+      "rda": null
+    },
+    {
+      "column": "fat_monounsaturated_g",
+      "label": "Monounsaturated fat",
+      "unit": "g",
+      "sources": [{ "id": 1292, "unit": "g" }],
+      "rda": null
+    },
+    {
+      "column": "fat_polyunsaturated_g",
+      "label": "Polyunsaturated fat",
+      "unit": "g",
+      "sources": [{ "id": 1293, "unit": "g" }],
+      "rda": null
+    },
+    {
+      "column": "fat_unsaturated_g",
+      "label": "Unsaturated fat",
+      "unit": "g",
+      "sources": [],
+      "derived_sum": ["fat_monounsaturated_g", "fat_polyunsaturated_g"],
+      "rda": null
+    },
+    {
+      "column": "fat_trans_monoenoic_g",
+      "label": "Trans fat",
+      "unit": "g",
+      "sources": [
+        { "id": 1329, "unit": "g" },
+        { "id": 1257, "unit": "g" }
+      ],
+      "rda": null
+    },
+    {
+      "column": "cholesterol_g",
+      "label": "Cholesterol",
+      "unit": "mg",
+      "sources": [{ "id": 1253, "unit": "mg" }],
+      "rda": null
+    },
+    {
+      "column": "sodium_g",
+      "label": "Sodium",
+      "unit": "mg",
+      "sources": [{ "id": 1093, "unit": "mg" }],
+      "rda": { "adult_female": 1.5, "adult_male": 1.5 }
+    },
+    {
+      "column": "potassium_g",
+      "label": "Potassium",
+      "unit": "mg",
+      "sources": [{ "id": 1092, "unit": "mg" }],
+      "rda": { "adult_female": 2.6, "adult_male": 3.4 }
+    },
+    {
+      "column": "calcium_g",
+      "label": "Calcium",
+      "unit": "mg",
+      "sources": [{ "id": 1087, "unit": "mg" }],
+      "rda": { "adult_female": 1.0, "adult_male": 1.0, "ul": 2.5 }
+    },
+    {
+      "column": "iron_g",
+      "label": "Iron",
+      "unit": "mg",
+      "sources": [{ "id": 1089, "unit": "mg" }],
+      "rda": { "adult_female": 0.018, "adult_male": 0.008, "ul": 0.045 }
+    },
+    {
+      "column": "magnesium_g",
+      "label": "Magnesium",
+      "unit": "mg",
+      "sources": [{ "id": 1090, "unit": "mg" }],
+      "rda": { "adult_female": 0.31, "adult_male": 0.4 }
+    },
+    {
+      "column": "phosphorus_g",
+      "label": "Phosphorus",
+      "unit": "mg",
+      "sources": [{ "id": 1091, "unit": "mg" }],
+      "rda": { "adult_female": 0.7, "adult_male": 0.7, "ul": 4.0 }
+    },
+    {
+      "column": "zinc_g",
+      "label": "Zinc",
+      "unit": "mg",
+      "sources": [{ "id": 1095, "unit": "mg" }],
+      "rda": { "adult_female": 0.008, "adult_male": 0.011, "ul": 0.04 }
+    },
+    {
+      "column": "copper_g",
+      "label": "Copper",
+      "unit": "mg",
+      "sources": [{ "id": 1098, "unit": "mg" }],
+      "rda": { "adult_female": 0.0009, "adult_male": 0.0009, "ul": 0.01 }
+    },
+    {
+      "column": "manganese_g",
+      "label": "Manganese",
+      "unit": "mg",
+      "sources": [{ "id": 1101, "unit": "mg" }],
+      "rda": { "adult_female": 0.0018, "adult_male": 0.0023, "ul": 0.011 }
+    },
+    {
+      "column": "selenium_g",
+      "label": "Selenium",
+      "unit": "ug",
+      "sources": [{ "id": 1103, "unit": "ug" }],
+      "rda": { "adult_female": 0.000055, "adult_male": 0.000055, "ul": 0.0004 }
+    },
+    {
+      "column": "iodine_g",
+      "label": "Iodine",
+      "unit": "ug",
+      "sources": [{ "id": 1100, "unit": "ug" }],
+      "rda": { "adult_female": 0.00015, "adult_male": 0.00015, "ul": 0.0011 }
+    },
+    {
+      "column": "chromium_g",
+      "label": "Chromium",
+      "unit": "ug",
+      "sources": [{ "id": 1096, "unit": "ug" }],
+      "rda": { "adult_female": 0.000025, "adult_male": 0.000035 }
+    },
+    {
+      "column": "molybdenum_g",
+      "label": "Molybdenum",
+      "unit": "ug",
+      "sources": [{ "id": 1102, "unit": "ug" }],
+      "rda": { "adult_female": 0.000045, "adult_male": 0.000045, "ul": 0.002 }
+    },
+    {
+      "column": "chloride_g",
+      "label": "Chloride",
+      "unit": "mg",
+      "sources": [{ "id": 1088, "unit": "mg" }],
+      "rda": { "adult_female": 2.3, "adult_male": 2.3, "ul": 3.6 }
+    },
+    {
+      "column": "vitamin_a_g",
+      "label": "Vitamin A (RAE)",
+      "unit": "ug",
+      "sources": [{ "id": 1106, "unit": "ug" }],
+      "rda": { "adult_female": 0.0007, "adult_male": 0.0009 }
+    },
+    {
+      "column": "vitamin_c_g",
+      "label": "Vitamin C",
+      "unit": "mg",
+      "sources": [{ "id": 1162, "unit": "mg" }],
+      "rda": { "adult_female": 0.075, "adult_male": 0.09, "ul": 2.0 }
+    },
+    {
+      "column": "vitamin_d_g",
+      "label": "Vitamin D",
+      "unit": "ug",
+      "sources": [{ "id": 1114, "unit": "ug" }],
+      "rda": { "adult_female": 0.000015, "adult_male": 0.000015, "ul": 0.0001 }
+    },
+    {
+      "column": "vitamin_e_g",
+      "label": "Vitamin E",
+      "unit": "mg",
+      "sources": [{ "id": 1109, "unit": "mg" }],
+      "rda": { "adult_female": 0.015, "adult_male": 0.015 }
+    },
+    {
+      "column": "vitamin_k_g",
+      "label": "Vitamin K",
+      "unit": "ug",
+      "sources": [{ "id": 1185, "unit": "ug" }],
+      "rda": { "adult_female": 0.00009, "adult_male": 0.00012 }
+    },
+    {
+      "column": "b1_thiamine_g",
+      "label": "Thiamin (B1)",
+      "unit": "mg",
+      "sources": [{ "id": 1165, "unit": "mg" }],
+      "rda": { "adult_female": 0.0011, "adult_male": 0.0012 }
+    },
+    {
+      "column": "b2_riboflavin_g",
+      "label": "Riboflavin (B2)",
+      "unit": "mg",
+      "sources": [{ "id": 1166, "unit": "mg" }],
+      "rda": { "adult_female": 0.0011, "adult_male": 0.0013 }
+    },
+    {
+      "column": "b3_niacin_g",
+      "label": "Niacin (B3)",
+      "unit": "mg",
+      "sources": [{ "id": 1167, "unit": "mg" }],
+      "rda": { "adult_female": 0.014, "adult_male": 0.016 }
+    },
+    {
+      "column": "b5_pantothenic_acid_g",
+      "label": "Pantothenic acid (B5)",
+      "unit": "mg",
+      "sources": [{ "id": 1170, "unit": "mg" }],
+      "rda": { "adult_female": 0.005, "adult_male": 0.005 }
+    },
+    {
+      "column": "b6_pyridoxine_g",
+      "label": "Vitamin B6",
+      "unit": "mg",
+      "sources": [{ "id": 1175, "unit": "mg" }],
+      "rda": { "adult_female": 0.0013, "adult_male": 0.0013, "ul": 0.1 }
+    },
+    {
+      "column": "b7_biotin_g",
+      "label": "Biotin (B7)",
+      "unit": "ug",
+      "sources": [{ "id": 1176, "unit": "ug" }],
+      "rda": { "adult_female": 0.00003, "adult_male": 0.00003 }
+    },
+    {
+      "column": "b9_folate_g",
+      "label": "Folate (DFE)",
+      "unit": "ug",
+      "sources": [
+        { "id": 1190, "unit": "ug" },
+        { "id": 1177, "unit": "ug" }
+      ],
+      "rda": { "adult_female": 0.0004, "adult_male": 0.0004 }
+    },
+    {
+      "column": "vitamin_b12_g",
+      "label": "Vitamin B12",
+      "unit": "ug",
+      "sources": [{ "id": 1178, "unit": "ug" }],
+      "rda": { "adult_female": 0.0000024, "adult_male": 0.0000024 }
+    },
+    {
+      "column": "choline_g",
+      "label": "Choline",
+      "unit": "mg",
+      "sources": [{ "id": 1180, "unit": "mg" }],
+      "rda": { "adult_female": 0.425, "adult_male": 0.55, "ul": 3.5 }
+    },
+    {
+      "column": "caffeine_g",
+      "label": "Caffeine",
+      "unit": "mg",
+      "sources": [{ "id": 1057, "unit": "mg" }],
+      "rda": null
+    },
+    {
+      "column": "water_g",
+      "label": "Water",
+      "unit": "g",
+      "sources": [{ "id": 1051, "unit": "g" }],
+      "rda": null
+    }
+  ],
+  "intentionally_absent": []
+}

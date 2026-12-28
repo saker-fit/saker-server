@@ -35,6 +35,7 @@ export function getMockAppHubDashboardData(): AppHubDashboardData {
   };
 
   return {
+    timeZone: "UTC",
     plannerObjective,
     plannerObjectives: [plannerObjective],
     plannerPreview: {

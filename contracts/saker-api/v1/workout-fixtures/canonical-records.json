@@ -1,0 +1,317 @@
+{
+  "routine": {
+    "data": {
+      "id": "01994561-1223-7444-8555-000000000032",
+      "name": "Strength template",
+      "folder": "Training",
+      "exercises": [
+        {
+          "id": "01994561-1223-7444-8555-00000000003c",
+          "sets": [
+            {
+              "id": "01994561-1223-7444-8555-000000000046",
+              "set_type": "W",
+              "legacy_id": 1,
+              "set_number": 1,
+              "target_rpe": 7.5,
+              "target_reps": 8,
+              "target_weight_kg": 12.5
+            },
+            {
+              "id": "01994561-1223-7444-8555-000000000047",
+              "set_type": "D",
+              "legacy_id": 2,
+              "set_number": 1,
+              "target_rpe": 7.5,
+              "target_reps": 9,
+              "target_weight_kg": 13.5
+            }
+          ],
+          "notes": "Routine exercise 0",
+          "order": 0,
+          "equipment": "dumbbell",
+          "legacy_id": 1,
+          "exercise_id": null,
+          "target_reps": 7,
+          "target_sets": 2,
+          "exercise_name": "Custom press",
+          "user_exercise_id": "01994561-1223-7444-8555-00000000005a",
+          "rest_timer_seconds": 110,
+          "local_custom_exercise_id": "01994561-1223-7444-8555-00000000005a",
+          "warmup_rest_timer_seconds": 45
+        },
+        {
+          "id": "01994561-1223-7444-8555-00000000003d",
+          "sets": [
+            {
+              "id": "01994561-1223-7444-8555-000000000048",
+              "set_type": "W",
+              "legacy_id": 3,
+              "set_number": 1,
+              "target_rpe": 7.5,
+              "target_reps": 8,
+              "target_weight_kg": 12.5
+            },
+            {
+              "id": "01994561-1223-7444-8555-000000000049",
+              "set_type": "D",
+              "legacy_id": 4,
+              "set_number": 1,
+              "target_rpe": 7.5,
+              "target_reps": 9,
+              "target_weight_kg": 13.5
+            }
+          ],
+          "notes": "Routine exercise 1",
+          "order": 1,
+          "equipment": "dumbbell",
+          "legacy_id": 2,
+          "exercise_id": null,
+          "target_reps": 7,
+          "target_sets": 2,
+          "exercise_name": "Custom press",
+          "user_exercise_id": "01994561-1223-7444-8555-00000000005a",
+          "rest_timer_seconds": 110,
+          "local_custom_exercise_id": "01994561-1223-7444-8555-00000000005a",
+          "warmup_rest_timer_seconds": 45
+        }
+      ],
+      "is_shared": false,
+      "legacy_id": 1,
+      "created_at": "2026-09-14T00:16:28.197447+00:00",
+      "sort_order": 4,
+      "updated_at": "2026-09-14T00:16:28.241863+00:00"
+    },
+    "sync_id": "01994561-1223-7444-8555-000000000032",
+    "entity_type": "routine",
+    "server_version": 1,
+    "payload_version": 1
+  },
+  "workout": {
+    "data": {
+      "id": "01994561-1223-7444-8555-000000000001",
+      "name": "Midnight strength",
+      "notes": "Do not lose these notes",
+      "max_hr": 169,
+      "exercises": [
+        {
+          "id": "01994561-1223-7444-8555-00000000000a",
+          "grip": "neutral",
+          "sets": [
+            {
+              "id": "01994561-1223-7444-8555-000000000014",
+              "rpe": 8.5,
+              "reps": 8,
+              "notes": "Set 0/0",
+              "calories": 8.2,
+              "set_type": "W",
+              "legacy_id": 1,
+              "logged_at": "2026-09-13T06:45:00.654321+00:00",
+              "weight_kg": 40.5,
+              "entry_mode": "added_per_side",
+              "set_number": 1,
+              "entered_unit": "lb",
+              "is_completed": true,
+              "time_seconds": 43,
+              "entered_weight": 90,
+              "distance_meters": 12.3,
+              "entered_value_kg": 40.5,
+              "calculator_version": 2,
+              "equipment_model_id": null,
+              "equipment_snapshot": {
+                "pins": [1, 2],
+                "display_name": "My machine"
+              },
+              "calculation_snapshot": {
+                "ratio": 1.5,
+                "source": "manual"
+              },
+              "equipment_instance_id": null,
+              "added_total_resistance_kg": 30.5,
+              "base_resistance_snapshot_kg": 15.0,
+              "effective_total_resistance_kg": 45.5
+            },
+            {
+              "id": "01994561-1223-7444-8555-000000000015",
+              "rpe": 8.5,
+              "reps": 9,
+              "notes": "Set 0/1",
+              "calories": 8.2,
+              "set_type": "F",
+              "legacy_id": 2,
+              "logged_at": "2026-09-13T06:45:00.654321+00:00",
+              "weight_kg": 40.5,
+              "entry_mode": "added_per_side",
+              "set_number": 1,
+              "entered_unit": "lb",
+              "is_completed": true,
+              "time_seconds": 43,
+              "entered_weight": 90,
+              "distance_meters": 12.3,
+              "entered_value_kg": 40.5,
+              "calculator_version": 2,
+              "equipment_model_id": null,
+              "equipment_snapshot": {
+                "pins": [1, 2],
+                "display_name": "My machine"
+              },
+              "calculation_snapshot": {
+                "ratio": 1.5,
+                "source": "manual"
+              },
+              "equipment_instance_id": null,
+              "added_total_resistance_kg": 30.5,
+              "base_resistance_snapshot_kg": 15.0,
+              "effective_total_resistance_kg": 45.5
+            }
+          ],
+          "notes": "Exercise 0",
+          "position": "seated",
+          "equipment": "machine",
+          "legacy_id": 1,
+          "variation": "incline",
+          "exercise_id": null,
+          "exercise_key": "exercise:11111111-2222-4333-8444-555555555555",
+          "exercise_name": "Incline press",
+          "user_exercise_id": "01994561-1223-7444-8555-00000000005a",
+          "equipment_brand_id": null,
+          "local_custom_exercise_id": "01994561-1223-7444-8555-00000000005a"
+        },
+        {
+          "id": "01994561-1223-7444-8555-00000000000b",
+          "grip": "neutral",
+          "sets": [
+            {
+              "id": "01994561-1223-7444-8555-000000000016",
+              "rpe": 8.5,
+              "reps": 8,
+              "notes": "Set 1/0",
+              "calories": 8.2,
+              "set_type": "W",
+              "legacy_id": 3,
+              "logged_at": "2026-09-13T06:45:00.654321+00:00",
+              "weight_kg": 40.5,
+              "entry_mode": "added_per_side",
+              "set_number": 1,
+              "entered_unit": "lb",
+              "is_completed": true,
+              "time_seconds": 43,
+              "entered_weight": 90,
+              "distance_meters": 12.3,
+              "entered_value_kg": 40.5,
+              "calculator_version": 2,
+              "equipment_model_id": null,
+              "equipment_snapshot": {
+                "pins": [1, 2],
+                "display_name": "My machine"
+              },
+              "calculation_snapshot": {
+                "ratio": 1.5,
+                "source": "manual"
+              },
+              "equipment_instance_id": null,
+              "added_total_resistance_kg": 30.5,
+              "base_resistance_snapshot_kg": 15.0,
+              "effective_total_resistance_kg": 45.5
+            },
+            {
+              "id": "01994561-1223-7444-8555-000000000017",
+              "rpe": 8.5,
+              "reps": 9,
+              "notes": "Set 1/1",
+              "calories": 8.2,
+              "set_type": "F",
+              "legacy_id": 4,
+              "logged_at": "2026-09-13T06:45:00.654321+00:00",
+              "weight_kg": 40.5,
+              "entry_mode": "added_per_side",
+              "set_number": 1,
+              "entered_unit": "lb",
+              "is_completed": true,
+              "time_seconds": 43,
+              "entered_weight": 90,
+              "distance_meters": 12.3,
+              "entered_value_kg": 40.5,
+              "calculator_version": 2,
+              "equipment_model_id": null,
+              "equipment_snapshot": {
+                "pins": [1, 2],
+                "display_name": "My machine"
+              },
+              "calculation_snapshot": {
+                "ratio": 1.5,
+                "source": "manual"
+              },
+              "equipment_instance_id": null,
+              "added_total_resistance_kg": 30.5,
+              "base_resistance_snapshot_kg": 15.0,
+              "effective_total_resistance_kg": 45.5
+            }
+          ],
+          "notes": "Exercise 1",
+          "position": "seated",
+          "equipment": "machine",
+          "legacy_id": 2,
+          "variation": "incline",
+          "exercise_id": null,
+          "exercise_key": "exercise:11111111-2222-4333-8444-555555555555",
+          "exercise_name": "Incline press",
+          "user_exercise_id": "01994561-1223-7444-8555-00000000005a",
+          "equipment_brand_id": null,
+          "local_custom_exercise_id": "01994561-1223-7444-8555-00000000005a"
+        }
+      ],
+      "hr_source": "health_connect",
+      "legacy_id": 1,
+      "logged_at": "2026-09-13T07:01:02.123456+00:00",
+      "average_hr": 123,
+      "created_at": "2026-09-14T00:16:28.197447+00:00",
+      "external_id": null,
+      "hr_source_id": "device-source",
+      "workout_date": "2026-09-12",
+      "hr_source_name": "Watch",
+      "external_source": "manual",
+      "hr_sample_count": 321,
+      "duration_seconds": 3601,
+      "completion_status": "completed_pending_metrics",
+      "hr_source_metadata": {
+        "devices": ["watch"],
+        "quality": 0.9
+      },
+      "metrics_sync_state": "partial",
+      "planned_workout_id": null,
+      "external_fingerprint": null,
+      "hr_last_reconcile_at": "2026-09-13T07:02:03.123456+00:00"
+    },
+    "sync_id": "01994561-1223-7444-8555-000000000001",
+    "entity_type": "workout",
+    "server_version": 1,
+    "payload_version": 1
+  },
+  "custom_exercise": {
+    "data": {
+      "id": "01994561-1223-7444-8555-00000000005a",
+      "grip": null,
+      "slug": "custom-press",
+      "source": null,
+      "position": null,
+      "equipment": "Dumbbell",
+      "variation": null,
+      "created_at": "2026-09-14T00:16:28.197447+00:00",
+      "laterality": "Bilateral",
+      "archived_at": null,
+      "canonical_name": "Custom press",
+      "logged_metrics": ["weight", "reps"],
+      "primary_muscle": "Chest",
+      "plane_of_motion": "Sagittal",
+      "movement_pattern": "Horizontal Push",
+      "normalized_title": null,
+      "performance_tags": [],
+      "secondary_muscles": []
+    },
+    "sync_id": "01994561-1223-7444-8555-00000000005a",
+    "entity_type": "custom_exercise",
+    "server_version": 1,
+    "payload_version": 1
+  }
+}

@@ -37,6 +37,8 @@ export function openAiRequestBody(request: CompletionRequest) {
     model: request.model,
     stream: true,
     messages: openAiMessages(request.system, request.messages),
+    // Chat Completions refuses function tools on GPT-6 unless reasoning is off.
+    ...(request.model.startsWith("gpt-6") ? { reasoning_effort: request.tools.length ? "none" : "low" } : {}),
     ...(request.tools.length
       ? {
           tools: request.tools.map((tool) => ({

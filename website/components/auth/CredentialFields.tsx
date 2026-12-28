@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { emailValidationError } from "@/lib/auth/auth-messages";
 import {
@@ -9,6 +9,7 @@ import {
   NEW_PASSWORD_CHECKLIST,
   newPasswordChecks,
 } from "@/lib/auth/password-policy";
+import { holdTypedPassword } from "@/lib/auth/typed-password";
 
 const inputClass = "w-full rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm";
 
@@ -32,15 +33,25 @@ export function PasswordChecklist({ password }: { password: string }) {
 }
 
 /**
+ * The email typed last in this tab. A refused sign-in redirects back to /login,
+ * which rebuilds the fields; the address is then put back. Memory only.
+ */
+let lastEmail = "";
+
+/**
  * Email and password inputs for the sign-in and create-account forms. Email
  * is checked inline after the field is left; create mode shows the
  * new-password checklist live.
  */
-export default function CredentialFields({ mode }: { mode: "sign-in" | "create" }) {
+export default function CredentialFields({ mode, keepEmail = false }: { mode: "sign-in" | "create"; keepEmail?: boolean }) {
   const isCreate = mode === "create";
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => (keepEmail ? lastEmail : ""));
   const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState("");
+  // The code page after sign-up needs the password once more.
+  useEffect(() => {
+    if (isCreate) holdTypedPassword(email, password);
+  }, [isCreate, email, password]);
   const emailError = emailTouched ? emailValidationError(email) : null;
 
   return (
@@ -54,7 +65,10 @@ export default function CredentialFields({ mode }: { mode: "sign-in" | "create" 
           required
           maxLength={254}
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            lastEmail = event.target.value;
+            setEmail(event.target.value);
+          }}
           onBlur={() => setEmailTouched(true)}
           aria-invalid={emailError ? true : undefined}
           aria-describedby={emailError ? "email-error" : undefined}

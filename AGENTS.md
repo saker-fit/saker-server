@@ -16,8 +16,8 @@ something here is unclear.
 - Never run `docker compose down -v` or delete Docker volumes: that erases
   every account and all data.
 - Ask the person before you install software, open router ports, change DNS,
-  or answer the optional questions in `setup.sh` (email, AI key, weather key,
-  website). Signing in to accounts (Tailscale, Cloudflare, a domain registrar)
+  or answer the optional questions in `setup.sh` (sign-ups, email, AI key,
+  weather key, website). Signing in to accounts (Tailscale, Cloudflare, a domain registrar)
   is always the person's job.
 - Do not change files in this repository. If a script fails, read its message
   and the logs, fix the cause on the machine (for example start Docker), and
@@ -87,6 +87,12 @@ the defaults are fine for a test server. Ask the person before answering the
 optional ones (email, Anthropic API key, OpenWeatherMap key, website); leave
 them empty if they don't know. For the website, the folder is `../../website`.
 
+`setup.sh` also asks how people sign up: invite, open or closed. Invite means
+only people with a code from `./users.sh invite`; open lets anyone who knows
+the address create an account (and use the AI key, if one is set); closed
+means only accounts added with `./users.sh add EMAIL`. Ask the person. The
+default is open for the quick try and invite for every other choice.
+
 **Quick try:**
 
 ```bash
@@ -124,9 +130,11 @@ SAKER_DOMAIN=<domain> ./setup.sh
 ```
 
 The HTTPS certificate is fetched and renewed automatically. If `start.sh`
-times out, the usual cause is that ports 80/443 don't reach this machine
-(router forwarding, a firewall, or an internet provider that blocks them);
-then switch to the Cloudflare Tunnel way.
+ends with `WARNING: https://<domain> did not answer from this computer`, open
+the address it names on a phone with Wi-Fi off. If that fails too, the usual
+cause is that ports 80/443 don't reach this machine (router forwarding, a
+firewall, or an internet provider that blocks them); then switch to the
+Cloudflare Tunnel way.
 
 **Own domain, no open ports (Cloudflare Tunnel):** the domain's DNS must be on
 Cloudflare. Have the person, in the Cloudflare dashboard, open **Tunnels**
@@ -156,6 +164,9 @@ Saker Community Server <version> is running.
 In the Saker app choose "Use my own server" and enter: <address>
 ```
 
+A `WARNING` between those lines means the server runs, but its public address
+did not answer from this computer. Do what it says before you connect a phone.
+
 ## 5. Check it works
 
 Open `https://<address>/.well-known/saker` in a browser or with curl. It
@@ -172,6 +183,13 @@ Tell the person, with the real address filled in:
 4. Check the name shown, tap **Use this server**, then close Saker and open it
    again.
 5. Tap **Sign Up** and create an account. It exists only on this server.
+   If sign-ups are by invite, first run `./users.sh invite`: it prints a code,
+   a link and (if `qrencode` is installed) a QR code. The person enters the
+   code under Sign Up, or scans the QR code in step 3 with **Scan the
+   server's QR code**, which fills in the address and the code.
+   If sign-ups are closed, first run `./users.sh add <their email>` instead.
+   It prints a temporary password, shown once: tell it to the person, who
+   signs in with it and changes it under **Settings > Account**.
 
 To go back to Saker Cloud later: on the sign-in screen tap **Server: ... ·
 Change**, then **Switch back to Saker Cloud**.
@@ -179,14 +197,35 @@ Change**, then **Switch back to Saker Cloud**.
 ## 7. Afterwards
 
 - If the server will be kept: run `./backup.sh --schedule` (Linux and macOS;
-  on Windows run `./backup.sh` now and then) and remind the person to copy
-  the `backups` folder somewhere off the computer.
-- Once their own accounts exist, offer to stop strangers signing up: set
-  `SAKER_DISABLE_SIGNUP="true"` in `.env`, then `./start.sh`.
+  on Windows run `./backup.sh` now and then). Offer encrypted off-site copies
+  (README, "Off-site copies, encrypted"): a folder on another disk or cloud
+  storage set up with `./backup.sh --offsite-setup` (the person signs in to
+  their storage account themselves). The person types
+  `SAKER_BACKUP_PASSPHRASE` into `.env` themselves and keeps it in their
+  password manager; never ask for it or repeat it. Offer a failure alert
+  (`SAKER_BACKUP_ALERT_URL`, for example an ntfy.sh topic) and test it with
+  `./backup.sh --test-alert`.
+- Reports: people can report posts; they wait for the person running the
+  server. With the website on, `./users.sh admin <their email>` makes them an
+  admin, and they handle reports at `https://<address>/ops` (it asks them to
+  turn on two-step sign-in first). `./start.sh` prints how many are open.
+- If sign-ups are open, once their own accounts exist offer to stop strangers
+  signing up: set `SAKER_INVITE_ONLY="true"` (invite codes) or
+  `SAKER_DISABLE_SIGNUP="true"` (closed) in `.env`, then `./start.sh`.
+- Accounts: `./users.sh list`, `./users.sh add EMAIL`, `./users.sh reset EMAIL`
+  (a new temporary password, for a forgotten one when the server sends no
+  email), `./users.sh suspend EMAIL` and `./users.sh unsuspend EMAIL`. Show a
+  temporary password only to the person running the server. Invites:
+  `./users.sh invite [--uses N] [--days N] [NOTE]`, `./users.sh invites`,
+  `./users.sh uninvite CODE`.
 - Quick try: after the computer restarts, run `./start.sh` again. It prints
   the new address; each phone enters it under **Server: ... · Change** and
   signs in again.
-- Updates: `./update.sh` (it backs up first).
+- Verified foods: offer `./foods.sh`, which downloads the public-domain USDA food
+  list (about 22 MB) and turns on verified foods in food search. Ask before running it.
+- Updates: `./update.sh` (it backs up first). Never run the `restore.sh` of version
+  0.10.x, even if a failed update prints it; see "If you ever restored a backup"
+  in the full manual.
 
 ## When something goes wrong
 
@@ -198,6 +237,9 @@ Change**, then **Switch back to Saker Cloud**.
 | `The quick tunnel did not get an address` | The computer can't reach Cloudflare. Check the internet connection, firewall or VPN, then `./start.sh` again. `docker compose logs tunnel` shows details |
 | `The database setup failed` | Show the person the lines it printed. Run `./start.sh` once more; if it fails the same way, stop and report it |
 | `$'\r': command not found` or `bad interpreter` | The files were checked out with Windows line endings. In the `saker-server` folder run `git config core.autocrlf false && git rm -rq --cached . && git reset --hard`, then try again |
+| `container ...-auth-1 is unhealthy` on a first start, and `docker compose logs auth` says `password authentication failed` | Docker still holds the data of an earlier server with the same name, and this server's new keys can't open it. Don't delete that data. In `.env` change `COMPOSE_PROJECT_NAME` to a name that is not in use (check with `docker volume ls`), then `./start.sh` |
+| `restore.sh` says the backup's server is on this computer too | It protects the running server. Restore in the folder it names, or practise on another computer |
+| `WARNING: https://... did not answer from this computer` | Follow the checks it prints. Only a phone outside the home network shows for certain whether the address works |
 | `port is already allocated` / address already in use | Another program uses that port. Quick try and Tailscale use 8000, 8080 and 8443 on 127.0.0.1; set other free ports in `.env` with `SAKER_LOCAL_BIND`, `SAKER_HTTP_BIND` and `SAKER_HTTPS_BIND` (for example `"127.0.0.1:8010"`, `"127.0.0.1:8090"`, `"127.0.0.1:8453"`), then `./start.sh`. For Tailscale, point `tailscale serve`/`funnel` at the new `SAKER_LOCAL_BIND` port. Your own domain needs 80 and 443 free |
 | `The server did not answer in time` | Run `docker compose ps` and `docker compose logs --tail 50 <service>` for any service that is not running, and report what they say |
 | The app says it can't reach the server | Check step 5 from the phone's browser. For private Tailscale, the phone must have Tailscale on |

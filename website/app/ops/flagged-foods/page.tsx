@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import FilterBar from "@/app/ops/_components/filter-bar";
+import PageHeader from "@/app/ops/_components/page-header";
 import OpsPagination from "@/app/ops/_components/pagination";
 import { opsPage, OPS_PAGE_SIZE } from "@/lib/admin/pagination";
 import FormField from "@/app/ops/_components/form-field";
@@ -34,8 +35,9 @@ export default async function FlaggedFoodsPage({
 
   const search =
     typeof resolvedSearchParams.search === "string" ? resolvedSearchParams.search : "";
-  const status =
-    typeof resolvedSearchParams.status === "string" ? resolvedSearchParams.status : "";
+  // Opens on the foods nobody has looked at; "All statuses" shows the rest.
+  const statusParam = typeof resolvedSearchParams.status === "string" ? resolvedSearchParams.status : "open";
+  const status = statusParam === "all" ? "" : statusParam;
 
   let rows: Awaited<ReturnType<typeof getFlaggedFoodsSummary>> | null = null;
   try { rows = await getFlaggedFoodsSummary({ search, status, page }); } catch { /* Show unavailable, never fabricated empty data. */ }
@@ -43,11 +45,12 @@ export default async function FlaggedFoodsPage({
 
   return (
     <>
-      {rows && <OpsPagination path="/ops/flagged-foods" params={resolvedSearchParams} page={page} hasMore={rows.length > OPS_PAGE_SIZE} />}
-      <FilterBar
-        title="Flagged Foods"
-        description="Food barcodes flagged by users for data quality issues, grouped by barcode."
-      >
+      <PageHeader
+        eyebrow="Moderation"
+        title="Food flags"
+        description="Barcoded foods people reported as wrong (bad calories, wrong name, wrong serving). Open one, compare with the label, fix the numbers or mark it verified, then resolve or ignore the flags."
+      />
+      <FilterBar title="Filter">
         <form className="grid gap-3 md:grid-cols-3">
           <FormField label="Search">
             <input
@@ -62,10 +65,10 @@ export default async function FlaggedFoodsPage({
           <FormField label="Review Status">
             <select
               name="status"
-              defaultValue={status}
+              defaultValue={statusParam}
               className="w-full rounded-xl border border-builder-border bg-builder-bg px-3 py-2 text-sm text-builder-text [color-scheme:dark]"
             >
-              <option value="">All statuses</option>
+              <option value="all">All statuses</option>
               <option value="open">Open</option>
               <option value="resolved">Resolved</option>
               <option value="ignored">Ignored</option>
@@ -82,16 +85,17 @@ export default async function FlaggedFoodsPage({
         </form>
       </FilterBar>
 
+      {rows && <OpsPagination path="/ops/flagged-foods" params={resolvedSearchParams} page={page} hasMore={rows.length > OPS_PAGE_SIZE} />}
       <section className="space-y-4">
         {!rows ? <p role="alert" className="rounded-xl border border-amber-400/30 p-5">Flagged-food summaries could not be loaded. Retry this page when the server is available; no empty or partial summary is being presented.</p> : summaries.length === 0 ? (
-          <div className="rounded-3xl border border-builder-border bg-builder-surface/70 p-8 text-center text-sm text-builder-muted">
-            No flagged foods found.
+          <div className="rounded-2xl border border-builder-border bg-builder-surface/40 p-8 text-center text-sm text-builder-muted">
+            {status === "open" ? "No open food flags. Nothing is waiting." : "No flagged foods match these filters."}
           </div>
         ) : (
           summaries.map((item) => (
             <article
               key={item.barcode}
-              className="rounded-3xl border border-builder-border bg-builder-surface/70 p-6"
+              className="rounded-2xl border border-builder-border bg-builder-surface/40 p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">

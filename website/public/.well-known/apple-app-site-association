@@ -4,10 +4,13 @@
     "details": [
       {
         "appID": "STAMVBUJRB.com.sakerpro.sakerPro",
-        "paths": ["/event/*", "/connect-ai/review/*"],
+        "paths": ["/event/*", "/club/*", "/connect-ai/review/*", "/recipe/*", "/join/*"],
         "components": [
           { "/": "/event/*" },
-          { "/": "/connect-ai/review/*" }
+          { "/": "/club/*" },
+          { "/": "/connect-ai/review/*" },
+          { "/": "/recipe/*" },
+          { "/": "/join/*" }
         ]
       }
     ]

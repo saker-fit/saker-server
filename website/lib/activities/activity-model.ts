@@ -27,7 +27,7 @@ export function classifySport(...values: unknown[]): ActivitySport {
   if (/\b(bike|ride|cycling|cycle|spin)\b/.test(haystack)) return "bike";
   if (/\b(swim|swimming)\b/.test(haystack)) return "swim";
   if (/\b(walk|walking|hike|hiking)\b/.test(haystack)) return "walk";
-  if (/\b(strength|lift|lifting|weights?|barbell|dumbbell)\b/.test(haystack)) return "strength";
+  if (/\b(strength|strength_training|lift|lifting|weights?|barbell|dumbbell)\b/.test(haystack)) return "strength";
   if (/\b(mobility|stretch|yoga)\b/.test(haystack)) return "mobility";
   if (/\b(recovery|rest)\b/.test(haystack)) return "recovery";
   return "other";

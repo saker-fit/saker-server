@@ -2,6 +2,22 @@
 # by itself when SAKER_SITE_ADDRESS is a public domain name.
 {
 	admin off
+	# The plain listener is reached only through this computer: a tunnel, Tailscale or
+	# your own HTTPS proxy, which add the visitor's address to X-Forwarded-For. Read
+	# from the right, the first address that is not one of those hops is the visitor.
+	# The public listener (your own domain) never trusts such headers.
+	servers :8000 {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+	# Except from this container's own network, which only the website and the Saker
+	# API share: the website signs people in from there and passes their address on.
+	servers :443 {
+		trusted_proxies static 127.0.0.0/8 ::1/128
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
 }
 
 (saker_routes) {
@@ -11,10 +27,30 @@
 		Referrer-Policy no-referrer
 		-Server
 	}
-	handle_path /auth/v1/* {
-		reverse_proxy auth:9999
+	# The sign-in service limits password attempts, sign-ups and codes per visitor
+	# address, read from this header (GOTRUE_RATE_LIMIT_HEADER). It is always set
+	# here, so a visitor cannot choose their own. A home or rented server has a whole
+	# IPv6 network (the first four groups, a /64), so that counts as one visitor.
+	map {client_ip} {saker_visitor} {
+		# An IPv4 address, also one written as IPv6.
+		~^(.*\..*)$ "${1}"
+		# A zero in the prefix can be written out or left out; both end up left out.
+		~^([0-9a-f]+:[0-9a-f]+):0:0: "${1}::"
+		~^([0-9a-f]+:[0-9a-f]+:[0-9a-f]+):0: "${1}::"
+		~^([0-9a-f]+:[0-9a-f]+:[0-9a-f]+:[0-9a-f]+): "${1}::"
+		~^([0-9a-f:]*):: "${1}::"
+		~^(.*)$ "${1}"
 	}
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999 {
+			header_up X-Saker-Client-IP {saker_visitor}
+			header_up -Sb-Forwarded-For
+		}
+	}
+	# Lists of workouts and food shrink a lot, which matters on a home connection's
+	# upload. Sign-in answers (/auth/v1) carry secrets and are never compressed.
 	handle_path /rest/v1/* {
+		encode zstd gzip
 		reverse_proxy rest:3000
 	}
 	handle_path /storage/v1/* {
@@ -28,15 +64,22 @@
 	# The API also answers every other /.well-known/ path (with 404), so the
 	# website never advertises Saker Cloud's assistant sign-in here.
 	@saker_api path /.well-known/* /api/v1 /api/v1/* /v1/ai/* /healthz /readyz
+	# The API limits requests per visitor address too. It shares this container's
+	# network, so it is told the visitor's address here, and trusts it only from here.
 	handle @saker_api {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# Everything else is the website, when this server runs it (SAKER_WEBSITE_DIR).
 	# It runs behind this gateway, so it is told plain http and takes its
-	# public address from its own settings.
+	# public address from its own settings. The visitor's address is the only one it
+	# is given, and it hands that on when it signs someone in.
 	handle {
+		encode zstd gzip
 		reverse_proxy 127.0.0.1:3100 {
 			header_up X-Forwarded-Proto http
+			header_up X-Forwarded-For {client_ip}
 		}
 	}
 	handle_errors 502 {
@@ -46,6 +89,9 @@
 
 # Public address: https://your.domain (or http://127.0.0.1 for a local trial).
 {$SAKER_SITE_ADDRESS} {
+	# Browsers that have visited once keep using HTTPS for this name for a year.
+	# They ignore the header on plain http, so the local trial is not affected.
+	header Strict-Transport-Security "max-age=31536000"
 	import saker_routes
 }
 
@@ -53,4 +99,11 @@
 # published on 127.0.0.1 only.
 :8000 {
 	import saker_routes
+}
+
+# The texts of the sign-up and password emails, for the sign-in service only.
+# This port is not published.
+http://:8001 {
+	root * /srv/emails
+	file_server
 }

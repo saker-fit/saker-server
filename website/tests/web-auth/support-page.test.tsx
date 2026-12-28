@@ -38,6 +38,8 @@ describe("/support", () => {
     const page = text(container);
     expect(screen.getByRole("heading", { name: /forgot my password/i })).toBeInTheDocument();
     expect(page).toContain("We email you a 6-digit code");
+    expect(page).toContain("enter the code from the email");
+    expect(page).not.toMatch(/follow the link/i);
     expect(screen.getByRole("heading", { name: /delete my account/i })).toBeInTheDocument();
     expect(page).toContain("You will be asked to enter your password again");
     expect(screen.getByRole("link", { name: "saker.fit/delete-account" })).toHaveAttribute("href", "/delete-account");
